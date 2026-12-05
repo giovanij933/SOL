@@ -1,0 +1,82 @@
+/**
+ * App state store (zustand vanilla, ADR-0005).
+ *
+ * Holds coarse, discrete state: what is focused, camera and scale modes, mirrored clock
+ * settings, user settings and panel visibility. Nothing here changes every frame. React
+ * reads it through selectors; the render loop reads `getState()` without subscribing.
+ */
+
+import { createStore, type StoreApi } from 'zustand/vanilla';
+import type { ClockSnapshot } from './clock';
+import type { BodyId } from '@/ephemeris/types';
+
+export type CameraMode = 'orbit' | 'track' | 'lock';
+export type ScaleMode = 'true' | 'readable';
+export type UnitSystem = 'metric' | 'imperial';
+/** Distance display: `auto` picks km near bodies and AU at interplanetary range. */
+export type DistanceUnit = 'auto' | 'km' | 'au';
+
+export interface Settings {
+  readonly unitSystem: UnitSystem;
+  readonly distanceUnit: DistanceUnit;
+  readonly showOrbits: boolean;
+  readonly showLabels: boolean;
+  readonly showStars: boolean;
+}
+
+export interface RendererInfo {
+  readonly backend: 'webgpu' | 'webgl2';
+  readonly depth: 'reversed-z' | 'logarithmic';
+}
+
+export interface AppState {
+  readonly focus: BodyId;
+  readonly cameraMode: CameraMode;
+  readonly scaleMode: ScaleMode;
+  readonly clock: ClockSnapshot;
+  readonly settings: Settings;
+  readonly panels: { readonly info: boolean; readonly search: boolean; readonly help: boolean };
+  readonly renderer: RendererInfo | null;
+  /** A camera transition is running. */
+  readonly flying: boolean;
+  /** Fatal start-up problem shown instead of the scene. */
+  readonly fatal: string | null;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  unitSystem: 'metric',
+  distanceUnit: 'auto',
+  showOrbits: true,
+  showLabels: true,
+  showStars: true,
+};
+
+export type AppStore = StoreApi<AppState>;
+
+export function createAppStore(initial: Partial<AppState> = {}): AppStore {
+  return createStore<AppState>(() => ({
+    focus: 'earth',
+    cameraMode: 'orbit',
+    scaleMode: 'readable',
+    clock: { rate: 1, paused: false, live: true },
+    settings: DEFAULT_SETTINGS,
+    panels: { info: true, search: false, help: false },
+    renderer: null,
+    flying: false,
+    fatal: null,
+    ...initial,
+  }));
+}
+
+/** Small typed helpers so call sites stay terse and intention-revealing. */
+export const actions = {
+  setPanel(store: AppStore, panel: keyof AppState['panels'], open: boolean): void {
+    store.setState((s) => ({ panels: { ...s.panels, [panel]: open } }));
+  },
+  togglePanel(store: AppStore, panel: keyof AppState['panels']): void {
+    store.setState((s) => ({ panels: { ...s.panels, [panel]: !s.panels[panel] } }));
+  },
+  updateSettings(store: AppStore, patch: Partial<Settings>): void {
+    store.setState((s) => ({ settings: { ...s.settings, ...patch } }));
+  },
+};
