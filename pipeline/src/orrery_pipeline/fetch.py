@@ -45,7 +45,9 @@ def _fetch_git(src: Source, dest: Path) -> str:
             ["git", "-C", str(repo), "sparse-checkout", "set", "--no-cone", *src.git_paths],
             check=True,
         )
-        subprocess.run(["git", "-C", str(repo), "checkout", "-q", src.git_commit or "HEAD"], check=True)
+        subprocess.run(
+            ["git", "-C", str(repo), "checkout", "-q", src.git_commit or "HEAD"], check=True
+        )
         dest.mkdir(parents=True, exist_ok=True)
         for p in src.git_paths:
             s = repo / p

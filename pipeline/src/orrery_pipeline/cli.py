@@ -10,10 +10,19 @@ from collections.abc import Callable
 # Each command maps to "module:function". Modules are imported lazily so a missing
 # optional input for one step never breaks another.
 COMMANDS: dict[str, tuple[str, str]] = {
-    "fetch": ("orrery_pipeline.fetch", "Download raw inputs (primary sources first, mirrors second)"),
-    "tables": ("orrery_pipeline.tables.run", "Generate TypeScript tables: nutation, leap seconds, ΔT"),
+    "fetch": (
+        "orrery_pipeline.fetch",
+        "Download raw inputs (primary sources first, mirrors second)",
+    ),
+    "tables": (
+        "orrery_pipeline.tables.run",
+        "Generate TypeScript tables: nutation, leap seconds, ΔT",
+    ),
     "fixtures": ("orrery_pipeline.fixtures.run", "Generate reference fixtures for accuracy tests"),
-    "data": ("orrery_pipeline.data.run", "Generate app data: stars, constellations, small bodies, cities"),
+    "data": (
+        "orrery_pipeline.data.run",
+        "Generate app data: stars, constellations, small bodies, cities",
+    ),
     "textures": ("orrery_pipeline.data.textures", "Generate multi-resolution textures"),
     "de": ("orrery_pipeline.de.chunks", "Generate DE440 Chebyshev chunks for the precision tier"),
 }

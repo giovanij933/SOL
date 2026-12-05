@@ -23,14 +23,29 @@ Milestones and exit criteria are defined in [PLAN.md](PLAN.md).
 - **Accuracy tests vs ERFA** — 18 tests, all passing; measured maxima recorded next to each
   tolerance in `tests/accuracy/tolerances.ts`.
 
+- **Reference fixtures** — DE440 barycentric vectors (124 epochs 1900–2100), Horizons
+  (planet centres, planet reflex, Jupiter moons, small bodies, topocentric, poles,
+  magnitudes), USNO (rise/set, twilight, Moon phases, seasons, apsides, oppositions), NASA
+  eclipse catalogues, C reference runs of the moon theories.
+- **ephemeris/** — provider interface, composite router (chains to the SSB, derives planet
+  centres from barycentre − Σμρ), astronomy-engine baseline (B), TASS 1.7 / GUST86 /
+  MarsSat ports (M, bit-close to the C), synchronous Charon/Triton (Triton phase calibrated
+  against JPL on 1900–2000, validated on 2000–2100), universal-variable Kepler (K, any e).
+- **catalog/** — zod schema, 57 bodies across 9 files, every number sourced; pipeline-made
+  two-body elements (`data/generated/elements.json`, Horizons + MPC via Stellarium); SSB
+  form for TNOs. `createEphemeris(catalog)` assembles everything.
+- **Accuracy tests** — 98 tests (ERFA frames/time, moon-theory ports, B tier vs DE440, Moon
+  and Galilean moons vs Horizons, reflex for every giant planet, K tier vs Horizons by time
+  from epoch, TNO proxy, Kepler unit tests, catalogue schema). Measured maxima and reasons
+  next to every tolerance.
+
 ## In progress — M1 Foundation
 
-- [ ] Reference fixtures: DE440 barycentric vectors, Horizons (astronomy-engine `generate/`
-      files), USNO rise/set + Moon phases + seasons, NASA eclipse catalog
-- [ ] `ephemeris/` provider interface, astronomy-engine baseline, composite router
-- [ ] Moon theories (TASS 1.7, GUST86, MarsSat) with C reference checks; Charon/Triton
-- [ ] Kepler universal-variable propagator (e ≥ 1)
-- [ ] `catalog/` schema + body data with sources
+- [x] Reference fixtures
+- [x] `ephemeris/` provider interface, baseline, composite router
+- [x] Moon theories with C reference checks; Charon/Triton
+- [x] Kepler universal-variable propagator (e ≥ 1)
+- [x] `catalog/` schema + body data with sources
 - [ ] `sim/` clock + store; floating-origin renderer; camera modes; time controls
 - [ ] CI workflow; `scripts/fetch-assets`
 
@@ -40,7 +55,16 @@ M2 visual fidelity (see PLAN.md).
 
 ## Known issues
 
-- None open in committed code.
+- **K tier drifts fast**: two-body elements are within ~1′ for a year around their epoch
+  but reach degrees after 5–20 years (planetary perturbations; see tolerances.ts). The
+  scheduled pipeline refresh keeps epochs current; M5 adds n-body-integrated chunks for
+  named small bodies.
+- **3I/ATLAS elements are recalled, not read from SBDB** (provisional). A sanity test
+  checks them against the reported Mars/Earth/Jupiter approaches.
+- **Saturn reflex reference**: Horizons' Saturn centre sits on sat427/DE438; ~5 km of
+  residual is reference noise (bounded via velocity residuals, see tolerances.ts).
+- **Charon** is positioned by the IAU rotation model (no Horizons Pluto-centre vectors
+  offline to calibrate it like Triton).
 
 ## Environment notes
 

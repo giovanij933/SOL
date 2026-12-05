@@ -1,0 +1,91 @@
+{
+  "bodies": [
+    {
+      "id": "sun",
+      "name": "Sun",
+      "kind": "star",
+      "naifId": 10,
+      "importance": 1,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 132712440041.279419, "source": "de440" },
+      "shape": {
+        "meanKm": 695700,
+        "equatorialKm": 695700,
+        "polarKm": 695700,
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [286.13],
+        "dec": [63.87],
+        "w": [84.176, 14.1844],
+        "source": "wgccre2015"
+      },
+      "magnitude": { "model": "planet" },
+      "render": { "color": "#fff4e0", "material": "sun", "texture": "sun" },
+      "summary": "G2V main-sequence star holding 99.86% of the Solar System's mass."
+    },
+    {
+      "id": "mercury",
+      "name": "Mercury",
+      "kind": "planet",
+      "parent": "sun",
+      "naifId": 199,
+      "importance": 0.9,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 22031.86855, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 2439.4,
+        "equatorialKm": 2440.53,
+        "polarKm": 2438.26,
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [281.0103, -0.0328],
+        "dec": [61.4155, -0.0049],
+        "w": [329.5988, 6.1385108],
+        "wTerms": [
+          [0.01067257, 174.7910857, 4.092335, "d", "s"],
+          [-0.00112309, 349.5821714, 8.18467, "d", "s"],
+          [-0.0001104, 164.3732571, 12.277005, "d", "s"],
+          [-0.00002539, 339.1643429, 16.36934, "d", "s"],
+          [-0.00000571, 153.9554286, 20.461675, "d", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "magnitude": { "model": "planet" },
+      "render": { "color": "#a8a39a", "albedo": 0.142, "material": "rocky", "texture": "mercury" },
+      "summary": "Smallest planet; a 3:2 spin–orbit resonance gives it a solar day of 176 Earth days."
+    },
+    {
+      "id": "venus",
+      "name": "Venus",
+      "kind": "planet",
+      "parent": "sun",
+      "naifId": 299,
+      "importance": 0.95,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 324858.592, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 6051.8,
+        "equatorialKm": 6051.8,
+        "polarKm": 6051.8,
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [272.76],
+        "dec": [67.16],
+        "w": [160.2, -1.4813688],
+        "source": "wgccre2015"
+      },
+      "magnitude": { "model": "planet" },
+      "render": {
+        "color": "#e8d9b0",
+        "albedo": 0.689,
+        "material": "hazy",
+        "texture": "venus-atmosphere",
+        "atmosphere": "venus"
+      },
+      "summary": "Rotates backwards beneath a 92-bar carbon-dioxide atmosphere hot enough to melt lead."
+    }
+  ]
+}

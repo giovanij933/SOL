@@ -20,7 +20,9 @@ def header(source: str, license_: str, generator: str) -> str:
 def write(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
-    print(f"wrote {path.relative_to(path.parents[2]) if len(path.parents) > 2 else path} ({len(content)} bytes)")
+    print(
+        f"wrote {path.relative_to(path.parents[2]) if len(path.parents) > 2 else path} ({len(content)} bytes)"
+    )
 
 
 def num(x: float, digits: int = 10) -> str:

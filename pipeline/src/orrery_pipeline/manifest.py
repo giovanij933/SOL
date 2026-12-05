@@ -169,6 +169,12 @@ SOURCES: tuple[Source, ...] = (
         license="Lowell Observatory",
         description="astorb.dat format description",
     ),
+    Source(
+        name="stellarium/ssystem_minor.ini",
+        urls=(f"{GH}/Stellarium/stellarium/{STELLARIUM}/data/ssystem_minor.ini",),
+        license="GPL-2.0-or-later (Stellarium file); orbital elements are MPC data (free use with acknowledgement)",
+        description="Minor Planet Center osculating elements for dwarf planets and comets, as distributed by Stellarium",
+    ),
     *(
         Source(
             name=f"planetsephems/{f}",
@@ -190,21 +196,48 @@ SOURCES: tuple[Source, ...] = (
         )
     ),
     # --- Textures --------------------------------------------------------------------
-    _sss("8k_earth_daymap.jpg", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_earth_daymap.jpg"),
-    _sss("8k_earth_nightmap.jpg", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_earth_nightmap.jpg"),
-    _sss("8k_earth_clouds.jpg", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_earth_clouds.jpg"),
-    _sss("8k_earth_specular_map.tif", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_earth_specular.jpg"),
-    _sss("8k_earth_normal_map.tif", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_earth_normal.jpg"),
+    _sss(
+        "8k_earth_daymap.jpg",
+        f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_earth_daymap.jpg",
+    ),
+    _sss(
+        "8k_earth_nightmap.jpg",
+        f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_earth_nightmap.jpg",
+    ),
+    _sss(
+        "8k_earth_clouds.jpg",
+        f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_earth_clouds.jpg",
+    ),
+    _sss(
+        "8k_earth_specular_map.tif",
+        f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_earth_specular.jpg",
+    ),
+    _sss(
+        "8k_earth_normal_map.tif",
+        f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_earth_normal.jpg",
+    ),
     _sss("8k_moon.jpg", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_moon.jpg"),
     _sss("8k_mars.jpg", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_mars.jpg"),
     _sss("8k_jupiter.jpg", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_jupiter.jpg"),
     _sss("8k_saturn.jpg", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_saturn.jpg"),
-    _sss("8k_saturn_ring_alpha.png", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_saturn_ring_alpha.png"),
-    _sss("8k_stars_milky_way.jpg", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_stars_milky_way.jpg"),
+    _sss(
+        "8k_saturn_ring_alpha.png",
+        f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_saturn_ring_alpha.png",
+    ),
+    _sss(
+        "8k_stars_milky_way.jpg",
+        f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_stars_milky_way.jpg",
+    ),
     _sss("8k_sun.jpg", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/8k_sun.jpg"),
     _sss("8k_mercury.jpg", f"{GH}/astrabros/solarsystem-textures-8k/{SSS_8K}/8k_mercury.jpg"),
-    _sss("8k_venus_surface.jpg", f"{GH}/astrabros/solarsystem-textures-8k/{SSS_8K}/8k_venus_surface.jpg"),
-    _sss("4k_venus_atmosphere.jpg", f"{GH}/yennam-praveen/solar-system/{SOLAR_SYSTEM_YP}/public/textures/2k_venus_atmosphere.jpg"),
+    _sss(
+        "8k_venus_surface.jpg",
+        f"{GH}/astrabros/solarsystem-textures-8k/{SSS_8K}/8k_venus_surface.jpg",
+    ),
+    _sss(
+        "4k_venus_atmosphere.jpg",
+        f"{GH}/yennam-praveen/solar-system/{SOLAR_SYSTEM_YP}/public/textures/2k_venus_atmosphere.jpg",
+    ),
     _sss("2k_uranus.jpg", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/2k_uranus.jpg"),
     _sss("2k_neptune.jpg", f"{GH}/DrSeedon/space-sim/{SPACE_SIM}/assets/textures/2k_neptune.jpg"),
     *(

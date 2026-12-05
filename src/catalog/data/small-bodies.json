@@ -1,0 +1,220 @@
+{
+  "bodies": [
+    {
+      "id": "ceres",
+      "name": "Ceres",
+      "designation": "(1) Ceres",
+      "kind": "dwarf-planet",
+      "parent": "sun",
+      "naifId": 2000001,
+      "importance": 0.7,
+      "tags": ["main-belt"],
+      "ephemeris": { "kind": "kepler" },
+      "gm": { "value": 62.6284, "source": "horizons-physical" },
+      "shape": { "meanKm": 470, "equatorialKm": 487.3, "polarKm": 446, "source": "wgccre2015" },
+      "rotation": {
+        "ra": [291.418],
+        "dec": [66.764],
+        "w": [170.65, 952.1532],
+        "source": "wgccre2015"
+      },
+      "magnitude": { "model": "HG", "H": 3.31, "G": 0.12, "source": "horizons-physical" },
+      "render": { "color": "#8c8a85", "albedo": 0.09, "material": "rocky", "texture": "ceres" },
+      "summary": "The largest body in the asteroid belt; bright salt deposits mark Occator crater."
+    },
+    {
+      "id": "pallas",
+      "name": "Pallas",
+      "designation": "(2) Pallas",
+      "kind": "asteroid",
+      "parent": "sun",
+      "naifId": 2000002,
+      "importance": 0.45,
+      "tags": ["main-belt"],
+      "ephemeris": { "kind": "kepler" },
+      "gm": { "value": 13.63, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 256.5,
+        "equatorialKm": 256.5,
+        "polarKm": 256.5,
+        "source": "horizons-physical"
+      },
+      "rotation": { "ra": [33], "dec": [-3], "w": [38, 1105.8036], "source": "wgccre2015" },
+      "magnitude": { "model": "HG", "H": 4.11, "G": 0.11, "source": "horizons-physical" },
+      "render": { "color": "#8f8a84", "albedo": 0.155, "material": "rocky" },
+      "summary": "Orbit tilted 35° to the ecliptic, unusually steep for so large an asteroid."
+    },
+    {
+      "id": "juno",
+      "name": "Juno",
+      "designation": "(3) Juno",
+      "kind": "asteroid",
+      "parent": "sun",
+      "naifId": 2000003,
+      "importance": 0.4,
+      "tags": ["main-belt"],
+      "ephemeris": { "kind": "kepler" },
+      "shape": {
+        "meanKm": 123.298,
+        "equatorialKm": 123.298,
+        "polarKm": 123.298,
+        "source": "horizons-physical"
+      },
+      "magnitude": { "model": "HG", "H": 5.28, "G": 0.32, "source": "horizons-physical" },
+      "render": { "color": "#a89c8a", "albedo": 0.214, "material": "rocky" },
+      "summary": "One of the largest stony (S-type) asteroids."
+    },
+    {
+      "id": "vesta",
+      "name": "Vesta",
+      "designation": "(4) Vesta",
+      "kind": "asteroid",
+      "parent": "sun",
+      "naifId": 2000004,
+      "importance": 0.55,
+      "tags": ["main-belt"],
+      "ephemeris": { "kind": "kepler" },
+      "gm": { "value": 17.28824, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 262.7,
+        "equatorialKm": 289,
+        "polarKm": 229,
+        "triaxialKm": [289, 280, 229],
+        "source": "wgccre2015",
+        "note": "Mean radius from the JPL Horizons header (262.7 km); axes from WGCCRE 2015 Table 6."
+      },
+      "rotation": {
+        "ra": [309.031],
+        "dec": [42.235],
+        "w": [285.39, 1617.3329428],
+        "source": "wgccre2015"
+      },
+      "magnitude": { "model": "HG", "H": 3.4, "G": 0.32, "source": "horizons-physical" },
+      "render": { "color": "#a39d93", "albedo": 0.4228, "material": "rocky", "texture": "vesta" },
+      "summary": "The brightest asteroid; the Rheasilvia impact basin near its south pole is 500 km wide."
+    },
+    {
+      "id": "bennu",
+      "name": "Bennu",
+      "designation": "(101955) Bennu",
+      "kind": "asteroid",
+      "parent": "sun",
+      "naifId": 2101955,
+      "importance": 0.35,
+      "tags": ["near-earth", "mission-target"],
+      "ephemeris": { "kind": "kepler" },
+      "shape": {
+        "meanKm": 0.24503,
+        "equatorialKm": 0.2825,
+        "polarKm": 0.254,
+        "triaxialKm": [0.2825, 0.2675, 0.254],
+        "source": "barnouin2019",
+        "provisional": true,
+        "note": "Mean radius 245.03 m; principal axes 565 × 535 × 508 m."
+      },
+      "render": { "color": "#5a5753", "albedo": 0.044, "material": "rocky" },
+      "summary": "A rubble-pile asteroid sampled by OSIRIS-REx; its sample landed on Earth in 2023."
+    },
+    {
+      "id": "eris",
+      "name": "Eris",
+      "designation": "(136199) Eris",
+      "kind": "dwarf-planet",
+      "parent": "sun",
+      "naifId": 2136199,
+      "importance": 0.6,
+      "tags": ["trans-neptunian", "scattered-disc"],
+      "ephemeris": { "kind": "kepler" },
+      "gm": {
+        "value": 1099.0,
+        "sigma": 5.7,
+        "source": "holler2021",
+        "provisional": true,
+        "note": "System mass (Eris + Dysnomia) 1.6466 × 10²² kg times G."
+      },
+      "shape": {
+        "meanKm": 1163,
+        "equatorialKm": 1163,
+        "polarKm": 1163,
+        "source": "sicardy2011",
+        "provisional": true
+      },
+      "magnitude": {
+        "model": "HG",
+        "H": -1.1,
+        "G": 0.15,
+        "source": "stellarium-mpc",
+        "provisional": true,
+        "note": "MPC H with the default G = 0.15."
+      },
+      "render": { "color": "#e8e6e3", "albedo": 0.96, "material": "icy" },
+      "summary": "Almost Pluto's size; its discovery in 2005 led the IAU to define 'dwarf planet'. Spin locked to its moon Dysnomia (15.8 d)."
+    },
+    {
+      "id": "haumea",
+      "name": "Haumea",
+      "designation": "(136108) Haumea",
+      "kind": "dwarf-planet",
+      "parent": "sun",
+      "naifId": 2136108,
+      "importance": 0.55,
+      "tags": ["trans-neptunian"],
+      "ephemeris": { "kind": "kepler" },
+      "gm": {
+        "value": 267.4,
+        "sigma": 2.7,
+        "source": "ragozzine2009",
+        "provisional": true,
+        "note": "Mass 4.006 × 10²¹ kg times G."
+      },
+      "shape": {
+        "meanKm": 797.6,
+        "equatorialKm": 1161,
+        "polarKm": 513,
+        "triaxialKm": [1161, 852, 513],
+        "source": "ortiz2017",
+        "provisional": true,
+        "note": "Mean radius is the volume-equivalent radius of the occultation ellipsoid."
+      },
+      "magnitude": {
+        "model": "HG",
+        "H": 0.2,
+        "G": 0.15,
+        "source": "stellarium-mpc",
+        "provisional": true,
+        "note": "MPC H with the default G = 0.15."
+      },
+      "render": { "color": "#d9d6d0", "albedo": 0.51, "material": "icy" },
+      "summary": "Spins every 3.9 hours, stretching it into an egg shape; it has a ring."
+    },
+    {
+      "id": "makemake",
+      "name": "Makemake",
+      "designation": "(136472) Makemake",
+      "kind": "dwarf-planet",
+      "parent": "sun",
+      "naifId": 2136472,
+      "importance": 0.55,
+      "tags": ["trans-neptunian"],
+      "ephemeris": { "kind": "kepler" },
+      "shape": {
+        "meanKm": 739,
+        "equatorialKm": 751,
+        "polarKm": 715,
+        "source": "ortiz2012",
+        "provisional": true,
+        "note": "Occultation-chord ellipse 1502 × 1430 km; the 3-D shape is not determined."
+      },
+      "magnitude": {
+        "model": "HG",
+        "H": -0.1,
+        "G": 0.15,
+        "source": "stellarium-mpc",
+        "provisional": true,
+        "note": "MPC H with the default G = 0.15."
+      },
+      "render": { "color": "#c9a58a", "albedo": 0.77, "material": "icy" },
+      "summary": "A reddish, methane-frosted world in the classical Kuiper belt."
+    }
+  ]
+}

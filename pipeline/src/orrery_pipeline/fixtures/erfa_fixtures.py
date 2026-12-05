@@ -100,7 +100,14 @@ def geodetic_cases() -> list[dict[str, Any]]:
         lon = rng.uniform(-180, 180)
         h = rng.uniform(-400, 9000)
         xyz = erfa.gd2gc(1, np.radians(lon), np.radians(lat), h)  # WGS84, metres
-        out.append({"latDeg": lat, "lonDeg": lon, "heightM": h, "itrsKm": (np.asarray(xyz) / 1000).tolist()})
+        out.append(
+            {
+                "latDeg": lat,
+                "lonDeg": lon,
+                "heightM": h,
+                "itrsKm": (np.asarray(xyz) / 1000).tolist(),
+            }
+        )
     return out
 
 
@@ -139,7 +146,10 @@ def apparent_cases() -> list[dict[str, Any]]:
 def main() -> None:
     write_fixture(
         "erfa/time.json",
-        {"meta": meta("erfa_fixtures.py", f"pyerfa {erfa.__version__} (ERFA, IAU SOFA)"), "cases": time_cases()},
+        {
+            "meta": meta("erfa_fixtures.py", f"pyerfa {erfa.__version__} (ERFA, IAU SOFA)"),
+            "cases": time_cases(),
+        },
     )
     write_fixture(
         "erfa/frames.json",

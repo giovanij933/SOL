@@ -1,0 +1,177 @@
+{
+  "bodies": [
+    {
+      "id": "mars-barycentre",
+      "name": "Mars system barycentre",
+      "kind": "barycentre",
+      "parent": "sun",
+      "naifId": 4,
+      "importance": 0,
+      "ephemeris": { "kind": "builtin" },
+      "render": { "color": "#d9774a" }
+    },
+    {
+      "id": "mars",
+      "name": "Mars",
+      "kind": "planet",
+      "parent": "sun",
+      "naifId": 499,
+      "importance": 0.95,
+      "ephemeris": { "kind": "system-primary" },
+      "system": {
+        "barycentre": "mars-barycentre",
+        "gm": { "value": 42828.375816, "source": "de440" }
+      },
+      "gm": { "value": 42828.375214, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 3389.5,
+        "equatorialKm": 3396.19,
+        "polarKm": 3376.2,
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [317.269202, -0.10927547],
+        "dec": [54.432516, -0.05827105],
+        "w": [176.049863, 350.891982443297],
+        "raTerms": [
+          [0.000068, 198.991226, 19139.4819985, "T", "s"],
+          [0.000238, 226.292679, 38280.8511281, "T", "s"],
+          [0.000052, 249.663391, 57420.7251593, "T", "s"],
+          [0.000009, 266.18351, 76560.636795, "T", "s"],
+          [0.419057, 79.398797, 0.5042615, "T", "s"]
+        ],
+        "decTerms": [
+          [0.000051, 122.433576, 19139.9407476, "T", "c"],
+          [0.000141, 43.058401, 38280.8753272, "T", "c"],
+          [0.000031, 57.663379, 57420.7517205, "T", "c"],
+          [0.000005, 79.476401, 76560.6495004, "T", "c"],
+          [1.591274, 166.325722, 0.5042615, "T", "c"]
+        ],
+        "wTerms": [
+          [0.000145, 129.071773, 19140.0328244, "T", "s"],
+          [0.000157, 36.352167, 38281.0473591, "T", "s"],
+          [0.00004, 56.668646, 57420.929536, "T", "s"],
+          [0.000001, 67.364003, 76560.2552215, "T", "s"],
+          [0.000001, 104.79268, 95700.4387578, "T", "s"],
+          [0.584542, 95.391654, 0.5042615, "T", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "magnitude": { "model": "planet" },
+      "render": {
+        "color": "#c1440e",
+        "albedo": 0.17,
+        "material": "rocky",
+        "texture": "mars",
+        "atmosphere": "mars"
+      },
+      "summary": "Home of Olympus Mons and Valles Marineris; thin CO₂ atmosphere with seasonal dust storms."
+    },
+    {
+      "id": "phobos",
+      "name": "Phobos",
+      "kind": "moon",
+      "parent": "mars",
+      "naifId": 401,
+      "importance": 0.55,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 0.0007087, "source": "jacobson-lainey2014", "provisional": true },
+      "shape": {
+        "meanKm": 11.08,
+        "equatorialKm": 13.0,
+        "polarKm": 9.1,
+        "triaxialKm": [13.0, 11.4, 9.1],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [317.67071657, -0.10844326],
+        "dec": [52.88627266, -0.06134706],
+        "w": [34.9964842535, 1128.84475928],
+        "wT": [0, 0, 12.72192797],
+        "raTerms": [
+          [-1.78428399, 190.72646643, 15917.10818695, "T", "s"],
+          [0.02212824, 21.4689247, 31834.27934054, "T", "s"],
+          [-0.01028251, 332.86082793, 19139.89694742, "T", "s"],
+          [-0.00475595, 394.93256437, 38280.79631835, "T", "s"]
+        ],
+        "decTerms": [
+          [-1.07516537, 190.72646643, 15917.10818695, "T", "c"],
+          [0.00668626, 21.4689247, 31834.27934054, "T", "c"],
+          [-0.0064874, 332.86082793, 19139.89694742, "T", "c"],
+          [0.00281576, 394.93256437, 38280.79631835, "T", "c"]
+        ],
+        "wTerms": [
+          [1.42421769, 190.72646643, 15917.10818695, "T", "s"],
+          [-0.02273783, 21.4689247, 31834.27934054, "T", "s"],
+          [0.00410711, 332.86082793, 19139.89694742, "T", "s"],
+          [0.00631964, 394.93256437, 38280.79631835, "T", "s"],
+          [1.143, 189.6327156, 41215158.1842005, "T", "s"]
+        ],
+        "source": "wgccre2015",
+        "note": "M5 carries a further 12.71°·T² that the linear-argument term format omits: ≤ 0.06° in W within 1950–2050."
+      },
+      "magnitude": {
+        "model": "HG",
+        "H": 11.8,
+        "G": 0.15,
+        "source": "jpl-satellite-physical",
+        "provisional": true
+      },
+      "render": { "color": "#8a7f74", "albedo": 0.071, "material": "rocky", "texture": "phobos" },
+      "summary": "Spirals inward ~2 m per century; will break up or impact Mars in tens of millions of years."
+    },
+    {
+      "id": "deimos",
+      "name": "Deimos",
+      "kind": "moon",
+      "parent": "mars",
+      "naifId": 402,
+      "importance": 0.45,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 0.0000962, "source": "jacobson-lainey2014", "provisional": true },
+      "shape": {
+        "meanKm": 6.2,
+        "equatorialKm": 7.8,
+        "polarKm": 5.1,
+        "triaxialKm": [7.8, 6.0, 5.1],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [316.65705808, -0.10518014],
+        "dec": [53.50992033, -0.05979094],
+        "w": [79.39932954, 285.16188899],
+        "raTerms": [
+          [3.09217726, 121.46893664, 660.22803474, "T", "s"],
+          [0.22980637, 231.05028581, 660.9912354, "T", "s"],
+          [0.06418655, 251.37314025, 1320.50145245, "T", "s"],
+          [0.02533537, 217.98635955, 38279.9612555, "T", "s"],
+          [0.00778695, 196.19729402, 19139.83628608, "T", "s"]
+        ],
+        "decTerms": [
+          [1.83936004, 121.46893664, 660.22803474, "T", "c"],
+          [0.1432532, 231.05028581, 660.9912354, "T", "c"],
+          [0.01911409, 251.37314025, 1320.50145245, "T", "c"],
+          [-0.0148259, 217.98635955, 38279.9612555, "T", "c"],
+          [0.0019243, 196.19729402, 19139.83628608, "T", "c"]
+        ],
+        "wTerms": [
+          [-2.73954829, 121.46893664, 660.22803474, "T", "s"],
+          [-0.39968606, 231.05028581, 660.9912354, "T", "s"],
+          [-0.06563259, 251.37314025, 1320.50145245, "T", "s"],
+          [-0.0291294, 217.98635955, 38279.9612555, "T", "s"],
+          [0.0169916, 196.19729402, 19139.83628608, "T", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "magnitude": {
+        "model": "HG",
+        "H": 12.89,
+        "G": 0.15,
+        "source": "jpl-satellite-physical",
+        "provisional": true
+      },
+      "render": { "color": "#9a8f84", "albedo": 0.068, "material": "rocky", "texture": "deimos" },
+      "summary": "Smoothed by a thick regolith blanket; from Mars it looks like a bright star."
+    }
+  ]
+}

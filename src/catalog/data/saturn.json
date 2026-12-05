@@ -1,0 +1,273 @@
+{
+  "bodies": [
+    {
+      "id": "saturn-barycentre",
+      "name": "Saturn system barycentre",
+      "kind": "barycentre",
+      "parent": "sun",
+      "naifId": 6,
+      "importance": 0,
+      "ephemeris": { "kind": "builtin" },
+      "render": { "color": "#e3cf9a" }
+    },
+    {
+      "id": "saturn",
+      "name": "Saturn",
+      "kind": "planet",
+      "parent": "sun",
+      "naifId": 699,
+      "importance": 0.97,
+      "ephemeris": { "kind": "system-primary" },
+      "system": {
+        "barycentre": "saturn-barycentre",
+        "gm": { "value": 37940584.8418, "source": "de440" }
+      },
+      "gm": { "value": 37931206.159, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 58232,
+        "equatorialKm": 60268,
+        "polarKm": 54364,
+        "source": "wgccre2015",
+        "note": "1-bar level"
+      },
+      "rotation": {
+        "ra": [40.589, -0.036],
+        "dec": [83.537, -0.004],
+        "w": [38.9, 810.7939024],
+        "source": "wgccre2015"
+      },
+      "magnitude": { "model": "planet" },
+      "render": {
+        "color": "#e3cf9a",
+        "albedo": 0.499,
+        "material": "gas-giant",
+        "texture": "saturn",
+        "rings": "saturn"
+      },
+      "summary": "Its rings span 280,000 km yet are mostly tens of metres thick."
+    },
+    {
+      "id": "mimas",
+      "name": "Mimas",
+      "kind": "moon",
+      "parent": "saturn",
+      "naifId": 601,
+      "importance": 0.5,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 2.5026, "source": "jacobson2022", "provisional": true },
+      "shape": {
+        "meanKm": 198.2,
+        "equatorialKm": 207.8,
+        "polarKm": 190.6,
+        "triaxialKm": [207.8, 196.7, 190.6],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [40.66, -0.036],
+        "dec": [83.52, -0.004],
+        "w": [333.46, 381.994555],
+        "raTerms": [[13.56, 177.4, -36505.5, "T", "s"]],
+        "decTerms": [[-1.53, 177.4, -36505.5, "T", "c"]],
+        "wTerms": [
+          [-13.48, 177.4, -36505.5, "T", "s"],
+          [-44.85, 316.45, 506.2, "T", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#bdbab3", "albedo": 0.96, "material": "icy", "texture": "mimas" },
+      "summary": "The crater Herschel makes it look like the Death Star."
+    },
+    {
+      "id": "enceladus",
+      "name": "Enceladus",
+      "kind": "moon",
+      "parent": "saturn",
+      "naifId": 602,
+      "importance": 0.6,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 7.2027, "source": "jacobson2022", "provisional": true },
+      "shape": {
+        "meanKm": 252.1,
+        "equatorialKm": 256.6,
+        "polarKm": 248.3,
+        "triaxialKm": [256.6, 251.4, 248.3],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [40.66, -0.036],
+        "dec": [83.52, -0.004],
+        "w": [6.32, 262.7318996],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#f4f4f2", "albedo": 1.0, "material": "icy", "texture": "enceladus" },
+      "summary": "Geysers at its south pole feed Saturn's E ring from a subsurface ocean."
+    },
+    {
+      "id": "tethys",
+      "name": "Tethys",
+      "kind": "moon",
+      "parent": "saturn",
+      "naifId": 603,
+      "importance": 0.5,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 41.2067, "source": "jacobson2022", "provisional": true },
+      "shape": {
+        "meanKm": 531.0,
+        "equatorialKm": 538.4,
+        "polarKm": 526.3,
+        "triaxialKm": [538.4, 528.3, 526.3],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [40.66, -0.036],
+        "dec": [83.52, -0.004],
+        "w": [8.95, 190.6979085],
+        "raTerms": [[9.66, 300.0, -7225.9, "T", "s"]],
+        "decTerms": [[-1.09, 300.0, -7225.9, "T", "c"]],
+        "wTerms": [
+          [-9.6, 300.0, -7225.9, "T", "s"],
+          [2.23, 316.45, 506.2, "T", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#d6d4cf", "albedo": 0.8, "material": "icy", "texture": "tethys" },
+      "summary": "Almost pure water ice, scarred by the 400 km Odysseus crater."
+    },
+    {
+      "id": "dione",
+      "name": "Dione",
+      "kind": "moon",
+      "parent": "saturn",
+      "naifId": 604,
+      "importance": 0.5,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 73.1146, "source": "jacobson2022", "provisional": true },
+      "shape": {
+        "meanKm": 561.4,
+        "equatorialKm": 563.4,
+        "polarKm": 559.6,
+        "triaxialKm": [563.4, 561.3, 559.6],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [40.66, -0.036],
+        "dec": [83.52, -0.004],
+        "w": [357.6, 131.5349316],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#cfcbc4", "albedo": 0.6, "material": "icy", "texture": "dione" },
+      "summary": "Bright ice cliffs streak its trailing hemisphere."
+    },
+    {
+      "id": "rhea",
+      "name": "Rhea",
+      "kind": "moon",
+      "parent": "saturn",
+      "naifId": 605,
+      "importance": 0.55,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 153.9426, "source": "jacobson2022", "provisional": true },
+      "shape": {
+        "meanKm": 763.5,
+        "equatorialKm": 765.0,
+        "polarKm": 762.4,
+        "triaxialKm": [765.0, 763.1, 762.4],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [40.38, -0.036],
+        "dec": [83.55, -0.004],
+        "w": [235.16, 79.6900478],
+        "raTerms": [[3.1, 345.2, -1016.3, "T", "s"]],
+        "decTerms": [[-0.35, 345.2, -1016.3, "T", "c"]],
+        "wTerms": [[-3.08, 345.2, -1016.3, "T", "s"]],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#c9c6c0", "albedo": 0.7, "material": "icy", "texture": "rhea" },
+      "summary": "Saturn's second-largest moon, a cold, cratered ball of ice and rock."
+    },
+    {
+      "id": "titan",
+      "name": "Titan",
+      "kind": "moon",
+      "parent": "saturn",
+      "naifId": 606,
+      "importance": 0.85,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 8978.1382, "source": "jacobson2022", "provisional": true },
+      "shape": {
+        "meanKm": 2575.0,
+        "equatorialKm": 2575.15,
+        "polarKm": 2574.47,
+        "triaxialKm": [2575.15, 2574.78, 2574.47],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [39.4827],
+        "dec": [83.4279],
+        "w": [186.5855, 22.5769768],
+        "source": "wgccre2015"
+      },
+      "render": {
+        "color": "#d9a54a",
+        "albedo": 0.22,
+        "material": "hazy",
+        "texture": "titan",
+        "atmosphere": "titan"
+      },
+      "summary": "A 1.5-bar nitrogen atmosphere and lakes of liquid methane and ethane."
+    },
+    {
+      "id": "hyperion",
+      "name": "Hyperion",
+      "kind": "moon",
+      "parent": "saturn",
+      "naifId": 607,
+      "importance": 0.35,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 0.3713, "source": "jacobson2022", "provisional": true },
+      "shape": {
+        "meanKm": 135,
+        "equatorialKm": 180.1,
+        "polarKm": 102.7,
+        "triaxialKm": [180.1, 133.0, 102.7],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [40.66],
+        "dec": [83.52],
+        "w": [0, 27.7],
+        "source": "illustrative",
+        "provisional": true,
+        "note": "Hyperion tumbles chaotically; no rotation model exists. Rendering only."
+      },
+      "render": { "color": "#b39f87", "albedo": 0.3, "material": "icy", "texture": "hyperion" },
+      "summary": "A sponge-like, chaotically tumbling moon."
+    },
+    {
+      "id": "iapetus",
+      "name": "Iapetus",
+      "kind": "moon",
+      "parent": "saturn",
+      "naifId": 608,
+      "importance": 0.55,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 120.516, "source": "jacobson2022", "provisional": true },
+      "shape": {
+        "meanKm": 734.3,
+        "equatorialKm": 745.7,
+        "polarKm": 712.1,
+        "triaxialKm": [745.7, 745.7, 712.1],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [318.16, -3.949],
+        "dec": [75.03, -1.143],
+        "w": [355.2, 4.5379572],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#8c7d6a", "albedo": 0.6, "material": "icy", "texture": "iapetus" },
+      "summary": "Two-toned: one hemisphere as dark as coal, the other bright as snow."
+    }
+  ]
+}

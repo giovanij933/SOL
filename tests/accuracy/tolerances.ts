@@ -41,6 +41,99 @@ export const TOL = {
     /** Aberration / deflection direction vs iauAb/iauLd. Measured: 1.1e-16 rad. */
     apparentRad: 1e-12,
   },
+  moonPort: {
+    /**
+     * TypeScript ports of TASS 1.7 / GUST86 / MarsSat vs the original C compiled with gcc.
+     * Only floating-point rounding (libm vs V8 sin/cos, summation of long series) may differ:
+     * 1 mm on orbits of ~10⁶ km is ~1e-12 relative.
+     */
+    positionKm: 1e-6,
+    velocityKmS: 1e-11,
+  },
+  ephemeris: {
+    /**
+     * B tier (astronomy-engine 2.1.19: truncated VSOP87, its own lunar series, Pluto by
+     * integration) vs JPL DE440 barycentres at 124 seeded epochs, 1900–2100. Measured
+     * maxima (km; arcsec as seen from the Earth, from the Sun for Earth/EMB):
+     * Sun 1627/1.97 · Mercury 6620/8.57 · Venus 5197/19.5 · EMB, Earth 2914/1.97 ·
+     * Moon 2903/3.18 · Mars 7484/11.6 · Jupiter 55 630/11.9 · Saturn 153 800/21.5 ·
+     * Uranus 253 300/19.3 · Neptune 440 800/20.2 · Pluto 314 400/7.9.
+     * Tolerance = 1.5 × measured: 124 random epochs sample the error distribution, and
+     * the true maximum over two centuries can exceed the sampled one. The P tier (M5)
+     * replaces these with sub-km DE440 chunks.
+     */
+    baseline: {
+      sun: { km: 2_500, arcsec: 3 },
+      mercury: { km: 10_000, arcsec: 13 },
+      venus: { km: 8_000, arcsec: 30 },
+      emb: { km: 4_500, arcsec: 3 },
+      earth: { km: 4_500, arcsec: 3 },
+      moon: { km: 4_500, arcsec: 5 },
+      'mars-barycentre': { km: 11_000, arcsec: 17 },
+      'jupiter-barycentre': { km: 85_000, arcsec: 18 },
+      'saturn-barycentre': { km: 230_000, arcsec: 32 },
+      'uranus-barycentre': { km: 380_000, arcsec: 29 },
+      'neptune-barycentre': { km: 660_000, arcsec: 30 },
+      'pluto-barycentre': { km: 470_000, arcsec: 12 },
+    },
+    /** Geocentric Moon vs Horizons (DE441), 214 epochs 1970–2040. Measured 14.8 km. */
+    geoMoonKm: 20,
+    /** L1.2 (astronomy-engine) vs Horizons jup365, 1916–2056. Measured 349/210/321/670 km. */
+    galileanKm: { io: 450, europa: 300, ganymede: 450, callisto: 900 },
+    /**
+     * Planet centre − system barycentre (the satellites' μ-weighted reflex) vs Horizons
+     * centre − DE440 barycentre, 122 epochs. Measured position / velocity maxima:
+     * Jupiter 0.058 km / 1.1e-6 km/s · Uranus 0.155 / 1.5e-6 · Neptune 0.139 / 4.5e-6 (with
+     * the calibrated Triton phase) · Saturn 5.5 / 5.4e-7 · Mars 0.21 / 5.8e-8.
+     * `detrend` (days) = period of the harmonics removed with a quadratic, for references
+     * whose Horizons centre sits on an older barycentre chain (sat427/DE438, mar097). For
+     * Saturn the remaining ~5 km is still reference noise: it has almost no velocity
+     * signature, and the velocity residual bounds Titan's error at ≲ 500 km (μ_Titan v).
+     */
+    reflex: {
+      jupiter: { km: 0.1, kmS: 2e-6, detrend: 0 },
+      saturn: { km: 8, kmS: 8e-7, detrend: 10759.22 },
+      uranus: { km: 0.25, kmS: 2.5e-6, detrend: 0 },
+      neptune: { km: 0.2, kmS: 7e-6, detrend: 0 },
+      mars: { km: 0.35, kmS: 1e-7, detrend: 686.98 },
+    },
+    /**
+     * Triton (IAU-model position + phase calibrated on 1900–2000) vs JPL nep097 on
+     * 2000–2100, inferred from Neptune's reflex: measured 516 km (0.08° of its orbit).
+     */
+    tritonKm: 750,
+    /**
+     * K tier: two-body elements osculating at one epoch vs Horizons numerical integrations,
+     * angular error seen from the Earth, by |t − epoch| (exclusive bands). Planetary
+     * perturbations make this grow quickly; it is the error of the method, not a bug: the
+     * propagated state equals the input at the epoch (checked). Measured maxima:
+     * main belt (Ceres, Pallas, Juno, Vesta) 48.9″ (≤1 y) · 341″ (≤2 y) · 4232″ (≤5 y) ·
+     * 4161″ (≤10 y) · 6040″ (≤20 y); Bennu 82.7″ · 92.7″ · 275″; Halley 6.7″ (≤1 y).
+     * Tolerance = 1.5 × measured. The scheduled pipeline refresh keeps epochs within a
+     * year of "now"; the UI marks K-tier positions as approximate beyond a year.
+     */
+    kepler: {
+      mainBelt: [
+        { withinYears: 1, arcsec: 75 },
+        { withinYears: 2, arcsec: 520 },
+        { withinYears: 5, arcsec: 6_400 },
+        { withinYears: 10, arcsec: 6_400 },
+        { withinYears: 20, arcsec: 9_100 },
+      ],
+      bennu: [
+        { withinYears: 1, arcsec: 125 },
+        { withinYears: 2, arcsec: 140 },
+        { withinYears: 5, arcsec: 420 },
+      ],
+      halley: [{ withinYears: 1, arcsec: 10 }],
+    },
+    /**
+     * Pluto as a proxy for Eris/Haumea/Makemake: two-body about the SSB with
+     * μ = GM(Sun + planets), from a 2024 state, over 1900–2100 vs DE440. Measured 30.1″
+     * (heliocentric two-body: 1752″, which is why the pipeline uses the SSB form).
+     */
+    tnoBarycentricArcsec: 45,
+  },
 } as const;
 
 export { ARCSEC_RAD, MAS_RAD };

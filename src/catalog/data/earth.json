@@ -1,0 +1,107 @@
+{
+  "bodies": [
+    {
+      "id": "emb",
+      "name": "Earth–Moon barycentre",
+      "kind": "barycentre",
+      "parent": "sun",
+      "naifId": 3,
+      "importance": 0,
+      "ephemeris": { "kind": "builtin" },
+      "render": { "color": "#6fa8dc" }
+    },
+    {
+      "id": "earth",
+      "name": "Earth",
+      "kind": "planet",
+      "parent": "sun",
+      "naifId": 399,
+      "importance": 1,
+      "ephemeris": { "kind": "builtin" },
+      "system": {
+        "barycentre": "emb",
+        "gm": {
+          "value": 403503.235502,
+          "source": "derived",
+          "note": "Earth + Moon GM from the Horizons headers"
+        }
+      },
+      "gm": { "value": 398600.435436, "sigma": 0.0014, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 6371.0084,
+        "equatorialKm": 6378.1366,
+        "polarKm": 6356.7519,
+        "source": "wgccre2015"
+      },
+      "magnitude": { "model": "planet" },
+      "render": {
+        "color": "#4f8fd6",
+        "albedo": 0.434,
+        "material": "earth",
+        "texture": "earth",
+        "atmosphere": "earth"
+      },
+      "summary": "Orientation from IAU 2006/2000B precession–nutation and Earth rotation angle (not a WGCCRE model)."
+    },
+    {
+      "id": "moon",
+      "name": "Moon",
+      "kind": "moon",
+      "parent": "earth",
+      "naifId": 301,
+      "importance": 0.98,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 4902.800066, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 1737.4,
+        "equatorialKm": 1737.4,
+        "polarKm": 1737.4,
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [269.9949, 0.0031],
+        "dec": [66.5392, 0.013],
+        "w": [38.3213, 13.17635815, -1.4e-12],
+        "raTerms": [
+          [-3.8787, 125.045, -0.0529921, "d", "s"],
+          [-0.1204, 250.089, -0.1059842, "d", "s"],
+          [0.07, 260.008, 13.0120009, "d", "s"],
+          [-0.0172, 176.625, 13.3407154, "d", "s"],
+          [0.0072, 311.589, 26.4057084, "d", "s"],
+          [-0.0052, 15.134, -0.1589763, "d", "s"],
+          [0.0043, 25.053, 12.9590088, "d", "s"]
+        ],
+        "decTerms": [
+          [1.5419, 125.045, -0.0529921, "d", "c"],
+          [0.0239, 250.089, -0.1059842, "d", "c"],
+          [-0.0278, 260.008, 13.0120009, "d", "c"],
+          [0.0068, 176.625, 13.3407154, "d", "c"],
+          [-0.0029, 311.589, 26.4057084, "d", "c"],
+          [0.0009, 134.963, 13.064993, "d", "c"],
+          [0.0008, 15.134, -0.1589763, "d", "c"],
+          [-0.0009, 25.053, 12.9590088, "d", "c"]
+        ],
+        "wTerms": [
+          [3.561, 125.045, -0.0529921, "d", "s"],
+          [0.1208, 250.089, -0.1059842, "d", "s"],
+          [-0.0642, 260.008, 13.0120009, "d", "s"],
+          [0.0158, 176.625, 13.3407154, "d", "s"],
+          [0.0252, 357.529, 0.9856003, "d", "s"],
+          [-0.0066, 311.589, 26.4057084, "d", "s"],
+          [-0.0047, 134.963, 13.064993, "d", "s"],
+          [-0.0046, 276.617, 0.3287146, "d", "s"],
+          [0.0028, 34.226, 1.7484877, "d", "s"],
+          [0.0052, 15.134, -0.1589763, "d", "s"],
+          [0.004, 119.743, 0.0036096, "d", "s"],
+          [0.0019, 239.961, 0.1643573, "d", "s"],
+          [-0.0044, 25.053, 12.9590088, "d", "s"]
+        ],
+        "source": "wgccre2009",
+        "note": "Mean Earth/polar axis system, ~150 m accuracy; WGCCRE 2015 recommends ephemeris libration angles for higher accuracy."
+      },
+      "magnitude": { "model": "planet" },
+      "render": { "color": "#c9c5bd", "albedo": 0.12, "material": "rocky", "texture": "moon" },
+      "summary": "Tidally locked; its libration lets us see 59% of its surface over time."
+    }
+  ]
+}

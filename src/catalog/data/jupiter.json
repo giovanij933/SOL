@@ -1,0 +1,250 @@
+{
+  "bodies": [
+    {
+      "id": "jupiter-barycentre",
+      "name": "Jupiter system barycentre",
+      "kind": "barycentre",
+      "parent": "sun",
+      "naifId": 5,
+      "importance": 0,
+      "ephemeris": { "kind": "builtin" },
+      "render": { "color": "#d8b48a" }
+    },
+    {
+      "id": "jupiter",
+      "name": "Jupiter",
+      "kind": "planet",
+      "parent": "sun",
+      "naifId": 599,
+      "importance": 0.97,
+      "ephemeris": { "kind": "system-primary" },
+      "system": {
+        "barycentre": "jupiter-barycentre",
+        "gm": { "value": 126712764.1, "source": "de440" }
+      },
+      "gm": { "value": 126686531.9, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 69911,
+        "equatorialKm": 71492,
+        "polarKm": 66854,
+        "source": "wgccre2015",
+        "note": "1-bar level"
+      },
+      "rotation": {
+        "ra": [268.056595, -0.006499],
+        "dec": [64.495303, 0.002413],
+        "w": [284.95, 870.536],
+        "raTerms": [
+          [0.000117, 99.360714, 4850.4046, "T", "s"],
+          [0.000938, 175.895369, 1191.9605, "T", "s"],
+          [0.001432, 300.323162, 262.5475, "T", "s"],
+          [0.00003, 114.012305, 6070.2476, "T", "s"],
+          [0.00215, 49.511251, 64.3, "T", "s"]
+        ],
+        "decTerms": [
+          [0.00005, 99.360714, 4850.4046, "T", "c"],
+          [0.000404, 175.895369, 1191.9605, "T", "c"],
+          [0.000617, 300.323162, 262.5475, "T", "c"],
+          [-0.000013, 114.012305, 6070.2476, "T", "c"],
+          [0.000926, 49.511251, 64.3, "T", "c"]
+        ],
+        "source": "wgccre2015",
+        "note": "W is System III (magnetic field)."
+      },
+      "magnitude": { "model": "planet" },
+      "render": {
+        "color": "#d8b48a",
+        "albedo": 0.538,
+        "material": "gas-giant",
+        "texture": "jupiter"
+      },
+      "summary": "Twice as massive as all other planets combined; the Great Red Spot is a storm wider than Earth."
+    },
+    {
+      "id": "io",
+      "name": "Io",
+      "kind": "moon",
+      "parent": "jupiter",
+      "naifId": 501,
+      "importance": 0.8,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 5959.9155, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 1821.49,
+        "equatorialKm": 1829.4,
+        "polarKm": 1815.7,
+        "triaxialKm": [1829.4, 1819.4, 1815.7],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [268.05, -0.009],
+        "dec": [64.5, 0.003],
+        "w": [200.39, 203.4889538],
+        "raTerms": [
+          [0.094, 283.9, 4850.7, "T", "s"],
+          [0.024, 355.8, 1191.3, "T", "s"]
+        ],
+        "decTerms": [
+          [0.04, 283.9, 4850.7, "T", "c"],
+          [0.011, 355.8, 1191.3, "T", "c"]
+        ],
+        "wTerms": [
+          [-0.085, 283.9, 4850.7, "T", "s"],
+          [-0.022, 355.8, 1191.3, "T", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "magnitude": {
+        "model": "HG",
+        "H": -1.68,
+        "G": 0.15,
+        "source": "jpl-satellite-physical",
+        "provisional": true
+      },
+      "render": { "color": "#e8d26a", "albedo": 0.63, "material": "rocky", "texture": "io" },
+      "summary": "The most volcanically active body known, heated by tides from Jupiter."
+    },
+    {
+      "id": "europa",
+      "name": "Europa",
+      "kind": "moon",
+      "parent": "jupiter",
+      "naifId": 502,
+      "importance": 0.8,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 3202.7121, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 1560.8,
+        "equatorialKm": 1562.6,
+        "polarKm": 1559.5,
+        "triaxialKm": [1562.6, 1560.3, 1559.5],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [268.08, -0.009],
+        "dec": [64.51, 0.003],
+        "w": [36.022, 101.3747235],
+        "raTerms": [
+          [1.086, 355.8, 1191.3, "T", "s"],
+          [0.06, 119.9, 262.1, "T", "s"],
+          [0.015, 229.8, 64.3, "T", "s"],
+          [0.009, 352.25, 2382.6, "T", "s"]
+        ],
+        "decTerms": [
+          [0.468, 355.8, 1191.3, "T", "c"],
+          [0.026, 119.9, 262.1, "T", "c"],
+          [0.007, 229.8, 64.3, "T", "c"],
+          [0.002, 352.25, 2382.6, "T", "c"]
+        ],
+        "wTerms": [
+          [-0.98, 355.8, 1191.3, "T", "s"],
+          [-0.054, 119.9, 262.1, "T", "s"],
+          [-0.014, 229.8, 64.3, "T", "s"],
+          [-0.008, 352.25, 2382.6, "T", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "magnitude": {
+        "model": "HG",
+        "H": -1.41,
+        "G": 0.15,
+        "source": "jpl-satellite-physical",
+        "provisional": true
+      },
+      "render": { "color": "#d9cbb0", "albedo": 0.67, "material": "icy", "texture": "europa" },
+      "summary": "An ice shell over a global salt-water ocean holding more water than Earth's."
+    },
+    {
+      "id": "ganymede",
+      "name": "Ganymede",
+      "kind": "moon",
+      "parent": "jupiter",
+      "naifId": 503,
+      "importance": 0.8,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 9887.8328, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 2631.2,
+        "equatorialKm": 2631.2,
+        "polarKm": 2631.2,
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [268.2, -0.009],
+        "dec": [64.57, 0.003],
+        "w": [44.064, 50.3176081],
+        "raTerms": [
+          [-0.037, 355.8, 1191.3, "T", "s"],
+          [0.431, 119.9, 262.1, "T", "s"],
+          [0.091, 229.8, 64.3, "T", "s"]
+        ],
+        "decTerms": [
+          [-0.016, 355.8, 1191.3, "T", "c"],
+          [0.186, 119.9, 262.1, "T", "c"],
+          [0.039, 229.8, 64.3, "T", "c"]
+        ],
+        "wTerms": [
+          [0.033, 355.8, 1191.3, "T", "s"],
+          [-0.389, 119.9, 262.1, "T", "s"],
+          [-0.082, 229.8, 64.3, "T", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "magnitude": {
+        "model": "HG",
+        "H": -2.09,
+        "G": 0.15,
+        "source": "jpl-satellite-physical",
+        "provisional": true
+      },
+      "render": { "color": "#a89c8c", "albedo": 0.43, "material": "icy", "texture": "ganymede" },
+      "summary": "The largest moon in the Solar System, bigger than Mercury, with its own magnetic field."
+    },
+    {
+      "id": "callisto",
+      "name": "Callisto",
+      "kind": "moon",
+      "parent": "jupiter",
+      "naifId": 504,
+      "importance": 0.78,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 7179.2834, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 2410.3,
+        "equatorialKm": 2410.3,
+        "polarKm": 2410.3,
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [268.72, -0.009],
+        "dec": [64.83, 0.003],
+        "w": [259.51, 21.5710715],
+        "raTerms": [
+          [-0.068, 119.9, 262.1, "T", "s"],
+          [0.59, 229.8, 64.3, "T", "s"],
+          [0.01, 113.35, 6070, "T", "s"]
+        ],
+        "decTerms": [
+          [-0.029, 119.9, 262.1, "T", "c"],
+          [0.254, 229.8, 64.3, "T", "c"],
+          [-0.004, 113.35, 6070, "T", "c"]
+        ],
+        "wTerms": [
+          [0.061, 119.9, 262.1, "T", "s"],
+          [-0.533, 229.8, 64.3, "T", "s"],
+          [-0.009, 113.35, 6070, "T", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "magnitude": {
+        "model": "HG",
+        "H": -1.05,
+        "G": 0.15,
+        "source": "jpl-satellite-physical",
+        "provisional": true
+      },
+      "render": { "color": "#6f6357", "albedo": 0.22, "material": "icy", "texture": "callisto" },
+      "summary": "The most heavily cratered surface known, almost unchanged for four billion years."
+    }
+  ]
+}

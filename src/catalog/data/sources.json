@@ -1,0 +1,105 @@
+{
+  "wgccre2015": {
+    "title": "Archinal et al. (2018), Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2015, Celest. Mech. Dyn. Astron. 130:22",
+    "url": "https://doi.org/10.1007/s10569-017-9805-5"
+  },
+  "wgccre2009": {
+    "title": "Archinal et al. (2011), Report of the IAU WGCCRE: 2009, Celest. Mech. Dyn. Astron. 109:101 (lunar model; as implemented in astronomy-engine)",
+    "url": "https://doi.org/10.1007/s10569-010-9320-4"
+  },
+  "horizons-physical": {
+    "title": "JPL Horizons physical data headers (target body), via the astronomy-engine test data",
+    "url": "https://ssd.jpl.nasa.gov/horizons/"
+  },
+  "de440": {
+    "title": "Park et al. (2021), The JPL Planetary and Lunar Ephemerides DE440 and DE441, AJ 161:105 (system GMs)",
+    "url": "https://doi.org/10.3847/1538-3881/abd414"
+  },
+  "derived": {
+    "title": "Derived in this catalogue from other sourced values; the derivation is stated in the field's note"
+  },
+  "brozovic2015": {
+    "title": "Brozović et al. (2015), The orbits and masses of satellites of Pluto, Icarus 246:317",
+    "url": "https://doi.org/10.1016/j.icarus.2014.03.015"
+  },
+  "jacobson2009": {
+    "title": "Jacobson (2009), The orbits of the Neptunian satellites and the orientation of the pole of Neptune, AJ 137:4322",
+    "url": "https://doi.org/10.1088/0004-6256/137/5/4322"
+  },
+  "jacobson2014": {
+    "title": "Jacobson (2014), The orbits of the Uranian satellites and rings, the gravity field of the Uranian system, and the orientation of the pole of Uranus, AJ 148:76",
+    "url": "https://doi.org/10.1088/0004-6256/148/5/76"
+  },
+  "jacobson2022": {
+    "title": "Jacobson (2022), The orbits of the main Saturnian satellites, the Saturnian system gravity field, and the orientation of Saturn's pole, AJ 164:199",
+    "url": "https://doi.org/10.3847/1538-3881/ac90c9"
+  },
+  "jacobson-lainey2014": {
+    "title": "Jacobson & Lainey (2014), Martian satellite orbits and ephemerides, Planet. Space Sci. 102:35",
+    "url": "https://doi.org/10.1016/j.pss.2013.06.003"
+  },
+  "astorb": {
+    "title": "Lowell Observatory asteroid orbit database astorb.dat (E. Bowell), osculating elements and IRAS diameters",
+    "url": "https://asteroid.lowell.edu/astorb/"
+  },
+  "horizons-sb": {
+    "title": "Osculating elements derived by the pipeline from JPL Horizons small-body state vectors (solution named in the note)",
+    "url": "https://ssd.jpl.nasa.gov/horizons/"
+  },
+  "sicardy2011": {
+    "title": "Sicardy et al. (2011), A Pluto-like radius and a high albedo for the dwarf planet Eris from an occultation, Nature 478:493",
+    "url": "https://doi.org/10.1038/nature10550"
+  },
+  "holler2021": {
+    "title": "Holler et al. (2021), The Eris/Dysnomia system I: The orbit of Dysnomia, Icarus 355:114130",
+    "url": "https://doi.org/10.1016/j.icarus.2020.114130"
+  },
+  "ortiz2017": {
+    "title": "Ortiz et al. (2017), The size, shape, density and ring of the dwarf planet Haumea from a stellar occultation, Nature 550:219",
+    "url": "https://doi.org/10.1038/nature24051"
+  },
+  "ragozzine2009": {
+    "title": "Ragozzine & Brown (2009), Orbits and masses of the satellites of the dwarf planet Haumea, AJ 137:4766",
+    "url": "https://doi.org/10.1088/0004-6256/137/6/4766"
+  },
+  "ortiz2012": {
+    "title": "Ortiz et al. (2012), Albedo and atmospheric constraints of dwarf planet Makemake from a stellar occultation, Nature 491:566",
+    "url": "https://doi.org/10.1038/nature11597"
+  },
+  "lockwood2014": {
+    "title": "Lockwood et al. (2014), The Rotation Period of Haumea, Earth Moon Planets 111:127",
+    "url": "https://doi.org/10.1007/s11038-014-9430-1"
+  },
+  "hromakina2019": {
+    "title": "Hromakina et al. (2019), Long-term photometric monitoring of the dwarf planet (136472) Makemake, A&A 625:A46",
+    "url": "https://doi.org/10.1051/0004-6361/201935274"
+  },
+  "szakats2023": {
+    "title": "Szakáts et al. (2023), Tidally locked rotation of the dwarf planet (136199) Eris discovered via long-term ground-based and space photometry, A&A 669:L3",
+    "url": "https://doi.org/10.1051/0004-6361/202245234"
+  },
+  "barnouin2019": {
+    "title": "Barnouin et al. (2019), Shape of (101955) Bennu indicative of a rubble pile with internal stiffness, Nature Geoscience 12:247",
+    "url": "https://doi.org/10.1038/s41561-019-0330-x"
+  },
+  "mallama2018": {
+    "title": "Mallama & Hilton (2018), Computing apparent planetary magnitudes for The Astronomical Almanac, Astron. Comput. 25:10",
+    "url": "https://doi.org/10.1016/j.ascom.2018.08.002"
+  },
+  "sbdb-pending": {
+    "title": "Comet elements entered from memory of JPL SBDB solutions; flagged provisional until the pipeline refreshes them from SBDB",
+    "url": "https://ssd-api.jpl.nasa.gov/doc/sbdb.html"
+  },
+  "illustrative": {
+    "title": "No published model exists; an illustrative value is used for rendering only and is not shown as data"
+  },
+  "stellarium-mpc": {
+    "title": "Minor Planet Center osculating elements and magnitude parameters as distributed in Stellarium's data/ssystem_minor.ini (commit 8149c83)",
+    "url": "https://github.com/Stellarium/stellarium/blob/8149c83cd436133d50b093721e875d8027da50ad/data/ssystem_minor.ini",
+    "license": "MPC data: free use with acknowledgement; file GPL-2.0-or-later"
+  },
+  "jpl-satellite-physical": {
+    "title": "JPL Solar System Dynamics, Planetary Satellite Physical Parameters (V(1,0) absolute magnitudes)",
+    "url": "https://ssd.jpl.nasa.gov/sats/phys_par/"
+  }
+}

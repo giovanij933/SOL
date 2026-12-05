@@ -91,7 +91,8 @@ def parse_leap_second_dat(text: str) -> tuple[list[tuple[float, int, int, int, f
 def gen_leap_seconds() -> None:
     dat_c = _erfa_file("dat.c")
     changes = re.findall(
-        r"\{\s*(\d{4}),\s*(\d{1,2}),\s*([\d.]+)\s*\}", dat_c.split("_changes[] = {", 1)[1].split("};")[0]
+        r"\{\s*(\d{4}),\s*(\d{1,2}),\s*([\d.]+)\s*\}",
+        dat_c.split("_changes[] = {", 1)[1].split("};")[0],
     )
     drift = re.findall(
         r"\{\s*([\d.]+),\s*([\d.]+)\s*\}", dat_c.split("drift[][2] = {", 1)[1].split("};")[0]
@@ -102,7 +103,7 @@ def gen_leap_seconds() -> None:
 
     rows, expires = parse_leap_second_dat((RAW_DIR / "iers/Leap_Second.dat").read_text())
     # Cross-check: ERFA's built-in table must agree with IERS for every IERS step.
-    for mjd, d, m, y, delta in rows:
+    for _mjd, d, m, y, delta in rows:
         erfa_val = erfa.dat(y, m, d, 0.0)
         if abs(erfa_val - delta) > 1e-9:
             raise ValueError(f"ERFA ({erfa_val}) and IERS ({delta}) disagree at {y}-{m}-{d}")
@@ -112,7 +113,8 @@ def gen_leap_seconds() -> None:
         for (y, m, o), (r, k) in zip(pre72, drift, strict=True)
     )
     leap_lines = "\n".join(
-        f"  {{ mjd: {int(mjd)}, taiMinusUtc: {int(delta)} }}, // {y}-{m:02d}-{d:02d}" for mjd, d, m, y, delta in rows
+        f"  {{ mjd: {int(mjd)}, taiMinusUtc: {int(delta)} }}, // {y}-{m:02d}-{d:02d}"
+        for mjd, d, m, y, delta in rows
     )
     content = tsgen.header(
         "IERS Leap_Second.dat (1972+); ERFA dat.c drift terms (1960–1971)",
@@ -202,7 +204,15 @@ def gen_delta_t(step_days: int = 10) -> None:
 
 def main(only: list[str] | None = None, force: bool = False) -> int:
     del force
-    steps = {"nutation": gen_nutation, "leapseconds": gen_leap_seconds, "deltat": gen_delta_t}
+    from . import moon_theories, small_bodies
+
+    steps = {
+        "nutation": gen_nutation,
+        "leapseconds": gen_leap_seconds,
+        "deltat": gen_delta_t,
+        "moons": moon_theories.main,
+        "elements": small_bodies.main,
+    }
     for name, fn in steps.items():
         if only and name not in only:
             continue
@@ -215,4 +225,4 @@ def nutation_rows_for_tests() -> list[tuple[float, ...]]:
     return parse_nut00b(_erfa_file("nut00b.c"))
 
 
-__all__ = ["main", "nutation_rows_for_tests", "parse_leap_second_dat", "Path"]
+__all__ = ["Path", "main", "nutation_rows_for_tests", "parse_leap_second_dat"]

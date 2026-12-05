@@ -1,0 +1,184 @@
+{
+  "bodies": [
+    {
+      "id": "neptune-barycentre",
+      "name": "Neptune system barycentre",
+      "kind": "barycentre",
+      "parent": "sun",
+      "naifId": 8,
+      "importance": 0,
+      "ephemeris": { "kind": "builtin" },
+      "render": { "color": "#4b70dd" }
+    },
+    {
+      "id": "neptune",
+      "name": "Neptune",
+      "kind": "planet",
+      "parent": "sun",
+      "naifId": 899,
+      "importance": 0.9,
+      "ephemeris": { "kind": "system-primary" },
+      "system": {
+        "barycentre": "neptune-barycentre",
+        "gm": { "value": 6836527.10058, "source": "de440" }
+      },
+      "gm": { "value": 6835099.97, "sigma": 10, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 24622,
+        "equatorialKm": 24764,
+        "polarKm": 24341,
+        "source": "wgccre2015",
+        "note": "1-bar level"
+      },
+      "rotation": {
+        "ra": [299.36],
+        "dec": [43.46],
+        "w": [249.978, 541.1397757],
+        "raTerms": [[0.7, 357.85, 52.316, "T", "s"]],
+        "decTerms": [[-0.51, 357.85, 52.316, "T", "c"]],
+        "wTerms": [[-0.48, 357.85, 52.316, "T", "s"]],
+        "source": "wgccre2015"
+      },
+      "magnitude": { "model": "planet" },
+      "render": {
+        "color": "#4b70dd",
+        "albedo": 0.442,
+        "material": "ice-giant",
+        "texture": "neptune",
+        "rings": "neptune"
+      },
+      "summary": "Supersonic winds up to 2,000 km/h — the fastest measured on any planet."
+    },
+    {
+      "id": "triton",
+      "name": "Triton",
+      "kind": "moon",
+      "parent": "neptune",
+      "naifId": 801,
+      "importance": 0.7,
+      "ephemeris": {
+        "kind": "synchronous",
+        "centre": "neptune",
+        "model": "self",
+        "sign": -1,
+        "distanceKm": { "value": 354759, "source": "jacobson2009", "provisional": true },
+        "phaseOffsetDeg": {
+          "value": 2.738,
+          "source": "derived",
+          "note": "IAU W₀ is a cartographic convention; against JPL nep097 (Horizons Neptune reflex) the model leads by this angle. Mean over 1900–2000 (RMS 0.024°); pipeline/src/orrery_pipeline/tables/calibration.py recomputes it."
+        }
+      },
+      "gm": { "value": 1427.6, "sigma": 1.9, "source": "jacobson2009", "provisional": true },
+      "shape": {
+        "meanKm": 1352.6,
+        "equatorialKm": 1352.6,
+        "polarKm": 1352.6,
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [299.36],
+        "dec": [41.17],
+        "w": [296.53, -61.2572637],
+        "raTerms": [
+          [-32.35, 177.85, 52.316, "T", "s"],
+          [-6.28, 355.7, 104.632, "T", "s"],
+          [-2.08, 533.55, 156.948, "T", "s"],
+          [-0.74, 711.4, 209.264, "T", "s"],
+          [-0.28, 889.25, 261.58, "T", "s"],
+          [-0.11, 1067.1, 313.896, "T", "s"],
+          [-0.07, 1244.95, 366.212, "T", "s"],
+          [-0.02, 1422.8, 418.528, "T", "s"],
+          [-0.01, 1600.65, 470.844, "T", "s"]
+        ],
+        "decTerms": [
+          [22.55, 177.85, 52.316, "T", "c"],
+          [2.1, 355.7, 104.632, "T", "c"],
+          [0.55, 533.55, 156.948, "T", "c"],
+          [0.16, 711.4, 209.264, "T", "c"],
+          [0.05, 889.25, 261.58, "T", "c"],
+          [0.02, 1067.1, 313.896, "T", "c"],
+          [0.01, 1244.95, 366.212, "T", "c"]
+        ],
+        "wTerms": [
+          [22.25, 177.85, 52.316, "T", "s"],
+          [6.73, 355.7, 104.632, "T", "s"],
+          [2.05, 533.55, 156.948, "T", "s"],
+          [0.74, 711.4, 209.264, "T", "s"],
+          [0.28, 889.25, 261.58, "T", "s"],
+          [0.11, 1067.1, 313.896, "T", "s"],
+          [0.05, 1244.95, 366.212, "T", "s"],
+          [0.02, 1422.8, 418.528, "T", "s"],
+          [0.01, 1600.65, 470.844, "T", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#d8c9c0", "albedo": 0.76, "material": "icy", "texture": "triton" },
+      "summary": "Orbits backwards — probably a captured Kuiper-belt object — and vents nitrogen plumes."
+    },
+    {
+      "id": "pluto-barycentre",
+      "name": "Pluto system barycentre",
+      "kind": "barycentre",
+      "parent": "sun",
+      "naifId": 9,
+      "importance": 0,
+      "ephemeris": { "kind": "builtin" },
+      "render": { "color": "#c8b79f" }
+    },
+    {
+      "id": "pluto",
+      "name": "Pluto",
+      "kind": "dwarf-planet",
+      "parent": "sun",
+      "naifId": 999,
+      "importance": 0.85,
+      "ephemeris": { "kind": "system-primary" },
+      "system": { "barycentre": "pluto-barycentre", "gm": { "value": 975.5, "source": "de440" } },
+      "gm": { "value": 869.96, "sigma": 0.08, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 1188.3,
+        "equatorialKm": 1188.3,
+        "polarKm": 1188.3,
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [132.993],
+        "dec": [-6.163],
+        "w": [302.695, 56.3625225],
+        "source": "wgccre2015"
+      },
+      "magnitude": { "model": "planet" },
+      "render": { "color": "#c8b79f", "albedo": 0.52, "material": "icy", "texture": "pluto" },
+      "summary": "Its heart-shaped nitrogen-ice plain, Sputnik Planitia, convects like a lava lamp."
+    },
+    {
+      "id": "charon",
+      "name": "Charon",
+      "kind": "moon",
+      "parent": "pluto",
+      "naifId": 901,
+      "importance": 0.6,
+      "ephemeris": {
+        "kind": "synchronous",
+        "centre": "pluto",
+        "model": "centre",
+        "sign": 1,
+        "distanceKm": { "value": 19596, "source": "brozovic2015" }
+      },
+      "gm": {
+        "value": 105.54,
+        "source": "derived",
+        "note": "DE440 Pluto-system GM minus the Horizons Pluto GM (small moons < 0.01 neglected); Brozović et al. (2015) give 105.88 ± 1.0"
+      },
+      "shape": { "meanKm": 606.0, "equatorialKm": 606.0, "polarKm": 606.0, "source": "wgccre2015" },
+      "rotation": {
+        "ra": [132.993],
+        "dec": [-6.163],
+        "w": [122.695, 56.3625225],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#9b9590", "albedo": 0.38, "material": "icy", "texture": "charon" },
+      "summary": "So large relative to Pluto that the pair orbit a point in space between them."
+    }
+  ]
+}

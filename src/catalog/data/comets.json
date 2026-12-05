@@ -1,0 +1,148 @@
+{
+  "bodies": [
+    {
+      "id": "halley",
+      "name": "Halley's Comet",
+      "designation": "1P/Halley",
+      "kind": "comet",
+      "parent": "sun",
+      "importance": 0.65,
+      "tags": ["periodic", "great-comet"],
+      "ephemeris": { "kind": "kepler" },
+      "shape": {
+        "meanKm": 5.04,
+        "equatorialKm": 8,
+        "polarKm": 4,
+        "triaxialKm": [8, 4, 4],
+        "source": "wgccre2015",
+        "note": "Mean radius is the volume-equivalent radius of the 8 × 4 × 4 km ellipsoid."
+      },
+      "magnitude": { "model": "comet", "M1": 5.5, "K1": 8, "source": "horizons-physical" },
+      "render": { "color": "#cfe3f2", "albedo": 0.04, "material": "comet" },
+      "summary": "Returns every ~76 years; next perihelion in 2061. Elements here osculate at the 1986 apparition."
+    },
+    {
+      "id": "hale-bopp",
+      "name": "Hale–Bopp",
+      "designation": "C/1995 O1 (Hale–Bopp)",
+      "kind": "comet",
+      "parent": "sun",
+      "importance": 0.5,
+      "tags": ["great-comet"],
+      "ephemeris": { "kind": "kepler" },
+      "magnitude": {
+        "model": "comet",
+        "M1": -2.0,
+        "K1": 10,
+        "source": "stellarium-mpc",
+        "provisional": true
+      },
+      "render": { "color": "#cfe3f2", "albedo": 0.04, "material": "comet" },
+      "summary": "The Great Comet of 1997: visible to the naked eye for a record 18 months."
+    },
+    {
+      "id": "hyakutake",
+      "name": "Hyakutake",
+      "designation": "C/1996 B2 (Hyakutake)",
+      "kind": "comet",
+      "parent": "sun",
+      "importance": 0.45,
+      "tags": ["great-comet"],
+      "ephemeris": { "kind": "kepler" },
+      "magnitude": {
+        "model": "comet",
+        "M1": 5.0,
+        "K1": 10,
+        "source": "stellarium-mpc",
+        "provisional": true
+      },
+      "render": { "color": "#cfe3f2", "albedo": 0.04, "material": "comet" },
+      "summary": "Passed 0.10 AU from Earth in March 1996 with one of the longest tails ever measured."
+    },
+    {
+      "id": "neowise",
+      "name": "NEOWISE",
+      "designation": "C/2020 F3 (NEOWISE)",
+      "kind": "comet",
+      "parent": "sun",
+      "importance": 0.5,
+      "tags": ["great-comet"],
+      "ephemeris": { "kind": "kepler" },
+      "magnitude": {
+        "model": "comet",
+        "M1": 7.2,
+        "K1": 11.75,
+        "source": "stellarium-mpc",
+        "provisional": true
+      },
+      "render": { "color": "#cfe3f2", "albedo": 0.04, "material": "comet" },
+      "summary": "The brightest Northern-Hemisphere comet since Hale–Bopp, in July 2020."
+    },
+    {
+      "id": "oumuamua",
+      "name": "ʻOumuamua",
+      "designation": "1I/2017 U1 (ʻOumuamua)",
+      "kind": "asteroid",
+      "parent": "sun",
+      "importance": 0.5,
+      "tags": ["interstellar"],
+      "ephemeris": { "kind": "kepler" },
+      "magnitude": {
+        "model": "HG",
+        "H": 22.08,
+        "G": 0.15,
+        "source": "stellarium-mpc",
+        "provisional": true
+      },
+      "render": { "color": "#b48c74", "albedo": 0.1, "material": "rocky" },
+      "summary": "The first known interstellar object (2017): no coma, yet a small non-gravitational push."
+    },
+    {
+      "id": "borisov",
+      "name": "Borisov",
+      "designation": "2I/Borisov",
+      "kind": "comet",
+      "parent": "sun",
+      "importance": 0.45,
+      "tags": ["interstellar"],
+      "ephemeris": { "kind": "kepler" },
+      "magnitude": {
+        "model": "comet",
+        "M1": 13.7,
+        "K1": 11.25,
+        "source": "stellarium-mpc",
+        "provisional": true
+      },
+      "render": { "color": "#cfe3f2", "albedo": 0.04, "material": "comet" },
+      "summary": "The first interstellar comet (2019), rich in carbon monoxide."
+    },
+    {
+      "id": "3i-atlas",
+      "name": "3I/ATLAS",
+      "designation": "C/2025 N1 (ATLAS)",
+      "kind": "comet",
+      "parent": "sun",
+      "importance": 0.7,
+      "tags": ["interstellar"],
+      "ephemeris": {
+        "kind": "kepler",
+        "elements": {
+          "centre": "sun",
+          "qAu": 1.3564,
+          "e": 6.139,
+          "iDeg": 175.113,
+          "nodeDeg": 322.157,
+          "periDeg": 128.01,
+          "tpJdTdb": 2460977.98,
+          "epochJdTdb": 2460977.98,
+          "gm": 132712440041.279419,
+          "source": "sbdb-pending",
+          "provisional": true,
+          "note": "Recalled JPL solution, not read from SBDB. Checked against the reported approaches: Mars 0.19 AU (2025-10-03), Earth 1.8 AU (2025-12-19), Jupiter 0.36 AU (2026-03-16). Refresh from SBDB when the pipeline has network access."
+        }
+      },
+      "render": { "color": "#cfe3f2", "albedo": 0.04, "material": "comet" },
+      "summary": "The third interstellar object (2025), arriving at 58 km/s on a retrograde, hyperbolic path."
+    }
+  ]
+}

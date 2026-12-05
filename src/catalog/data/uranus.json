@@ -1,0 +1,189 @@
+{
+  "bodies": [
+    {
+      "id": "uranus-barycentre",
+      "name": "Uranus system barycentre",
+      "kind": "barycentre",
+      "parent": "sun",
+      "naifId": 7,
+      "importance": 0,
+      "ephemeris": { "kind": "builtin" },
+      "render": { "color": "#9fd3dd" }
+    },
+    {
+      "id": "uranus",
+      "name": "Uranus",
+      "kind": "planet",
+      "parent": "sun",
+      "naifId": 799,
+      "importance": 0.9,
+      "ephemeris": { "kind": "system-primary" },
+      "system": {
+        "barycentre": "uranus-barycentre",
+        "gm": { "value": 5794556.4, "source": "de440" }
+      },
+      "gm": { "value": 5793951.322, "source": "horizons-physical" },
+      "shape": {
+        "meanKm": 25362,
+        "equatorialKm": 25559,
+        "polarKm": 24973,
+        "source": "wgccre2015",
+        "note": "1-bar level"
+      },
+      "rotation": {
+        "ra": [257.311],
+        "dec": [-15.175],
+        "w": [203.81, -501.1600928],
+        "source": "wgccre2015"
+      },
+      "magnitude": { "model": "planet" },
+      "render": {
+        "color": "#9fd3dd",
+        "albedo": 0.488,
+        "material": "ice-giant",
+        "texture": "uranus",
+        "rings": "uranus"
+      },
+      "summary": "Tipped on its side (98°), so each pole gets 42 years of continuous sunlight."
+    },
+    {
+      "id": "miranda",
+      "name": "Miranda",
+      "kind": "moon",
+      "parent": "uranus",
+      "naifId": 705,
+      "importance": 0.45,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 4.3, "source": "jacobson2014", "provisional": true },
+      "shape": {
+        "meanKm": 235.8,
+        "equatorialKm": 240.4,
+        "polarKm": 232.9,
+        "triaxialKm": [240.4, 234.2, 232.9],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [257.43],
+        "dec": [-15.08],
+        "w": [30.7, -254.6906892],
+        "raTerms": [
+          [4.41, 102.23, -2024.22, "T", "s"],
+          [-0.04, 204.46, -4048.44, "T", "s"]
+        ],
+        "decTerms": [
+          [4.25, 102.23, -2024.22, "T", "c"],
+          [-0.02, 204.46, -4048.44, "T", "c"]
+        ],
+        "wTerms": [
+          [-1.27, 316.41, 2863.96, "T", "s"],
+          [0.15, 632.82, 5727.92, "T", "s"],
+          [1.15, 102.23, -2024.22, "T", "s"],
+          [-0.09, 204.46, -4048.44, "T", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#b8b5ae", "albedo": 0.32, "material": "icy", "texture": "miranda" },
+      "summary": "A patchwork of terrains with Verona Rupes, a cliff perhaps 20 km high."
+    },
+    {
+      "id": "ariel",
+      "name": "Ariel",
+      "kind": "moon",
+      "parent": "uranus",
+      "naifId": 701,
+      "importance": 0.45,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 83.5, "source": "jacobson2014", "provisional": true },
+      "shape": {
+        "meanKm": 578.9,
+        "equatorialKm": 581.1,
+        "polarKm": 577.7,
+        "triaxialKm": [581.1, 577.9, 577.7],
+        "source": "wgccre2015"
+      },
+      "rotation": {
+        "ra": [257.43],
+        "dec": [-15.1],
+        "w": [156.22, -142.8356681],
+        "raTerms": [[0.29, 304.01, -51.94, "T", "s"]],
+        "decTerms": [[0.28, 304.01, -51.94, "T", "c"]],
+        "wTerms": [
+          [0.05, 316.41, 2863.96, "T", "s"],
+          [0.08, 304.01, -51.94, "T", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#c4c0b8", "albedo": 0.53, "material": "icy", "texture": "ariel" },
+      "summary": "The brightest Uranian moon, cut by long fault valleys."
+    },
+    {
+      "id": "umbriel",
+      "name": "Umbriel",
+      "kind": "moon",
+      "parent": "uranus",
+      "naifId": 702,
+      "importance": 0.4,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 85.1, "source": "jacobson2014", "provisional": true },
+      "shape": { "meanKm": 584.7, "equatorialKm": 584.7, "polarKm": 584.7, "source": "wgccre2015" },
+      "rotation": {
+        "ra": [257.43],
+        "dec": [-15.1],
+        "w": [108.05, -86.8688923],
+        "raTerms": [[0.21, 308.71, -93.17, "T", "s"]],
+        "decTerms": [[0.2, 308.71, -93.17, "T", "c"]],
+        "wTerms": [
+          [-0.09, 316.41, 2863.96, "T", "s"],
+          [0.06, 308.71, -93.17, "T", "s"]
+        ],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#6e6a64", "albedo": 0.26, "material": "icy", "texture": "umbriel" },
+      "summary": "The darkest of Uranus's large moons, with a bright ring on its floor-crater Wunda."
+    },
+    {
+      "id": "titania",
+      "name": "Titania",
+      "kind": "moon",
+      "parent": "uranus",
+      "naifId": 703,
+      "importance": 0.5,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 226.9, "source": "jacobson2014", "provisional": true },
+      "shape": { "meanKm": 788.9, "equatorialKm": 788.9, "polarKm": 788.9, "source": "wgccre2015" },
+      "rotation": {
+        "ra": [257.43],
+        "dec": [-15.1],
+        "w": [77.74, -41.3514316],
+        "raTerms": [[0.29, 340.82, -75.32, "T", "s"]],
+        "decTerms": [[0.28, 340.82, -75.32, "T", "c"]],
+        "wTerms": [[0.08, 340.82, -75.32, "T", "s"]],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#b0a99f", "albedo": 0.35, "material": "icy", "texture": "titania" },
+      "summary": "Uranus's largest moon, crossed by canyons up to 1,500 km long."
+    },
+    {
+      "id": "oberon",
+      "name": "Oberon",
+      "kind": "moon",
+      "parent": "uranus",
+      "naifId": 704,
+      "importance": 0.48,
+      "ephemeris": { "kind": "builtin" },
+      "gm": { "value": 205.3, "source": "jacobson2014", "provisional": true },
+      "shape": { "meanKm": 761.4, "equatorialKm": 761.4, "polarKm": 761.4, "source": "wgccre2015" },
+      "rotation": {
+        "ra": [257.43],
+        "dec": [-15.1],
+        "w": [6.77, -26.7394932],
+        "raTerms": [[0.16, 259.14, -504.81, "T", "s"]],
+        "decTerms": [[0.16, 259.14, -504.81, "T", "c"]],
+        "wTerms": [[0.04, 259.14, -504.81, "T", "s"]],
+        "source": "wgccre2015"
+      },
+      "render": { "color": "#a39a90", "albedo": 0.31, "material": "icy", "texture": "oberon" },
+      "summary": "The outermost large Uranian moon; dark-floored craters dot its old surface."
+    }
+  ]
+}
