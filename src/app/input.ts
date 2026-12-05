@@ -46,6 +46,9 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
   let pinchMidY = 0;
 
   const onPointerDown = (e: PointerEvent) => {
+    // Labels are buttons with their own click: capturing the pointer here would retarget the
+    // release to the surface, and the label's click would never fire.
+    if (e.target instanceof Element && e.target.closest('button, a, input')) return;
     surface.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button, shift: e.shiftKey });
     if (pointers.size === 1) {

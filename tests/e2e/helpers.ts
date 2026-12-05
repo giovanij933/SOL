@@ -1,0 +1,203 @@
+/**
+ * Shared helpers for the end-to-end tests.
+ *
+ * The app exposes itself as `window.__orrery` with `?debug=1`. Screenshots are analysed in
+ * the page itself (decoded through `createImageBitmap` into a 2D canvas), so the suite needs
+ * no image library.
+ */
+
+import { expect, type Page } from '@playwright/test';
+
+/** What the tests read from `window.__orrery` (a structural subset of OrreryApp). */
+export interface DebugApp {
+  frames: number;
+  engine: { lost: boolean } | null;
+  store: {
+    getState(): {
+      focus: string;
+      renderer: { backend: 'webgpu' | 'webgl2'; depth: 'reversed-z' | 'logarithmic' } | null;
+      fatal: string | null;
+      flying: boolean;
+      clock: { rate: number; paused: boolean; live: boolean };
+      settings: Record<string, unknown>;
+    };
+    setState(patch: Record<string, unknown>): void;
+  };
+  camera: {
+    pose: {
+      position: [number, number, number];
+      forward: [number, number, number];
+      up: [number, number, number];
+      fovY: number;
+      altitudeKm: number;
+      targetDistanceKm: number;
+    } | null;
+    setView(v: { altitudeKm?: number; azDeg?: number; elDeg?: number; tiltDeg?: number }): void;
+    /** Rows = the camera mode's frame axes in ICRF (body-fixed in lock mode, if known). */
+    modeFrame(b: unknown): number[];
+  };
+  setCameraMode(mode: 'orbit' | 'track' | 'lock'): void;
+  world: {
+    get(id: string): { index: number; state: Float64Array };
+  };
+  scale: { displayPos: Float64Array };
+  clock: { setPaused?(p: boolean): void };
+}
+
+declare global {
+  interface Window {
+    __orrery?: DebugApp;
+  }
+}
+
+/** Console messages that are not failures: SwiftShader performance notes, dev chatter. */
+const BENIGN = [/GL Driver Message/, /\[vite\]/, /React DevTools/, /GPU stall due to ReadPixels/];
+
+export interface OpenedApp {
+  /** Errors and warnings logged so far (benign ones dropped). */
+  readonly problems: string[];
+}
+
+/** Open the app with `query` (debug is added) and wait until it has drawn a few frames. */
+export async function openApp(page: Page, query: string, minFrames = 3): Promise<OpenedApp> {
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(`[pageerror] ${e.message}`));
+  page.on('console', (m) => {
+    if (m.type() !== 'error' && m.type() !== 'warning') return;
+    const text = m.text();
+    if (BENIGN.some((re) => re.test(text))) return;
+    problems.push(`[${m.type()}] ${text}`);
+  });
+  const sep = query.includes('?') ? '&' : '?';
+  await page.goto(`/${query}${sep}debug=1`);
+  await waitFrames(page, minFrames, 90_000);
+  return { problems };
+}
+
+/** Wait until `n` more frames have been drawn. */
+export async function waitFrames(page: Page, n: number, timeout = 60_000): Promise<void> {
+  const f0 = await page.evaluate(() => window.__orrery?.frames ?? 0);
+  await page.waitForFunction((target) => (window.__orrery?.frames ?? 0) >= target, f0 + n, { timeout });
+}
+
+/** Hide every panel and the labels, so only the scene is on screen. */
+export async function clearScreen(page: Page, opts: { labels?: boolean; orbits?: boolean } = {}): Promise<void> {
+  await page.evaluate(
+    ({ labels, orbits }) => {
+      const a = window.__orrery!;
+      const s = a.store.getState();
+      a.store.setState({
+        panels: { info: false, search: false, help: false },
+        settings: { ...s.settings, showLabels: labels, showOrbits: orbits },
+      });
+    },
+    { labels: opts.labels ?? false, orbits: opts.orbits ?? true },
+  );
+}
+
+export interface Gray {
+  width: number;
+  height: number;
+  /** Luminance-ish value per pixel (max of R, G, B), 0–255. */
+  value: number[];
+  /** Raw RGB triplets. */
+  rgb: number[];
+}
+
+/** Decode a PNG screenshot inside the page; returns RGB rows of the region given. */
+export async function decode(
+  page: Page,
+  png: Buffer,
+  region: { x: number; y: number; w: number; h: number },
+): Promise<Gray> {
+  return page.evaluate(
+    async ({ b64, region }) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = new OffscreenCanvas(bmp.width, bmp.height);
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(bmp, 0, 0);
+      const img = ctx.getImageData(region.x, region.y, region.w, region.h).data;
+      const rgb: number[] = [];
+      const value: number[] = [];
+      for (let i = 0; i < img.length; i += 4) {
+        rgb.push(img[i]!, img[i + 1]!, img[i + 2]!);
+        value.push(Math.max(img[i]!, img[i + 1]!, img[i + 2]!));
+      }
+      return { width: region.w, height: region.h, rgb, value };
+    },
+    { b64: png.toString('base64'), region },
+  );
+}
+
+/**
+ * Sub-pixel row of a horizon (sky above, lit ground below) in each sampled column of `img`,
+ * averaged. The first row whose next 9 pixels all match the ground colour is the horizon;
+ * the pixel above it carries the antialiased coverage, which gives the fraction.
+ */
+export function horizonRow(img: Gray, groundRow: number): { mean: number; columns: number } {
+  const { width, height, rgb } = img;
+  const px = (x: number, y: number) => [rgb[3 * (y * width + x)]!, rgb[3 * (y * width + x) + 1]!, rgb[3 * (y * width + x) + 2]!];
+  const close = (a: number[], b: number[]) => a.every((v, k) => Math.abs(v - b[k]!) <= 18);
+  const rows: number[] = [];
+  for (let x = 0; x < width; x += 3) {
+    const ground = px(x, groundRow);
+    for (let y = 1; y < height - 9; y++) {
+      let all = true;
+      for (let j = 0; j < 9 && all; j++) all = close(px(x, y + j), ground);
+      if (!all) continue;
+      const above = px(x, y - 1);
+      const coverage = close(above, ground) ? 1 : Math.min(Math.max(above[2]! / Math.max(ground[2]!, 1), 0), 1);
+      rows.push(y - coverage);
+      break;
+    }
+  }
+  return { mean: rows.reduce((s, r) => s + r, 0) / Math.max(rows.length, 1), columns: rows.length };
+}
+
+/** Screen position (CSS px) of a body's display position, from the camera pose (float64). */
+export async function projectBody(page: Page, id: string, viewport: { width: number; height: number }) {
+  return page.evaluate(
+    ({ id, w, h }) => {
+      const a = window.__orrery!;
+      const pose = a.camera.pose!;
+      const { position: c, forward: f, up: u } = pose;
+      const r = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
+      const b = a.world.get(id);
+      const d = [0, 1, 2].map((i) => a.scale.displayPos[3 * b.index + i]! - c[i]!);
+      const vz = d[0]! * f[0] + d[1]! * f[1] + d[2]! * f[2];
+      const vx = d[0]! * r[0]! + d[1]! * r[1]! + d[2]! * r[2]!;
+      const vy = d[0]! * u[0] + d[1]! * u[1] + d[2]! * u[2];
+      const k = h / 2 / Math.tan(pose.fovY / 2);
+      return { x: w / 2 + (vx / vz) * k, y: h / 2 - (vy / vz) * k, depth: vz };
+    },
+    { id, w: viewport.width, h: viewport.height },
+  );
+}
+
+/** Lock the camera 1 m above `id`, 20° west of the subsolar point and 5° north, looking at the horizon. */
+export async function standOnSurface(page: Page, id: string): Promise<void> {
+  await page.evaluate((id) => {
+    const a = window.__orrery!;
+    a.setCameraMode('lock');
+    const body = a.world.get(id);
+    const sun = a.world.get('sun');
+    const d = [0, 1, 2].map((i) => sun.state[i]! - body.state[i]!);
+    // Lock mode turns with the surface; bodies without a rotation model use ecliptic axes.
+    const R = a.camera.modeFrame(body);
+    const l = [
+      R[0]! * d[0]! + R[1]! * d[1]! + R[2]! * d[2]!,
+      R[3]! * d[0]! + R[4]! * d[1]! + R[5]! * d[2]!,
+      R[6]! * d[0]! + R[7]! * d[1]! + R[8]! * d[2]!,
+    ];
+    const n = Math.hypot(l[0]!, l[1]!, l[2]!);
+    const lon = (Math.atan2(l[1]!, l[0]!) * 180) / Math.PI;
+    const lat = (Math.asin(l[2]! / n) * 180) / Math.PI;
+    a.camera.setView({ altitudeKm: 0.001, azDeg: lon - 20, elDeg: lat + 5, tiltDeg: 90 });
+  }, id);
+}
+
+/** Fail with the collected console problems, if any. */
+export function expectNoProblems(app: OpenedApp): void {
+  expect(app.problems, app.problems.join('\n')).toEqual([]);
+}
