@@ -368,6 +368,7 @@ button {
 }
 
 .tb-btn {
+  flex-shrink: 0;
   width: 34px;
   height: 34px;
   border-radius: 999px;
@@ -398,6 +399,7 @@ button {
 
 .tb-rate {
   min-width: 86px;
+  white-space: nowrap;
   text-align: center;
   font-size: 12.5px;
   color: var(--ink-2);
@@ -412,13 +414,19 @@ button {
 
 .tb-date {
   display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
   height: 34px;
   padding: 0 10px;
   border-radius: 999px;
   font-size: 13px;
   color: var(--ink-2);
+}
+
+.tb-date-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .tb-date:hover {
@@ -496,10 +504,11 @@ button {
 
 .info {
   position: fixed;
-  top: calc(64px + var(--safe-top));
+  /* Below the toolbar, however many rows it wraps to (measured in Shell.tsx). */
+  top: calc(var(--toolbar-bottom, calc(48px + var(--safe-top))) + 12px);
   right: calc(14px + var(--safe-right));
   width: 340px;
-  max-height: calc(100vh - 150px - var(--safe-top) - var(--safe-bottom));
+  max-height: calc(100vh - var(--toolbar-bottom, calc(48px + var(--safe-top))) - 98px - var(--safe-bottom));
   overflow: auto;
   padding: 16px 18px 18px;
   scrollbar-width: thin;
@@ -747,6 +756,13 @@ button {
   }
 }
 
+/* The centred time bar (~520 px) reaches the bottom-left HUD below ~1040 px: lift the HUD. */
+@media (max-width: 1080px) {
+  .hud {
+    bottom: calc(76px + var(--safe-bottom));
+  }
+}
+
 /* ---------------------------------------------------------------- small screens */
 
 @media (max-width: 760px) {
@@ -798,6 +814,18 @@ button {
   }
   .tb-date {
     padding: 0 4px;
+  }
+  /* The clock (top left) shows the time; the bar keeps the date as the jump-to-date control. */
+  .tb-time {
+    display: none;
+  }
+  .tb-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .tb-play {
+    width: 36px;
+    height: 36px;
   }
 }
 

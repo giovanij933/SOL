@@ -376,7 +376,7 @@ export class OrreryApp {
     );
     t.set('hud-speed-ref', parent ? `rel. ${parent.body.name}` : '');
     const S = this.scale.radiusScale[b.index]!;
-    t.set('hud-scale', S > 1.0001 ? `×${sig(S, 3)} magnified` : 'True scale');
+    t.set('hud-scale', S > 1.0001 ? `×${sig(S, 3)} magnified` : 'true to scale');
 
     // Info panel: live values for the focus.
     const earth = this.world.has('earth') ? this.world.get('earth') : null;

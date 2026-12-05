@@ -102,9 +102,11 @@ export function TimeBar() {
         </form>
       ) : (
         <button type="button" className="tb-date mono" onClick={openEditor} title="Jump to a date">
-          <span data-tm="utc-date" />
-          <span className="tb-time" data-tm="utc-time" />
-          <span className="tb-zone">UTC</span>
+          <span className="tb-date-row">
+            <span data-tm="utc-date" />
+            <span className="tb-time" data-tm="utc-time" />
+            <span className="tb-zone">UTC</span>
+          </span>
         </button>
       )}
       <button

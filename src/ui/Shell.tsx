@@ -2,7 +2,7 @@
  * Application shell: the 3D viewport (owned by the renderer, not React) and the overlays.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { bindInput, SHORTCUTS } from '@/app/input';
 import type { OrreryApp, StartOptions } from '@/app/app';
 import { actions, type CameraMode } from '@/sim/store';
@@ -97,8 +97,24 @@ function Toolbar() {
   const settings = useAppState((s) => s.settings);
   const renderer = useAppState((s) => s.renderer);
   const infoOpen = useAppState((s) => s.panels.info);
+  const navRef = useRef<HTMLElement>(null);
+  // The toolbar wraps to more rows on narrower windows: publish where it ends, so the info
+  // panel starts below it instead of covering the second row.
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty('--toolbar-bottom', `${Math.ceil(nav.getBoundingClientRect().bottom)}px`);
+    const ro = new ResizeObserver(publish);
+    ro.observe(nav);
+    publish();
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty('--toolbar-bottom');
+    };
+  }, []);
   return (
-    <nav className="toolbar" aria-label="View" data-chrome>
+    <nav className="toolbar" aria-label="View" data-chrome ref={navRef}>
       <button type="button" className="tool glass" onClick={() => actions.setPanel(app.store, 'search', true)}>
         <Icon name="search" />
         <span>Search</span>
@@ -214,7 +230,7 @@ function Hud() {
         <dd className="mono">
           <span data-tm="hud-speed" /> <span className="kv-dim" data-tm="hud-speed-ref" />
         </dd>
-        <dt>Scale</dt>
+        <dt>Size</dt>
         <dd className="mono" data-tm="hud-scale" />
       </dl>
     </section>
