@@ -1,0 +1,270 @@
+/**
+ * Application shell: the 3D viewport (owned by the renderer, not React) and the overlays.
+ */
+
+import { useEffect, useRef } from 'react';
+import { bindInput, SHORTCUTS } from '@/app/input';
+import type { OrreryApp, StartOptions } from '@/app/app';
+import { actions, type CameraMode } from '@/sim/store';
+import { AppContext, useApp, useAppState, useTelemetryRescan } from './context';
+import { Icon } from './icons';
+import { InfoPanel } from './InfoPanel';
+import { Search } from './Search';
+import { TimeBar } from './TimeBar';
+
+export function Shell({ app, start }: { app: OrreryApp; start: StartOptions }) {
+  return (
+    <AppContext.Provider value={app}>
+      <Viewport start={start} />
+      <Overlays />
+    </AppContext.Provider>
+  );
+}
+
+function Viewport({ start }: { start: StartOptions }) {
+  const app = useApp();
+  const viewport = useRef<HTMLDivElement>(null);
+  const labels = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const v = viewport.current!;
+    void app.start(v, labels.current!, start);
+    const unbind = bindInput(app, v);
+    return unbind;
+  }, [app, start]);
+  return (
+    <div className="viewport" ref={viewport}>
+      <div className="labels" ref={labels} />
+    </div>
+  );
+}
+
+function Overlays() {
+  const panels = useAppState((s) => s.panels);
+  const fatal = useAppState((s) => s.fatal);
+  useTelemetryRescan([panels.info, panels.search, panels.help]);
+  if (fatal) {
+    return (
+      <div className="fatal glass" role="alert">
+        <h1>Orrery</h1>
+        <p>{fatal}</p>
+        <p className="kv-dim">Try a current version of Chrome, Edge, Safari or Firefox.</p>
+        <button type="button" className="tool glass" onClick={() => location.reload()}>
+          Reload
+        </button>
+      </div>
+    );
+  }
+  return (
+    <>
+      <Clock />
+      <Toolbar />
+      <Hud />
+      <TimeBar />
+      {panels.info && <InfoPanel />}
+      {panels.search && <Search />}
+      {panels.help && <Help />}
+    </>
+  );
+}
+
+function Clock() {
+  return (
+    <header className="clock" aria-label="Simulation time" data-chrome>
+      <p className="brand micro">
+        Orrery <span className="kv-dim">· {__APP_VERSION__}</span>
+      </p>
+      <p className="clock-time mono">
+        <span data-tm="utc-time" />
+        <span className="clock-zone">UTC</span>
+      </p>
+      <p className="clock-date mono" data-tm="utc-date" />
+      <p className="clock-local mono kv-dim" data-tm="local-time" />
+      <p className="clock-warn" data-tm="accuracy" role="status" />
+    </header>
+  );
+}
+
+const MODES: { id: CameraMode; label: string; hint: string }[] = [
+  { id: 'orbit', label: 'Orbit', hint: 'Camera follows the body; view fixed against the stars (1)' },
+  { id: 'track', label: 'Track', hint: 'Keeps the Sun-facing side steady as the body orbits (2)' },
+  { id: 'lock', label: 'Lock', hint: 'Turns with the surface, like hovering over one spot (3)' },
+];
+
+function Toolbar() {
+  const app = useApp();
+  const mode = useAppState((s) => s.cameraMode);
+  const scaleMode = useAppState((s) => s.scaleMode);
+  const settings = useAppState((s) => s.settings);
+  const renderer = useAppState((s) => s.renderer);
+  const infoOpen = useAppState((s) => s.panels.info);
+  return (
+    <nav className="toolbar" aria-label="View" data-chrome>
+      <button type="button" className="tool glass" onClick={() => actions.setPanel(app.store, 'search', true)}>
+        <Icon name="search" />
+        <span>Search</span>
+        <kbd className="kbd">⌘K</kbd>
+      </button>
+      <div className="seg glass" role="radiogroup" aria-label="Scale">
+        {(['true', 'readable'] as const).map((s) => (
+          <button
+            key={s}
+            type="button"
+            role="radio"
+            aria-checked={scaleMode === s}
+            className={scaleMode === s ? 'is-on' : undefined}
+            onClick={() => app.setScaleMode(s)}
+            title={s === 'true' ? 'Real sizes and distances (S)' : 'Bodies enlarged so they stay visible (S)'}
+          >
+            {s === 'true' ? 'True scale' : 'Readable'}
+          </button>
+        ))}
+      </div>
+      <div className="seg glass" role="radiogroup" aria-label="Camera mode">
+        {MODES.map((m) => (
+          <button
+            key={m.id}
+            type="button"
+            role="radio"
+            aria-checked={mode === m.id}
+            className={mode === m.id ? 'is-on' : undefined}
+            onClick={() => app.setCameraMode(m.id)}
+            title={m.hint}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <div className="seg glass" role="group" aria-label="Layers and units">
+        <button
+          type="button"
+          aria-pressed={settings.showOrbits}
+          className={settings.showOrbits ? 'is-on' : undefined}
+          onClick={() => actions.updateSettings(app.store, { showOrbits: !settings.showOrbits })}
+          title="Orbits (O)"
+        >
+          Orbits
+        </button>
+        <button
+          type="button"
+          aria-pressed={settings.showLabels}
+          className={settings.showLabels ? 'is-on' : undefined}
+          onClick={() => actions.updateSettings(app.store, { showLabels: !settings.showLabels })}
+          title="Labels (L)"
+        >
+          Labels
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            actions.updateSettings(app.store, {
+              unitSystem: settings.unitSystem === 'metric' ? 'imperial' : 'metric',
+            })
+          }
+          title="Metric / imperial"
+        >
+          {settings.unitSystem === 'metric' ? 'km' : 'mi'}
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            actions.updateSettings(app.store, {
+              distanceUnit: settings.distanceUnit === 'auto' ? 'au' : settings.distanceUnit === 'au' ? 'km' : 'auto',
+            })
+          }
+          title="Distance unit: auto / AU / km"
+        >
+          {settings.distanceUnit === 'auto' ? 'Auto' : settings.distanceUnit === 'au' ? 'AU' : 'km'}
+        </button>
+      </div>
+      {!infoOpen && (
+        <button type="button" className="tool glass" onClick={() => actions.setPanel(app.store, 'info', true)}>
+          <Icon name="info" />
+          <span>Info</span>
+        </button>
+      )}
+      <button type="button" className="tool glass icon-only" onClick={() => actions.togglePanel(app.store, 'help')}>
+        <Icon name="help" />
+        <span className="sr-only">Keyboard shortcuts</span>
+      </button>
+      {renderer && (
+        <span className="renderer-badge mono" title="Rendering backend and depth strategy">
+          {renderer.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} · {renderer.depth === 'reversed-z' ? 'reversed-Z' : 'log depth'}
+        </span>
+      )}
+    </nav>
+  );
+}
+
+function Hud() {
+  const flying = useAppState((s) => s.flying);
+  return (
+    <section className="hud" aria-label="Camera telemetry" data-chrome>
+      <p className="micro hud-target">
+        <span data-tm="hud-target" />
+        {flying && <span className="hud-flying"> · in transit</span>}
+      </p>
+      <dl className="hud-kv">
+        <dt>Distance</dt>
+        <dd className="mono" data-tm="hud-distance" />
+        <dt>Altitude</dt>
+        <dd className="mono" data-tm="hud-altitude" />
+        <dt>Light time</dt>
+        <dd className="mono" data-tm="hud-light" />
+        <dt>Speed</dt>
+        <dd className="mono">
+          <span data-tm="hud-speed" /> <span className="kv-dim" data-tm="hud-speed-ref" />
+        </dd>
+        <dt>Scale</dt>
+        <dd className="mono" data-tm="hud-scale" />
+      </dl>
+    </section>
+  );
+}
+
+function Help() {
+  const app = useApp();
+  return (
+    <div className="search-backdrop" onPointerDown={(e) => e.target === e.currentTarget && actions.setPanel(app.store, 'help', false)}>
+      <div className="help glass" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <header className="info-head">
+          <h2 id="help-title">Controls</h2>
+          <button type="button" className="icon-btn" onClick={() => actions.setPanel(app.store, 'help', false)} autoFocus>
+            <Icon name="close" />
+            <span className="sr-only">Close</span>
+          </button>
+        </header>
+        <dl className="help-list">
+          {SHORTCUTS.map((s) => (
+            <div key={s.keys}>
+              <dt>
+                {s.keys.split(' · ').map((k) => (
+                  <kbd key={k} className="kbd">
+                    {k}
+                  </kbd>
+                ))}
+              </dt>
+              <dd>{s.action}</dd>
+            </div>
+          ))}
+        </dl>
+        <section className="help-credits" aria-labelledby="credits-title">
+          <h3 id="credits-title">Data and credits</h3>
+          <p>
+            Planets and the Moon: astronomy-engine (Don Cross, MIT), checked against JPL DE440 and
+            Horizons. Moons of Mars, Saturn and Uranus: Lainey et al. 2007, TASS 1.7 and GUST86, in
+            Johannes Gajdosik’s compilations (MIT). Rotation: IAU WGCCRE 2015. Comets and small
+            bodies: Minor Planet Center and JPL elements.
+          </p>
+          <p>
+            Surface maps: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>{' '}
+            (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and NASA / USGS / JPL
+            (public domain), resized for the web. Stars: derived from the{' '}
+            <a href="https://github.com/astronexus/HYG-Database">HYG Database</a> v4.1 by David Nash (
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). Type: IBM Plex
+            (SIL OFL 1.1).
+          </p>
+        </section>
+      </div>
+    </div>
+  );
+}

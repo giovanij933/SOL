@@ -1,0 +1,226 @@
+/**
+ * Pointer, touch, wheel and keyboard input → camera and clock commands.
+ *
+ * Mouse: drag to orbit; right-drag or Shift-drag to tilt towards the horizon; wheel to zoom;
+ * click a body to fly to it. Touch: one finger orbits, pinch zooms, two-finger vertical drag
+ * tilts, tap flies. Keyboard shortcuts are listed in the help overlay (ui/Help.tsx) and kept
+ * in `SHORTCUTS` so the two never drift apart.
+ */
+
+import { actions } from '@/sim/store';
+import type { OrreryApp } from './app';
+
+export interface Shortcut {
+  readonly keys: string;
+  readonly action: string;
+}
+
+export const SHORTCUTS: readonly Shortcut[] = [
+  { keys: '⌘K / Ctrl K, /', action: 'Search and fly to a body' },
+  { keys: 'Drag · arrows', action: 'Orbit the focused body' },
+  { keys: 'Wheel · pinch · + −', action: 'Zoom' },
+  { keys: 'Right-drag · Shift-drag · Shift ↑ ↓', action: 'Tilt towards the horizon' },
+  { keys: 'Click a body or label', action: 'Fly to it' },
+  { keys: 'Space', action: 'Play / pause time' },
+  { keys: ', .', action: 'Slower / faster' },
+  { keys: 'R', action: 'Reverse time' },
+  { keys: 'N', action: 'Back to now (real time)' },
+  { keys: '1 2 3', action: 'Camera: orbit · track · lock' },
+  { keys: 'S', action: 'True ↔ readable scale' },
+  { keys: 'O · L', action: 'Orbits · labels' },
+  { keys: 'I', action: 'Info panel' },
+  { keys: 'Home · F', action: 'Re-frame the focused body' },
+  { keys: '?', action: 'This help' },
+  { keys: 'Esc', action: 'Close panels, stop a flight' },
+];
+
+const ORBIT_RAD_PER_PX = 0.0045;
+const KEY_ORBIT_RAD = (4 * Math.PI) / 180;
+const CLICK_SLOP_PX = 5;
+
+export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
+  const pointers = new Map<number, { x: number; y: number; button: number; shift: boolean }>();
+  let downAt: { x: number; y: number; t: number } | null = null;
+  let moved = 0;
+  let pinchDist = 0;
+  let pinchMidY = 0;
+
+  const onPointerDown = (e: PointerEvent) => {
+    surface.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button, shift: e.shiftKey });
+    if (pointers.size === 1) {
+      downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
+      moved = 0;
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinchDist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      pinchMidY = (a!.y + b!.y) / 2;
+      downAt = null;
+    }
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (pointers.size === 1) {
+      const tilt = p.button === 2 || p.shift || e.shiftKey;
+      if (tilt) app.camera.tiltBy(dy * ORBIT_RAD_PER_PX);
+      else app.camera.orbitBy(-dx * ORBIT_RAD_PER_PX, dy * ORBIT_RAD_PER_PX);
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      const midY = (a!.y + b!.y) / 2;
+      if (pinchDist > 0 && dist > 0) app.camera.zoomBy(pinchDist / dist);
+      app.camera.tiltBy((midY - pinchMidY) * ORBIT_RAD_PER_PX);
+      pinchDist = dist;
+      pinchMidY = midY;
+    }
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    const wasSingle = pointers.size === 1;
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchDist = 0;
+    if (wasSingle && downAt && moved < CLICK_SLOP_PX && performance.now() - downAt.t < 500) {
+      const r = surface.getBoundingClientRect();
+      const id = app.scene?.pick(e.clientX - r.left, e.clientY - r.top);
+      if (id && id !== app.store.getState().focus) app.flyTo(id);
+    }
+    downAt = null;
+  };
+
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    const lines = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+    app.camera.zoomBy(Math.exp(e.deltaY * lines * 0.0016));
+  };
+
+  const onContextMenu = (e: Event) => e.preventDefault();
+
+  const onKey = (e: KeyboardEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+    const { store, clock, camera } = app;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      actions.togglePanel(store, 'search');
+      return;
+    }
+    if (mod || e.altKey) return;
+    const handled = (() => {
+      switch (e.key) {
+        case '/':
+          actions.setPanel(store, 'search', true);
+          return true;
+        case ' ':
+          clock.togglePause();
+          return true;
+        case ',':
+        case '<':
+          clock.stepRate(-1);
+          return true;
+        case '.':
+        case '>':
+          clock.stepRate(1);
+          return true;
+        case 'r':
+        case 'R':
+          clock.reverse();
+          return true;
+        case 'n':
+        case 'N':
+          clock.now();
+          return true;
+        case '1':
+          app.setCameraMode('orbit');
+          return true;
+        case '2':
+          app.setCameraMode('track');
+          return true;
+        case '3':
+          app.setCameraMode('lock');
+          return true;
+        case 's':
+        case 'S':
+          app.toggleScaleMode();
+          return true;
+        case 'o':
+        case 'O':
+          actions.updateSettings(store, { showOrbits: !store.getState().settings.showOrbits });
+          return true;
+        case 'l':
+        case 'L':
+          actions.updateSettings(store, { showLabels: !store.getState().settings.showLabels });
+          return true;
+        case 'i':
+        case 'I':
+          actions.togglePanel(store, 'info');
+          return true;
+        case '?':
+          actions.togglePanel(store, 'help');
+          return true;
+        case 'Home':
+        case 'f':
+        case 'F':
+          camera.resetView();
+          return true;
+        case 'Escape': {
+          const { panels } = store.getState();
+          if (panels.search || panels.help) {
+            actions.setPanel(store, 'search', false);
+            actions.setPanel(store, 'help', false);
+          } else if (camera.flying) camera.cancelFlight();
+          return true;
+        }
+        case 'ArrowLeft':
+          camera.orbitBy(KEY_ORBIT_RAD, 0);
+          return true;
+        case 'ArrowRight':
+          camera.orbitBy(-KEY_ORBIT_RAD, 0);
+          return true;
+        case 'ArrowUp':
+          if (e.shiftKey) camera.tiltBy(KEY_ORBIT_RAD);
+          else camera.orbitBy(0, KEY_ORBIT_RAD);
+          return true;
+        case 'ArrowDown':
+          if (e.shiftKey) camera.tiltBy(-KEY_ORBIT_RAD);
+          else camera.orbitBy(0, -KEY_ORBIT_RAD);
+          return true;
+        case '+':
+        case '=':
+          camera.zoomBy(0.7);
+          return true;
+        case '-':
+        case '_':
+          camera.zoomBy(1 / 0.7);
+          return true;
+        default:
+          return false;
+      }
+    })();
+    if (handled) e.preventDefault();
+  };
+
+  surface.addEventListener('pointerdown', onPointerDown);
+  surface.addEventListener('pointermove', onPointerMove);
+  surface.addEventListener('pointerup', onPointerUp);
+  surface.addEventListener('pointercancel', onPointerUp);
+  surface.addEventListener('wheel', onWheel, { passive: false });
+  surface.addEventListener('contextmenu', onContextMenu);
+  window.addEventListener('keydown', onKey);
+  return () => {
+    surface.removeEventListener('pointerdown', onPointerDown);
+    surface.removeEventListener('pointermove', onPointerMove);
+    surface.removeEventListener('pointerup', onPointerUp);
+    surface.removeEventListener('pointercancel', onPointerUp);
+    surface.removeEventListener('wheel', onWheel);
+    surface.removeEventListener('contextmenu', onContextMenu);
+    window.removeEventListener('keydown', onKey);
+  };
+}

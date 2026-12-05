@@ -101,5 +101,10 @@
   "jpl-satellite-physical": {
     "title": "JPL Solar System Dynamics, Planetary Satellite Physical Parameters (V(1,0) absolute magnitudes)",
     "url": "https://ssd.jpl.nasa.gov/sats/phys_par/"
+  },
+  "iers-conventions": {
+    "title": "IERS Conventions (2010), IERS Technical Note 36 (Earth rotation angle rate)",
+    "url": "https://www.iers.org/IERS/EN/Publications/TechnicalNotes/tn36.html",
+    "license": "Public reference"
   }
 }

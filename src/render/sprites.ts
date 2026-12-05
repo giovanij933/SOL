@@ -1,0 +1,128 @@
+/**
+ * Instanced screen-space sprites: one camera-facing quad per point source (stars, distant
+ * bodies). Each instance carries its camera-relative position (render frame, km) and a style:
+ * linear RGB already scaled by brightness, plus a core radius in CSS pixels. The profile is a
+ * Gaussian PSF; blending is additive.
+ *
+ * The vertex shader divides by w itself and emits w = 1. A sprite's four corners share one
+ * depth, so nothing needs perspective-correct interpolation, and the rasterizer never sees
+ * w ~ 10¹² (stars sit at 10¹² km): software rasterizers (SwiftShader) visibly tear such quads,
+ * and reduced-precision mobile GPUs are at risk too.
+ *
+ * `sky` sprites (stars) are pinned to the far plane: they pass the depth test only where
+ * nothing else was drawn, whatever their nominal distance.
+ */
+
+import {
+  AdditiveBlending,
+  DynamicDrawUsage,
+  Float32BufferAttribute,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Mesh,
+  Vector2,
+} from 'three';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
+import {
+  attribute,
+  cameraFar,
+  cameraNear,
+  cameraProjectionMatrix,
+  cameraViewMatrix,
+  exp,
+  float,
+  Fn,
+  length,
+  positionGeometry,
+  select,
+  uniform,
+  varying,
+  vec4,
+  viewZToLogarithmicDepth,
+} from 'three/tsl';
+import type { DepthMode } from './bodyMaterial';
+
+/** Quad half-size in core radii: the Gaussian is < 1 % beyond this. */
+const EXTENT = 3;
+
+export class SpriteBatch {
+  readonly mesh: Mesh;
+  readonly positions: Float32Array;
+  readonly styles: Float32Array;
+  private readonly posAttr: InstancedBufferAttribute;
+  private readonly styleAttr: InstancedBufferAttribute;
+  private readonly geometry: InstancedBufferGeometry;
+  private readonly viewport = uniform(new Vector2(1, 1));
+
+  constructor(
+    readonly capacity: number,
+    depth: DepthMode,
+    opts: { dynamic: boolean; name: string; sky?: boolean },
+  ) {
+    const g = new InstancedBufferGeometry();
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    g.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    this.positions = new Float32Array(capacity * 3);
+    this.styles = new Float32Array(capacity * 4);
+    this.posAttr = new InstancedBufferAttribute(this.positions, 3);
+    this.styleAttr = new InstancedBufferAttribute(this.styles, 4);
+    if (opts.dynamic) {
+      this.posAttr.setUsage(DynamicDrawUsage);
+      this.styleAttr.setUsage(DynamicDrawUsage);
+    }
+    g.setAttribute('iPos', this.posAttr);
+    g.setAttribute('iStyle', this.styleAttr);
+    g.instanceCount = capacity;
+    this.geometry = g;
+
+    const m = new MeshBasicNodeMaterial();
+    m.transparent = true;
+    m.depthWrite = false;
+    m.depthTest = true;
+    m.blending = AdditiveBlending;
+
+    const iPos = attribute('iPos', 'vec3');
+    const iStyle = attribute('iStyle', 'vec4');
+    const viewPos = cameraViewMatrix.mul(vec4(iPos, 1));
+    const vViewZ = varying(viewPos.z);
+    const sky = opts.sky === true;
+    // Far plane in NDC: 0 with reversed-Z; with logarithmic depth the depthNode decides.
+    const farZ = depth === 'reversed-z' ? 1e-20 : 0;
+    m.vertexNode = Fn(() => {
+      const clip = cameraProjectionMatrix.mul(viewPos);
+      const w = clip.w;
+      const ndc = clip.xyz.div(w);
+      const halfPx = iStyle.w.mul(EXTENT);
+      const offset = positionGeometry.xy.mul(halfPx).mul(2).div(this.viewport);
+      // Behind the camera (w ≤ 0): push outside the clip volume rather than mirror.
+      const z = select(w.greaterThan(0), sky ? float(farZ) : ndc.z, float(-2));
+      return vec4(ndc.xy.add(offset), z, 1);
+    })();
+    m.colorNode = Fn(() => {
+      const r = length(positionGeometry.xy).mul(EXTENT);
+      const psf = exp(r.mul(r).mul(-0.5).mul(float(2.2)));
+      return vec4(iStyle.xyz.mul(psf), 1);
+    })();
+    if (depth === 'logarithmic') {
+      m.depthNode = sky ? float(1) : viewZToLogarithmicDepth(vViewZ, cameraNear, cameraFar);
+    }
+    this.mesh = new Mesh(g, m);
+    this.mesh.name = opts.name;
+    this.mesh.frustumCulled = false;
+  }
+
+  /** Viewport size in CSS pixels (sizes are specified in CSS pixels). */
+  setViewport(width: number, height: number): void {
+    this.viewport.value.set(width, height);
+  }
+
+  /** Number of instances drawn (≤ capacity). */
+  set count(n: number) {
+    this.geometry.instanceCount = Math.min(n, this.capacity);
+  }
+
+  markDirty(): void {
+    this.posAttr.needsUpdate = true;
+    this.styleAttr.needsUpdate = true;
+  }
+}

@@ -1,0 +1,103 @@
+# Credits and licences
+
+Orrery's own code is MIT-licensed (see [LICENSE](LICENSE)). Everything below keeps its own
+licence. Physical constants in the catalogue each carry a citation in
+[`src/catalog/data/sources.json`](src/catalog/data/sources.json); the app lists the ones
+behind each body under **Sources** in its info panel.
+
+## Shipped in the app
+
+### Imagery
+
+| Files                                                                                                                   | Source                                                                             | Licence                                                    |
+| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `public/textures/` Sun, Mercury, Venus, Earth (day, night, clouds, specular), Moon, Mars, Jupiter, Saturn (+ rings), Uranus, Neptune | [Solar System Scope](https://www.solarsystemscope.com/textures/) (INOVE s.r.o.), based on NASA mission data | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `public/textures/` moons of Mars, Jupiter, Saturn, Uranus and Neptune; Pluto, Charon                                     | [NASA 3D Resources](https://nasa3d.arc.nasa.gov/) (USGS / JPL mosaics)             | Public domain (NASA media guidelines)                      |
+
+Textures are resized and re-encoded by `pipeline/src/orrery_pipeline/data/textures.py`;
+`public/textures/manifest.json` records the source file and licence of each one.
+
+### Star catalogue
+
+`public/data/stars-0.bin`, `stars-1.bin` and `star-names.json` are derived from the
+[HYG Database](https://github.com/astronexus/HYG-Database) v4.1 by David Nash
+(astronexus.com), itself compiled from Hipparcos, the Yale Bright Star Catalog and Gliese.
+They are distributed under the same licence,
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+### Ephemerides and theories
+
+| What                                     | By                                                                    | Licence                                       |
+| ---------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
+| [astronomy-engine](https://github.com/cosinekitty/astronomy) (planets, Moon; tier B) | Don Cross                                                             | MIT                                           |
+| TASS 1.7 (Saturn I–VIII)                 | A. Vienne & L. Duriez (1995, A&A 297, 588); C compilation by J. Gajdosik | MIT (compilation, notice below)               |
+| GUST86 (Uranus I–V)                      | J. Laskar & R. A. Jacobson (1987, A&A 188, 212); C compilation by J. Gajdosik | MIT (compilation, notice below)               |
+| Martian satellites (Phobos, Deimos)      | V. Lainey, V. Dehant & M. Pätzold (2007, A&A 465, 1075); C compilation by J. Gajdosik | MIT (compilation, notice below)               |
+| IAU 2006/2000B precession–nutation series | IAU SOFA, via [ERFA](https://github.com/liberfa/erfa) (NumFOCUS)      | BSD-3-Clause (notice below)                   |
+| Leap seconds, UT1−UTC (ΔT tables)        | [IERS](https://www.iers.org/) Earth Orientation Centre                | Free to use with attribution                  |
+| Two-body elements of comets and small bodies | [Minor Planet Center](https://minorplanetcenter.net/) (via Stellarium's `ssystem_minor.ini`, numbers only) and [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) | MPC: free use with acknowledgement; JPL: public domain |
+| Rotation models                          | IAU WGCCRE (Archinal et al. 2018, Celest. Mech. Dyn. Astron. 130:22)  | Published reference                           |
+| GMs, DE440                               | JPL (Park et al. 2021, AJ 161:105)                                    | Public domain                                 |
+
+The three moon theories were compiled into C by Johannes Gajdosik; Orrery's TypeScript
+ports keep his notice:
+
+> Copyright (c) 2005–2006 Johannes Gajdosik
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this
+> software and associated documentation files (the "Software"), to deal in the Software
+> without restriction, including without limitation the rights to use, copy, modify, merge,
+> publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons
+> to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or
+> substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+> INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+> PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE
+> FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+> OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+> DEALINGS IN THE SOFTWARE.
+
+As he notes, his copyright covers the compilation, not the theories, which belong to
+their authors.
+
+ERFA notice (for the IAU 2000B nutation series in `src/core/frames/generated/nutation2000b.ts`, and the TAI−UTC drift table):
+
+> Copyright (C) 2013-2021, NumFOCUS Foundation. All rights reserved. This library is
+> derived, with permission, from the International Astronomical Union's "Standards of
+> Fundamental Astronomy" library, available from http://www.iausofa.org. Redistribution and
+> use in source and binary forms, with or without modification, are permitted provided
+> that the conditions of the BSD 3-Clause licence are met (see
+> [ERFA's LICENSE](https://github.com/liberfa/erfa/blob/master/LICENSE)). SOFA is not
+> responsible for any errors in this version.
+
+### Software
+
+| Package                                        | Licence |
+| ---------------------------------------------- | ------- |
+| [three.js](https://threejs.org/) (three.js authors) | MIT     |
+| [React](https://react.dev/) (Meta Platforms)   | MIT     |
+| [zustand](https://github.com/pmndrs/zustand)   | MIT     |
+| [zod](https://zod.dev/)                        | MIT     |
+| [idb](https://github.com/jakearchibald/idb)    | ISC     |
+| [tz-lookup](https://github.com/photostructure/tz-lookup) | CC0-1.0 |
+
+### Fonts
+
+[IBM Plex Sans and Mono](https://github.com/IBM/plex) (IBM Corp.), via Fontsource, under the
+[SIL Open Font License 1.1](https://openfontlicense.org/).
+
+## Used for validation only (not shipped)
+
+- **JPL DE440** (`de440s.bsp`, Park et al. 2021): barycentric reference vectors in
+  `tests/fixtures/`. Public domain.
+- **JPL Horizons, USNO and NASA eclipse catalogue outputs**: reference fixtures for the
+  accuracy tests. Public domain.
+- **ERFA** (BSD-3-Clause): the C library, run by the pipeline to produce reference values
+  for the time and frame tests.
+- **Gajdosik's C sources** (MIT): compiled and run to produce reference outputs the ports are checked against (bit-close).
+
+Raw inputs live in `.cache/raw/` (never committed); `scripts/fetch-assets` and
+`pipeline/src/orrery_pipeline/manifest.py` record where each came from, pinned by commit.

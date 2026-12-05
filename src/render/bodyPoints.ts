@@ -1,0 +1,95 @@
+/**
+ * Bodies as point sources: every body is drawn as a PSF sprite whose brightness follows its
+ * apparent magnitude *from the camera*, so far-away planets read like the bright "stars" they
+ * are. The sprite fades out once the ray-traced disk is a few pixels across. In explore mode
+ * a floor keeps every body findable; the HUD and labels say what is physical.
+ */
+
+import { Color, Vector3 } from 'three';
+import type { CameraPose } from '@/sim/camera';
+import { apparentMagnitude } from '@/sim/photometry';
+import type { ScaleModel } from '@/sim/scale';
+import type { BodyRuntime, World } from '@/sim/world';
+import type { DepthMode } from './bodyMaterial';
+import { icrfToRender } from './frame';
+import { SpriteBatch } from './sprites';
+import { pointStyle } from './stars';
+
+export class BodyPointLayer {
+  readonly batch: SpriteBatch;
+  private readonly bodies: BodyRuntime[];
+  private readonly colors: Color[];
+  private readonly sun: BodyRuntime | null;
+  /** Per-body disk radius in CSS px, for labels and picking. */
+  readonly diskPx: Float64Array;
+  /** Per-body apparent magnitude from the camera (NaN when unknown). */
+  readonly magnitude: Float64Array;
+  private readonly tmp = new Vector3();
+
+  constructor(
+    world: World,
+    private readonly scale: ScaleModel,
+    depth: DepthMode,
+  ) {
+    this.bodies = world.bodies.filter((b) => b.renderable);
+    this.colors = this.bodies.map((b) => new Color(b.body.render.color));
+    this.sun = world.has('sun') ? world.get('sun') : null;
+    this.batch = new SpriteBatch(this.bodies.length, depth, { dynamic: true, name: 'body-points' });
+    this.batch.mesh.renderOrder = 5;
+    this.diskPx = new Float64Array(world.bodies.length);
+    this.magnitude = new Float64Array(world.bodies.length).fill(NaN);
+  }
+
+  update(pose: CameraPose, viewportHeightCss: number): void {
+    const cam = pose.position;
+    const pxPerRad = viewportHeightCss / pose.fovY;
+    const disp = this.scale.displayPos;
+    const { positions, styles } = this.batch;
+    let n = 0;
+    for (let k = 0; k < this.bodies.length; k++) {
+      const b = this.bodies[k]!;
+      const i = b.index;
+      if (!b.available) {
+        this.diskPx[i] = 0;
+        continue;
+      }
+      const o = 3 * i;
+      const rx = disp[o]! - cam[0];
+      const ry = disp[o + 1]! - cam[1];
+      const rz = disp[o + 2]! - cam[2];
+      const dist = Math.hypot(rx, ry, rz);
+      const R = this.scale.displayRadius(i);
+      const diskPx = R > 0 && dist > R ? Math.asin(R / dist) * pxPerRad : R > 0 ? 1e9 : 0;
+      this.diskPx[i] = diskPx;
+      const m = this.sun ? apparentMagnitude(b, this.sun, cam) : NaN;
+      this.magnitude[i] = m;
+      // Fade the point as the disk takes over (fully gone at 4 px radius).
+      const fade = 1 - smoothstep(1.2, 4, diskPx);
+      if (fade <= 0) continue;
+      // Place the sprite on the near surface so the body's own disk does not hide it.
+      const pull = dist > 0 ? Math.max(0, 1 - (R * 1.001) / dist) : 1;
+      icrfToRender([rx * pull, ry * pull, rz * pull], this.tmp);
+      positions[3 * n] = this.tmp.x;
+      positions[3 * n + 1] = this.tmp.y;
+      positions[3 * n + 2] = this.tmp.z;
+      const style = pointStyle(Number.isFinite(m) ? m : 8);
+      const isSun = b === this.sun;
+      // Findability floor in explore mode: never fainter than a 4th-magnitude star.
+      const gain = Math.max(style.gain, isSun ? 1 : 0.45) * fade;
+      const radius = isSun ? Math.max(style.radiusPx, 3) : Math.max(style.radiusPx, 1.1);
+      const c = this.colors[k]!;
+      styles[4 * n] = c.r * gain;
+      styles[4 * n + 1] = c.g * gain;
+      styles[4 * n + 2] = c.b * gain;
+      styles[4 * n + 3] = radius;
+      n++;
+    }
+    this.batch.count = n;
+    this.batch.markDirty();
+  }
+}
+
+function smoothstep(a: number, b: number, x: number): number {
+  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
+}

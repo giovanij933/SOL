@@ -1,0 +1,154 @@
+/**
+ * Body textures, loaded on demand at the resolution the screen needs.
+ *
+ * `public/textures/manifest.json` (written by the pipeline) lists, per key, the available
+ * widths. Each frame the body layer says how wide a texture would be useful for each body
+ * (about 2π × its disk radius in device pixels: one texel per pixel at the disk centre), and
+ * the store loads the smallest file that covers it — nothing at all for bodies a few pixels
+ * across. Upgrades replace and free the previous texture, so memory follows what is on screen
+ * rather than the size of the catalogue. Missing keys are not errors: the body keeps its
+ * catalogue colour.
+ */
+
+import { LinearMipmapLinearFilter, SRGBColorSpace, TextureLoader, type Texture } from 'three';
+
+interface ManifestFile {
+  readonly file: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+interface ManifestEntry {
+  readonly files: readonly ManifestFile[];
+  readonly source: string;
+  readonly license: string;
+}
+
+export interface TextureManifest {
+  readonly version: number;
+  readonly textures: Readonly<Record<string, ManifestEntry>>;
+}
+
+type Listener = (t: Texture, width: number) => void;
+
+interface Slot {
+  /** Available files, ascending width. */
+  readonly files: readonly ManifestFile[];
+  current: Texture | null;
+  currentWidth: number;
+  /** Width being loaded (0: none in flight). */
+  loadingWidth: number;
+  readonly listeners: Set<Listener>;
+}
+
+export class TextureStore {
+  private manifest: TextureManifest | null = null;
+  private readonly loader = new TextureLoader();
+  private readonly slots = new Map<string, Slot>();
+  private disposed = false;
+
+  constructor(
+    private readonly baseUrl: string,
+    private readonly maxAnisotropy = 8,
+  ) {}
+
+  async init(): Promise<void> {
+    try {
+      const res = await fetch(`${this.baseUrl}textures/manifest.json`);
+      if (res.ok) this.manifest = (await res.json()) as TextureManifest;
+    } catch {
+      this.manifest = null;
+    }
+  }
+
+  has(key: string): boolean {
+    return !!this.manifest?.textures[key];
+  }
+
+  /** Widths available for `key`, ascending. */
+  widths(key: string): number[] {
+    return (this.manifest?.textures[key]?.files ?? []).map((f) => f.width).sort((a, b) => a - b);
+  }
+
+  /** Register for texture arrivals for `key` (called with the current one, if any). */
+  subscribe(key: string, fn: Listener): void {
+    const slot = this.slot(key);
+    if (!slot) return;
+    slot.listeners.add(fn);
+    if (slot.current) fn(slot.current, slot.currentWidth);
+  }
+
+  /**
+   * Ask for `key` at `wantWidth` texels across (0: not needed now). Loads the smallest file
+   * at least that wide (or the largest there is) if it is better than what is loaded. Cheap
+   * when nothing changes: call it every frame.
+   */
+  want(key: string, wantWidth: number): void {
+    if (!(wantWidth > 0)) return;
+    const slot = this.slot(key);
+    if (!slot || slot.loadingWidth > 0) return;
+    const target = slot.files.find((f) => f.width >= wantWidth) ?? slot.files[slot.files.length - 1];
+    if (!target || target.width <= slot.currentWidth) return;
+    slot.loadingWidth = target.width;
+    this.loader
+      .loadAsync(`${this.baseUrl}textures/${target.file}`)
+      .then((t) => {
+        if (this.disposed) {
+          t.dispose();
+          return;
+        }
+        t.colorSpace = SRGBColorSpace;
+        t.anisotropy = this.maxAnisotropy;
+        t.minFilter = LinearMipmapLinearFilter;
+        t.generateMipmaps = true;
+        const old = slot.current;
+        slot.current = t;
+        slot.currentWidth = target.width;
+        for (const fn of slot.listeners) fn(t, target.width);
+        // Listeners have switched to the new texture; free the old one's GPU memory.
+        old?.dispose();
+      })
+      .catch(() => {
+        // Leave currentWidth as it was; a later request may retry a smaller file.
+      })
+      .finally(() => {
+        slot.loadingWidth = 0;
+      });
+  }
+
+  /** Free every loaded texture and drop all listeners (the renderer is being torn down). */
+  dispose(): void {
+    this.disposed = true;
+    for (const s of this.slots.values()) {
+      s.current?.dispose();
+      s.listeners.clear();
+    }
+    this.slots.clear();
+  }
+
+  /** Bytes of decoded texture memory currently held (RGBA8 + mips), for diagnostics. */
+  get residentBytes(): number {
+    let total = 0;
+    for (const s of this.slots.values()) {
+      const f = s.files.find((x) => x.width === s.currentWidth);
+      if (f) total += (f.width * f.height * 4 * 4) / 3;
+    }
+    return total;
+  }
+
+  private slot(key: string): Slot | null {
+    let slot = this.slots.get(key);
+    if (slot) return slot;
+    const entry = this.manifest?.textures[key];
+    if (!entry || entry.files.length === 0) return null;
+    slot = {
+      files: [...entry.files].sort((a, b) => a.width - b.width),
+      current: null,
+      currentWidth: 0,
+      loadingWidth: 0,
+      listeners: new Set(),
+    };
+    this.slots.set(key, slot);
+    return slot;
+  }
+}

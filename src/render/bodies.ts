@@ -1,0 +1,149 @@
+/**
+ * Body layer: one ray-traced ellipsoid per body with a known shape.
+ *
+ * Every frame, in float64: the body's displayed centre relative to the camera, its
+ * orientation, the camera position in the body's unit-sphere space and c = |o|² − 1 (see
+ * bodyMaterial.ts). Only then are values rounded to float32 for the GPU.
+ */
+
+import { BoxGeometry, Color, Group, Mesh } from 'three';
+import { IDENTITY, type Mat3 } from '@/core/math/mat3';
+import type { CameraPose } from '@/sim/camera';
+import type { ScaleModel } from '@/sim/scale';
+import type { BodyRuntime, World } from '@/sim/world';
+import { createBodyMaterial, type BodyMaterial, type DepthMode } from './bodyMaterial';
+import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
+import type { TextureStore } from './textures';
+
+interface BodyItem {
+  readonly rt: BodyRuntime;
+  readonly mesh: Mesh;
+  readonly mat: BodyMaterial;
+  readonly radii: readonly [number, number, number];
+  /** Texture key, if the body has one. */
+  readonly textureKey: string | null;
+}
+
+/** Bodies smaller than this (disk radius, device px) are drawn without a texture. */
+const MIN_TEXTURED_RADIUS_PX = 4;
+
+/** Proxy box margin: the box must enclose the ellipsoid with room for float32 rounding. */
+const BOX_MARGIN = 1.01;
+/**
+ * Proxy boxes farther than this are drawn scaled towards the camera along their line of
+ * sight. The projection is identical (perspective is scale-invariant) and the shader uses
+ * only the direction of the view ray, writing the true hit depth itself; but the rasterizer
+ * then never interpolates with w ≫ 10⁷, which tears triangles on software and low-precision
+ * GPUs. Must exceed the largest near plane (1e6 km, scene.ts) with margin.
+ */
+const PROXY_DISTANCE_KM = 1e7;
+
+export class BodyLayer {
+  readonly group = new Group();
+  private readonly items: BodyItem[] = [];
+  private readonly sunIndex: number;
+
+  constructor(
+    private readonly world: World,
+    private readonly scale: ScaleModel,
+    depth: DepthMode,
+    private readonly textures: TextureStore,
+  ) {
+    this.group.name = 'bodies';
+    const box = new BoxGeometry(2, 2, 2);
+    this.sunIndex = world.has('sun') ? world.get('sun').index : -1;
+    for (const rt of world.bodies) {
+      if (!rt.renderable || !rt.radiiKm) continue;
+      const render = rt.body.render;
+      const emissive = rt.body.kind === 'star';
+      const mat = createBodyMaterial({ depth, emissive });
+      mat.uniforms.color.value = new Color(render.color);
+      const mesh = new Mesh(box, mat.material);
+      mesh.name = rt.id;
+      mesh.matrixAutoUpdate = true;
+      this.group.add(mesh);
+      const key = render.texture && textures.has(render.texture) ? render.texture : null;
+      this.items.push({ rt, mesh, mat, radii: rt.radiiKm, textureKey: key });
+      if (key) {
+        // With a texture, the catalogue colour no longer tints the surface.
+        textures.subscribe(key, (t) => {
+          mat.setMap(t);
+          mat.uniforms.color.value.setRGB(1, 1, 1);
+        });
+      }
+    }
+  }
+
+  /** Start loading `id`'s texture at a useful size ahead of need (e.g. a fly-to target). */
+  prefetch(id: string, widthPx = 1024): void {
+    const item = this.items.find((x) => x.rt.id === id);
+    if (item?.textureKey) this.textures.want(item.textureKey, widthPx);
+  }
+
+  /**
+   * @param diskPx displayed disk radius per body, CSS px (body points layer)
+   * @param pixelRatio device pixels per CSS px
+   */
+  update(pose: CameraPose, diskPx: Float64Array, pixelRatio: number): void {
+    const cam = pose.position;
+    const disp = this.scale.displayPos;
+    const sun = this.sunIndex >= 0 ? this.world.bodies[this.sunIndex]! : null;
+    for (const item of this.items) {
+      const { rt, mesh, mat } = item;
+      if (!rt.available) {
+        mesh.visible = false;
+        continue;
+      }
+      mesh.visible = true;
+      const i = rt.index;
+      if (item.textureKey) {
+        const rPx = diskPx[i]! * pixelRatio;
+        // One texel per pixel at the disk centre: the visible half-circumference (π r) maps
+        // to half the texture width.
+        if (rPx >= MIN_TEXTURED_RADIUS_PX) this.textures.want(item.textureKey, 2 * Math.PI * rPx);
+      }
+      const S = this.scale.radiusScale[i]!;
+      const ra = item.radii[0] * S;
+      const rb = item.radii[1] * S;
+      const rc = item.radii[2] * S;
+      const o = 3 * i;
+      // Camera → body centre (float64, ICRF).
+      const rx = disp[o]! - cam[0];
+      const ry = disp[o + 1]! - cam[1];
+      const rz = disp[o + 2]! - cam[2];
+      const dist = Math.hypot(rx, ry, rz);
+      const k = dist > PROXY_DISTANCE_KM ? PROXY_DISTANCE_KM / dist : 1;
+      icrfToRender([rx * k, ry * k, rz * k], mesh.position);
+      const R: Mat3 = rt.icrfToBody ?? IDENTITY;
+      bodyToRenderQuaternion(R, mesh.quaternion);
+      const m = BOX_MARGIN * k;
+      mesh.scale.set(ra * m, rb * m, rc * m);
+
+      const u = mat.uniforms;
+      viewToBody(R, pose.forward, pose.up, u.viewToBody.value);
+      // Camera relative to the centre, body frame, unit-sphere space.
+      const bx = -(R[0] * rx + R[1] * ry + R[2] * rz) / ra;
+      const by = -(R[3] * rx + R[4] * ry + R[5] * rz) / rb;
+      const bz = -(R[6] * rx + R[7] * ry + R[8] * rz) / rc;
+      u.camUnit.value.set(bx, by, bz);
+      // The one cancellation-prone quantity, in float64.
+      u.c.value = bx * bx + by * by + bz * bz - 1;
+      u.radii.value.set(ra, rb, rc);
+      u.invRadii.value.set(1 / ra, 1 / rb, 1 / rc);
+      if (sun && sun !== rt && sun.available) {
+        // Lighting uses true (unscaled) positions: phase angles are physical.
+        const s = rt.state;
+        const ss = sun.state;
+        const lx = ss[0]! - s[0]!;
+        const ly = ss[1]! - s[1]!;
+        const lz = ss[2]! - s[2]!;
+        const n = Math.hypot(lx, ly, lz);
+        u.sunDir.value.set(
+          (R[0] * lx + R[1] * ly + R[2] * lz) / n,
+          (R[3] * lx + R[4] * ly + R[5] * lz) / n,
+          (R[6] * lx + R[7] * ly + R[8] * lz) / n,
+        );
+      }
+    }
+  }
+}

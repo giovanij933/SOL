@@ -70,8 +70,18 @@ export class CompositeEphemeris {
     return out;
   }
 
-  /** Position and velocity of `target` relative to `centre` (both geometric, same instant). */
+  /**
+   * Position and velocity of `target` relative to `centre` (both geometric, same instant).
+   * When the provider for `target` reports it relative to `centre` already (a satellite
+   * theory and its planet, the Moon and Earth), that state is returned directly: no chain to
+   * the SSB, no planet-centre reflex sum.
+   */
   relativeState(target: BodyId, centre: BodyId, tdb: JulianDate, out: State6 = newState()): State6 {
+    const direct = this.providerFor(target, tdb);
+    if (direct && direct.centres.get(target) === centre) {
+      direct.state(target, tdb, out);
+      return out;
+    }
     const a = this.resolve(target, tdb).state;
     const b = this.resolve(centre, tdb).state;
     for (let i = 0; i < 6; i++) out[i] = a[i]! - b[i]!;

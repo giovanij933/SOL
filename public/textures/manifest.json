@@ -1,0 +1,592 @@
+{
+  "version": 1,
+  "textures": {
+    "ariel": {
+      "files": [
+        {
+          "file": "ariel-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Uranus - Ariel.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "callisto": {
+      "files": [
+        {
+          "file": "callisto-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Jupiter - Callisto.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "charon": {
+      "files": [
+        {
+          "file": "charon-720.jpg",
+          "width": 720,
+          "height": 360
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Pluto - Charon.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        720,
+        360
+      ]
+    },
+    "deimos": {
+      "files": [
+        {
+          "file": "deimos-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Mars - Deimos.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "dione": {
+      "files": [
+        {
+          "file": "dione-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Saturn - Dione.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "earth": {
+      "files": [
+        {
+          "file": "earth-1024.jpg",
+          "width": 1024,
+          "height": 512
+        },
+        {
+          "file": "earth-2048.jpg",
+          "width": 2048,
+          "height": 1024
+        },
+        {
+          "file": "earth-4096.jpg",
+          "width": 4096,
+          "height": 2048
+        }
+      ],
+      "source": "solarsystemscope.com/textures (8k_earth_daymap.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        8192,
+        4096
+      ]
+    },
+    "earth-clouds": {
+      "files": [
+        {
+          "file": "earth-clouds-1024.jpg",
+          "width": 1024,
+          "height": 512
+        },
+        {
+          "file": "earth-clouds-2048.jpg",
+          "width": 2048,
+          "height": 1024
+        }
+      ],
+      "source": "solarsystemscope.com/textures (8k_earth_clouds.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        8192,
+        4096
+      ]
+    },
+    "earth-night": {
+      "files": [
+        {
+          "file": "earth-night-1024.jpg",
+          "width": 1024,
+          "height": 512
+        },
+        {
+          "file": "earth-night-2048.jpg",
+          "width": 2048,
+          "height": 1024
+        }
+      ],
+      "source": "solarsystemscope.com/textures (8k_earth_nightmap.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        8192,
+        4096
+      ]
+    },
+    "earth-specular": {
+      "files": [
+        {
+          "file": "earth-specular-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "solarsystemscope.com/textures (8k_earth_specular_map.tif)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        8192,
+        4096
+      ],
+      "note": "single channel: ocean mask"
+    },
+    "enceladus": {
+      "files": [
+        {
+          "file": "enceladus-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Saturn - Enceladus.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "europa": {
+      "files": [
+        {
+          "file": "europa-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Jupiter - Europa.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "ganymede": {
+      "files": [
+        {
+          "file": "ganymede-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Jupiter - Ganymede.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "iapetus": {
+      "files": [
+        {
+          "file": "iapetus-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Saturn - Iapetus.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "io": {
+      "files": [
+        {
+          "file": "io-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Jupiter - Io (A).jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "jupiter": {
+      "files": [
+        {
+          "file": "jupiter-1024.jpg",
+          "width": 1024,
+          "height": 512
+        },
+        {
+          "file": "jupiter-2048.jpg",
+          "width": 2048,
+          "height": 1024
+        }
+      ],
+      "source": "solarsystemscope.com/textures (8k_jupiter.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        4096,
+        2048
+      ]
+    },
+    "mars": {
+      "files": [
+        {
+          "file": "mars-1024.jpg",
+          "width": 1024,
+          "height": 512
+        },
+        {
+          "file": "mars-2048.jpg",
+          "width": 2048,
+          "height": 1024
+        }
+      ],
+      "source": "solarsystemscope.com/textures (8k_mars.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        8192,
+        4096
+      ]
+    },
+    "mercury": {
+      "files": [
+        {
+          "file": "mercury-1024.jpg",
+          "width": 1024,
+          "height": 512
+        },
+        {
+          "file": "mercury-2048.jpg",
+          "width": 2048,
+          "height": 1024
+        }
+      ],
+      "source": "solarsystemscope.com/textures (8k_mercury.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        8192,
+        4096
+      ]
+    },
+    "mimas": {
+      "files": [
+        {
+          "file": "mimas-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Saturn - Mimas.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "miranda": {
+      "files": [
+        {
+          "file": "miranda-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Uranus - Miranda.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "moon": {
+      "files": [
+        {
+          "file": "moon-1024.jpg",
+          "width": 1024,
+          "height": 512
+        },
+        {
+          "file": "moon-2048.jpg",
+          "width": 2048,
+          "height": 1024
+        }
+      ],
+      "source": "solarsystemscope.com/textures (8k_moon.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        8192,
+        4096
+      ]
+    },
+    "neptune": {
+      "files": [
+        {
+          "file": "neptune-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "solarsystemscope.com/textures (2k_neptune.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        2048,
+        1024
+      ]
+    },
+    "oberon": {
+      "files": [
+        {
+          "file": "oberon-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Uranus - Oberon.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "phobos": {
+      "files": [
+        {
+          "file": "phobos-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Mars - Phobos.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "pluto": {
+      "files": [
+        {
+          "file": "pluto-720.jpg",
+          "width": 720,
+          "height": 360
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Pluto.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        720,
+        360
+      ]
+    },
+    "rhea": {
+      "files": [
+        {
+          "file": "rhea-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Saturn - Rhea.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "saturn": {
+      "files": [
+        {
+          "file": "saturn-1024.jpg",
+          "width": 1024,
+          "height": 512
+        },
+        {
+          "file": "saturn-2048.jpg",
+          "width": 2048,
+          "height": 1024
+        }
+      ],
+      "source": "solarsystemscope.com/textures (8k_saturn.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        4096,
+        2048
+      ]
+    },
+    "saturn-rings": {
+      "files": [
+        {
+          "file": "saturn-rings-2048.png",
+          "width": 2048,
+          "height": 1
+        }
+      ],
+      "source": "solarsystemscope.com/textures (8k_saturn_ring_alpha.png)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "note": "Radial profile from the inner edge (left) to the outer edge (right).",
+      "sourceSize": [
+        8192,
+        500
+      ]
+    },
+    "sun": {
+      "files": [
+        {
+          "file": "sun-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "solarsystemscope.com/textures (8k_sun.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        4096,
+        2048
+      ]
+    },
+    "tethys": {
+      "files": [
+        {
+          "file": "tethys-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Saturn - Tethys.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "titan": {
+      "files": [
+        {
+          "file": "titan-720.jpg",
+          "width": 720,
+          "height": 360
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Saturn - Titan.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        720,
+        360
+      ]
+    },
+    "titania": {
+      "files": [
+        {
+          "file": "titania-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Uranus - Titania.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "triton": {
+      "files": [
+        {
+          "file": "triton-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Neptune - Triton.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "umbriel": {
+      "files": [
+        {
+          "file": "umbriel-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "nasa3d.arc.nasa.gov (Uranus - Umbriel.jpg)",
+      "license": "Public domain \u2014 NASA 3D Resources (USGS/JPL mosaics)",
+      "sourceSize": [
+        1440,
+        720
+      ]
+    },
+    "uranus": {
+      "files": [
+        {
+          "file": "uranus-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "solarsystemscope.com/textures (2k_uranus.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        2048,
+        1024
+      ]
+    },
+    "venus-atmosphere": {
+      "files": [
+        {
+          "file": "venus-atmosphere-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "solarsystemscope.com/textures (4k_venus_atmosphere.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        2048,
+        1024
+      ]
+    },
+    "venus-surface": {
+      "files": [
+        {
+          "file": "venus-surface-1024.jpg",
+          "width": 1024,
+          "height": 512
+        }
+      ],
+      "source": "solarsystemscope.com/textures (8k_venus_surface.jpg)",
+      "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
+      "sourceSize": [
+        8192,
+        4096
+      ]
+    }
+  }
+}

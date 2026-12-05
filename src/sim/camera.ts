@@ -114,6 +114,26 @@ export class CameraController {
     };
     this.cur = { ...s };
     this.goal = { ...s };
+    this.frameSunlit();
+  }
+
+  /**
+   * Opening view of the target: `phaseDeg` away from the Sun direction (so the disk is mostly
+   * lit, with the terminator in view), `elDeg` above the mode frame's equator.
+   */
+  frameSunlit(phaseDeg = 50, elDeg = 16): void {
+    const b = this._target;
+    const sun = this.world.has('sun') ? this.world.get('sun') : null;
+    if (!sun || sun === b || !sun.available) return;
+    const F = this.modeFrame(b);
+    const toSun = sub(this.targetPos(sun), this.targetPos(b));
+    const x = F[0] * toSun[0] + F[1] * toSun[1] + F[2] * toSun[2];
+    const y = F[3] * toSun[0] + F[4] * toSun[1] + F[5] * toSun[2];
+    const d = Math.PI / 180;
+    this.flight = null;
+    this.cur.az = this.goal.az = Math.atan2(y, x) + phaseDeg * d;
+    this.cur.el = this.goal.el = elDeg * d;
+    this.cur.tilt = this.goal.tilt = 0;
   }
 
   get target(): BodyRuntime {
@@ -153,6 +173,32 @@ export class CameraController {
   tiltBy(dTilt: number): void {
     if (this.flight) return;
     this.goal.tilt = clamp(this.goal.tilt + dTilt, 0, this.maxTilt());
+  }
+
+  /**
+   * Place the camera directly (deep links, tests): altitude above the displayed surface (km),
+   * azimuth/elevation in the current mode frame and tilt, all in degrees.
+   */
+  setView(v: { altitudeKm?: number; azDeg?: number; elDeg?: number; tiltDeg?: number }): void {
+    this.flight = null;
+    const d = Math.PI / 180;
+    if (v.azDeg !== undefined) this.cur.az = this.goal.az = v.azDeg * d;
+    if (v.elDeg !== undefined) this.cur.el = this.goal.el = clamp(v.elDeg * d, -EL_LIMIT, EL_LIMIT);
+    if (v.tiltDeg !== undefined) this.cur.tilt = this.goal.tilt = clamp(v.tiltDeg * d, 0, this.maxTilt());
+    if (v.altitudeKm !== undefined) {
+      this.cur.logAlt = this.goal.logAlt = Math.log(Math.max(v.altitudeKm, MIN_ALTITUDE_KM));
+    }
+  }
+
+  /** Current spherical view (degrees, km), for deep links. */
+  getView(): { altitudeKm: number; azDeg: number; elDeg: number; tiltDeg: number } {
+    const r = 180 / Math.PI;
+    return {
+      altitudeKm: Math.exp(this.cur.logAlt),
+      azDeg: this.cur.az * r,
+      elDeg: this.cur.el * r,
+      tiltDeg: this.cur.tilt * r,
+    };
   }
 
   /** Re-frame the current target from the default distance. */
