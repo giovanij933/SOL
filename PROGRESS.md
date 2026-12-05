@@ -1,75 +1,69 @@
 # Progress
 
 Living status file. Update it with every meaningful commit so work can resume cleanly.
-Milestones and exit criteria are defined in [PLAN.md](PLAN.md).
+Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
+issues and cuts are in [ROADMAP.md](ROADMAP.md).
+
+## Status: M1 Foundation complete · next: M2 Visual fidelity
+
+### M1 exit criteria
+
+| Criterion                                           | Evidence                                                                                                                                                                                                        |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test` green with documented tolerances        | 147 unit and accuracy tests pass (`pnpm check`, which also runs typecheck, lint and format). Every tolerance has its measured maximum and reason in `tests/accuracy/tolerances.ts`.                             |
+| The app shows every v1 body at its correct position | Ephemeris accuracy tests per tier; `tests/e2e/placement.spec.ts`: planets drawn within 0.1 px of their float64 projected positions.                                                                             |
+| No jitter at 1 m and at 100 AU                      | `tests/e2e/precision.spec.ts`, both depth modes: horizon 1 m above Earth moves 0.0011 px over 4 frames with time running, 0.0000 px above Eris (96 AU); at 100 AU < 0.05 % of pixels change. WebGPU: 0.0009 px. |
+| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). Checked locally; not yet run on GitHub (no remote).                                                                                           |
+
+### Test counts (2026-12-05)
+
+- Vitest: 147 tests in 13 files (unit + accuracy).
+- Pipeline (pytest): 19 tests; ruff and mypy --strict clean.
+- Playwright: 18 tests (16 on WebGL 2, 2 on WebGPU), 3.5 minutes on 2 workers.
 
 ## Done
 
 - **Recon** — current stable versions checked (2026-12-05) and recorded in ADR-0001/0004.
-  All 62 data sources fetched into `.cache/raw/` (gitignored) via pinned mirrors; manifest
-  in `pipeline/src/orrery_pipeline/manifest.py`.
-- **PLAN.md + ADRs 0001–0008.**
-- **Toolchain** — pnpm, Vite 8, TypeScript 6 (strict), ESLint 10 with layer rules, Prettier,
-  Vitest 5. `pnpm typecheck`, `pnpm lint`, `pnpm test` are clean.
-- **Python pipeline skeleton** (`pipeline/`, uv): `fetch`, `tables`, `fixtures erfa`.
-- **core/time** — two-part Julian dates, calendar, UTC↔TAI↔TT↔TDB (POSIX leap-second
-  convention, 1960s rubber seconds), ΔT (IERS C04 + finals2000A table, Espenak–Meeus
-  outside), `Instant`.
-- **core/math** — vec3, mat3 (SOFA rotation conventions), angles, Brent root/minimum,
-  Chebyshev (Clenshaw, value + derivative).
-- **core/frames** — IAU 2006 precession (Fukushima–Williams), IAU 2000B nutation, ERA,
-  GMST06, GAST, ICRF↔ecliptic, WGS84 geodetic, topocentric ENU/alt-az, Saemundsson
-  refraction, aberration (iauAb), light deflection (iauLd), IAU WGCCRE rotation evaluator.
-- **Accuracy tests vs ERFA** — 18 tests, all passing; measured maxima recorded next to each
-  tolerance in `tests/accuracy/tolerances.ts`.
+  Data sources (61) fetched into `.cache/raw/` (gitignored) via pinned mirrors; manifest in
+  `pipeline/src/orrery_pipeline/manifest.py`.
+- **PLAN.md + ADRs 0001–0008**, with implementation notes on 0001, 0002 and 0008.
+- **Toolchain** — pnpm, Vite 8, TypeScript 6 (strict), ESLint 10 with layer rules, Prettier
+  (checked), Vitest 5, Playwright 1.63; Python pipeline with uv, ruff, mypy --strict.
+- **core/** — time scales, ΔT, frames, math. Verified against ERFA.
+- **ephemeris/** — provider interface, composite router, tiers B (astronomy-engine),
+  M (TASS 1.7, GUST86, MarsSat ports), synchronous Charon/Triton, K (Kepler, any e).
+- **catalog/** — zod schema, 47 bodies + 7 barycentres, every number sourced; generated
+  two-body elements.
+- **sim/** — clock (1600–2400, rates to 10 yr/s, reverse), world state, camera modes and
+  flights, readable scale, orbit sampling in a worker, zustand store.
+- **render/** — WebGPU/WebGL 2 engine with device-loss recovery, ray-traced ellipsoids,
+  point sprites with photometry, orbit lines, stars (HYG, corrected RA), DOM labels.
+- **ui/** — toolbar, info panel with sources, search, time bar, HUD, help with credits.
+- **Data pipeline** — fetch (primary then mirror, provenance log with SHA-256), tables,
+  fixtures, star data, textures; byte-for-byte reproducible from the cached inputs.
+- **Docs** — README, ARCHITECTURE, ROADMAP, CHANGELOG, CREDITS, LICENSE, CLAUDE.md.
 
-- **Reference fixtures** — DE440 barycentric vectors (124 epochs 1900–2100), Horizons
-  (planet centres, planet reflex, Jupiter moons, small bodies, topocentric, poles,
-  magnitudes), USNO (rise/set, twilight, Moon phases, seasons, apsides, oppositions), NASA
-  eclipse catalogues, C reference runs of the moon theories.
-- **ephemeris/** — provider interface, composite router (chains to the SSB, derives planet
-  centres from barycentre − Σμρ), astronomy-engine baseline (B), TASS 1.7 / GUST86 /
-  MarsSat ports (M, bit-close to the C), synchronous Charon/Triton (Triton phase calibrated
-  against JPL on 1900–2000, validated on 2000–2100), universal-variable Kepler (K, any e).
-- **catalog/** — zod schema, 57 bodies across 9 files, every number sourced; pipeline-made
-  two-body elements (`data/generated/elements.json`, Horizons + MPC via Stellarium); SSB
-  form for TNOs. `createEphemeris(catalog)` assembles everything.
-- **Accuracy tests** — 98 tests (ERFA frames/time, moon-theory ports, B tier vs DE440, Moon
-  and Galilean moons vs Horizons, reflex for every giant planet, K tier vs Horizons by time
-  from epoch, TNO proxy, Kepler unit tests, catalogue schema). Measured maxima and reasons
-  next to every tolerance.
+## Next: M2 Visual fidelity
 
-## In progress — M1 Foundation
+Order of work (see ROADMAP.md for the full list):
 
-- [x] Reference fixtures
-- [x] `ephemeris/` provider interface, baseline, composite router
-- [x] Moon theories with C reference checks; Charon/Triton
-- [x] Kepler universal-variable propagator (e ≥ 1)
-- [x] `catalog/` schema + body data with sources
-- [ ] `sim/` clock + store; floating-origin renderer; camera modes; time controls
-- [ ] CI workflow; `scripts/fetch-assets`
-
-## Next
-
-M2 visual fidelity (see PLAN.md).
-
-## Known issues
-
-- **K tier drifts fast**: two-body elements are within ~1′ for a year around their epoch
-  but reach degrees after 5–20 years (planetary perturbations; see tolerances.ts). The
-  scheduled pipeline refresh keeps epochs current; M5 adds n-body-integrated chunks for
-  named small bodies.
-- **3I/ATLAS elements are recalled, not read from SBDB** (provisional). A sanity test
-  checks them against the reported Mars/Earth/Jupiter approaches.
-- **Saturn reflex reference**: Horizons' Saturn centre sits on sat427/DE438; ~5 km of
-  residual is reference noise (bounded via velocity residuals, see tolerances.ts).
-- **Charon** is positioned by the IAU rotation model (no Horizons Pluto-centre vectors
-  offline to calibrate it like Triton).
+1. HDR pipeline: render to float targets, auto-exposure, bloom, tone mapping (AgX).
+2. Earth: night lights across the terminator, clouds, specular ocean, atmosphere.
+3. Saturn's rings with shadows both ways.
+4. Atmospheres for the other bodies that have one; eclipse shadows.
+5. Milky Way, constellation lines; belts; comet tails.
+6. Screenshot review of every hero view (Earth, Moon, Saturn, Jupiter, Sun, overview,
+   a comet at perihelion, 1 m above a surface).
 
 ## Environment notes
 
-- Primary hosts (ssd.jpl.nasa.gov, hpiers.obspm.fr, maia.usno.navy.mil, …) are blocked in
-  the build sandbox; data came from mirrors pinned by commit and checked by size and, where
-  possible, against each other (DE440s reproduces Horizons DE441 to < 4 m for the Moon,
-  0 km for planets). `scripts/fetch-assets` and the scheduled pipeline Action refetch from
-  primaries.
+- Primary hosts (ssd.jpl.nasa.gov, hpiers.obspm.fr, maia.usno.navy.mil, SIMBAD, …) are
+  blocked in the build sandbox; data came from mirrors pinned by commit and was checked
+  against independent sources (DE440s reproduces Horizons DE441 to < 4 m for the Moon,
+  0 km for planets; HYG positions checked against Yale BSC5). `scripts/fetch-assets
+--force` refetches from primaries where the network allows.
+- Headless Chromium: WebGL 2 runs on SwiftShader through ANGLE; WebGPU needs ANGLE on
+  Vulkan too (`--use-angle=vulkan --use-vulkan=swiftshader`), else Chrome destroys the
+  device after the first frame. Both are set per project in `playwright.config.ts`.
+- Vite 8 refuses a second `vite preview` for the same project while one is running; stop
+  stray preview servers before `pnpm test:e2e`.

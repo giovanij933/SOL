@@ -25,3 +25,21 @@ the Sun swallows Mercury, and distances lie.
 - Picking, labels, orbit lines and shadows all use the same `S_eff` transform.
 - Eclipse shadow rendering is only physically meaningful at S = 1; when S > 1 the HUD
   notes "magnified" and shadows are computed in the magnified geometry.
+
+## Implementation notes (M1, 2026-12-05)
+
+`src/sim/scale.ts` refines the decision:
+
+- **About the primary's centre, not the barycentre.** Planet and Sun positions are never
+  moved; satellite offsets scale about their primary's centre. (For Pluto–Charon, whose
+  barycentre lies outside Pluto, the displayed barycentre therefore shifts; the bodies'
+  own positions stay true.)
+- **Two factors.** Each body's radius scales by S_B = clamp(d·θmin / R, 1, S_max), with
+  θmin = 0.004 rad, S_max = 15 for the Sun (its disk stays far inside Mercury's
+  perihelion) and 10⁶ otherwise. Each primary's satellite offsets scale by
+  S_off = max(1, k·R_P·S_P / r_in) with k = 1.8, so the innermost moon stays 1.8 magnified
+  primary radii out. A moon's own magnification is capped so its disk fills at most a
+  quarter of the gap between the magnified primary and the innermost scaled orbit.
+- Orbit lines use the same transform (`v = parent_displayed + S_off · rel − camera`), as do
+  labels and picking. Eclipse shadows (M2) are not built yet.
+- The HUD's "Size" row shows the focused body's effective magnification, or "true to scale".

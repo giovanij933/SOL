@@ -1,0 +1,111 @@
+# Orrery
+
+A scientifically accurate 3D solar system for phone and desktop, in the browser. It opens
+on the present moment and shows where everything is, to stated and tested tolerances.
+
+![Earth at 13:00 UTC on 5 December 2026, with the info panel open](docs/images/earth.jpg)
+
+> **Status: milestone 1 of 5 (Foundation).** The simulation, the precision renderer and the
+> explorer work; the daily-use features (Today panel, sky mode, events, offline install) and
+> the visual effects (atmospheres, Saturn's rings, eclipse shadows) are next. See
+> [ROADMAP.md](ROADMAP.md).
+
+## What it does today
+
+- **47 bodies at their real positions:** the Sun, 8 planets, 5 dwarf planets, 22 moons,
+  5 asteroids and 6 comets including the interstellar objects ʻOumuamua, 2I/Borisov and
+  3I/ATLAS. Accuracy is tested over 1900–2100; the app runs from 1600 to 2400 and says when
+  it is outside the tested range. Every physical number in the catalogue cites its source.
+- **Fly anywhere without jitter:** from a metre above Earth's surface to 100 AU out, with
+  float64 positions, a floating origin and ray-traced planet shapes. Automated tests
+  measure it: 1 m above the ground, the horizon moves 0.001 px over four frames while Earth
+  carries the camera along at 30 km/s.
+- **True scale or readable scale:** in readable mode bodies and moon systems are magnified
+  just enough to be seen, never so much that a moon lands inside its planet. Close up,
+  everything is true to scale; the HUD shows the magnification in use.
+- **Time controls:** real time, faster or slower (up to 10 years per second), reverse,
+  pause, or jump to any date.
+- **Explore:** Ctrl/⌘ K search (by name, designation or parent planet), click any body or
+  label to fly there, orbit/track/lock camera modes, orbit paths that stay smooth even at a
+  comet's perihelion, and an info panel with sources.
+- **Runs on WebGPU or WebGL 2**, and recovers by itself if the graphics driver resets.
+
+|                                                                    |                                                               |
+| ------------------------------------------------------------------ | ------------------------------------------------------------- |
+| ![Jupiter and the Galilean moons](docs/images/jupiter-system.jpg)  | ![The inner solar system](docs/images/inner-solar-system.jpg) |
+| Jupiter and the Galilean moons, true to scale, from 3.2 million km | The inner solar system in readable scale, from 3.7 AU         |
+
+## How accurate
+
+Measured against JPL's DE440 ephemeris, JPL Horizons and ERFA (the IAU's SOFA library).
+These are the largest errors found; every bound and its justification is in
+[tests/accuracy/tolerances.ts](tests/accuracy/tolerances.ts).
+
+| What                                         | Largest error measured (1900–2100)                                                                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time scales (UTC, TAI, TT, TDB) vs ERFA      | 10⁻¹⁶ day; TDB − TT 8 µs                                                                                                                    |
+| Sidereal time vs ERFA (same IAU 2000B model) | 4 µas                                                                                                                                       |
+| Planets, as seen from Earth                  | 2″ (Sun) to 21.5″ (Saturn)                                                                                                                  |
+| The Moon, from Earth's centre                | 15 km                                                                                                                                       |
+| Galilean moons                               | 210–670 km                                                                                                                                  |
+| Moons of Saturn, Uranus and Mars             | the published theories (TASS 1.7, GUST86, Lainey 2007), ported to within 1 mm of their original code; not yet checked against Horizons here |
+| Asteroids and comets (two-body orbits)       | 49″ (main belt) to 83″ (Bennu) within a year of the elements' epoch; grows after                                                            |
+| Stars (HYG v4.1, to magnitude 8)             | within 0.5″ of their J2000 places for the fast movers checked, after correcting HYG's right ascensions (up to 15″ off)                      |
+
+A precision tier built from DE440 itself (≤ 1 m for planets and the Moon) is milestone 5.
+
+## Use it
+
+```bash
+pnpm install
+pnpm dev            # http://localhost:5173
+```
+
+Press **?** in the app for every control. The main ones:
+
+| Input                           | Action                                        |
+| ------------------------------- | --------------------------------------------- |
+| Drag, arrow keys                | Orbit the focused body                        |
+| Wheel, pinch, + −               | Zoom                                          |
+| Right-drag, Shift-drag          | Tilt towards the horizon                      |
+| Click a body or label, ⌘/Ctrl K | Fly there                                     |
+| Space · , . · R · N             | Pause · slower/faster · reverse · back to now |
+| 1 2 3                           | Camera: orbit, track, lock                    |
+| S · O · L                       | Scale · orbits · labels                       |
+
+URL options: `?t=2024-04-08T18:17:00Z` (a moment, UTC), `focus=moon`,
+`mode=orbit|track|lock`, `scale=true|readable`, `gl=1` (force WebGL 2), `depth=log`
+(force logarithmic depth).
+
+**Browsers:** current Chrome, Edge, Safari and Firefox. WebGPU is used where available,
+WebGL 2 elsewhere. Continuous testing runs on headless Chromium with software rendering;
+real phones have not been tested yet (milestone 4).
+
+## Develop
+
+| Task                         | Command                                     |
+| ---------------------------- | ------------------------------------------- |
+| All checks (as CI runs them) | `pnpm check`                                |
+| Accuracy tests               | `pnpm test:accuracy`                        |
+| Browser tests (Playwright)   | `pnpm test:e2e`                             |
+| Production build             | `pnpm build`, then `pnpm preview`           |
+| Refetch and rebuild all data | `scripts/fetch-assets --force --regenerate` |
+
+Node 22.12+, pnpm 10, and for the data pipeline Python 3.12+ with
+[uv](https://docs.astral.sh/uv/). Pushes to `main` deploy to GitHub Pages through
+[.github/workflows/ci.yml](.github/workflows/ci.yml) (enable Pages with the "GitHub
+Actions" source).
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): how it works and how to extend it (add a moon, a
+  comet, a control).
+- [docs/adr/](docs/adr/): the decisions and why.
+- [CLAUDE.md](CLAUDE.md): invariants and conventions; [PROGRESS.md](PROGRESS.md): status.
+- [CHANGELOG.md](CHANGELOG.md), [ROADMAP.md](ROADMAP.md).
+
+## Credits and licence
+
+Code: MIT, see [LICENSE](LICENSE). Data keeps its own licence: textures from Solar System
+Scope (CC BY 4.0) and NASA (public domain), stars from the HYG Database (CC BY-SA 4.0),
+ephemerides and theories from JPL, the IAU (via ERFA, BSD-3), Don Cross's astronomy-engine
+(MIT) and others. Everything is listed in [CREDITS.md](CREDITS.md), and in the app under
+**?** → Data and credits.

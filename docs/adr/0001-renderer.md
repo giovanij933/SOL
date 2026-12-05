@@ -36,3 +36,18 @@ Option 1. Import from `three/webgpu` and `three/tsl` only. Renderer is created w
 - Custom shading is written as TSL node graphs in `src/render/materials/*`, each with a
   plain-math TypeScript twin in `core/` where testable (e.g. ring transmission,
   circle–circle overlap for eclipses).
+
+## Implementation notes (M1, 2026-12-05)
+
+- The URL flag is `?gl=1` (not `?renderer=webgl`); `?depth=log` forces the logarithmic
+  depth fallback. CI runs the WebGL 2 backend for every test and the WebGPU backend for
+  tagged smoke tests, both on SwiftShader.
+- Materials live next to their layers in `src/render/` (`bodyMaterial.ts`, `sprites.ts`)
+  rather than a `materials/` folder; split them out when M2 adds atmospheres and rings.
+- **Device loss.** three.js ignores a WebGPU `device.lost` whose reason is `destroyed`, and
+  some drivers (and headless Chrome on a GL compositor) destroy the device without any
+  call to `destroy()`. The engine therefore watches `device.lost` itself, and the WebGL
+  backend's `webglcontextlost`. On loss the app disposes the scene and rebuilds the engine
+  on a new canvas: WebGPU again if it had run for more than 10 s, otherwise WebGL 2. More
+  than three losses within a minute is treated as fatal, with a message; while the tab is
+  hidden it waits. Tested by forcing a context loss in `tests/e2e/app.spec.ts`.

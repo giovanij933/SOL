@@ -1,0 +1,240 @@
+# Architecture
+
+How Orrery is put together, where things live, and how to extend it. The reasons behind
+the big choices are in [docs/adr/](docs/adr/); the plan and milestones in
+[PLAN.md](PLAN.md); the current state in [PROGRESS.md](PROGRESS.md).
+
+## Layers
+
+Dependencies point downward only. ESLint enforces the rules marked ✱.
+
+```
+ main.tsx        reads URL options, mounts React, starts the app
+   │
+ app/            OrreryApp: wires everything, owns the frame loop, input, telemetry
+   │
+ ui/             React components (toolbar, info panel, search, time bar, help)
+ render/         three.js: engine, ray-traced bodies, sprites, orbits, stars, labels
+   │
+ sim/            clock, world state, camera, readable scale, orbit sampling, store
+   │
+ catalog/        body data (JSON + zod schema) → ephemeris assembly
+ ephemeris/  ✱   providers behind one interface, composite router
+   │
+ core/       ✱   time scales, frames, math: pure functions, no DOM
+```
+
+✱ `core/` and `ephemeris/` import nothing from three.js, React, the DOM, `sim/`, `render/`
+or `ui/`, so they run unchanged in a Web Worker and in Node tests. No file under `src/`
+(tests aside) may use Node built-ins.
+
+| Path              | What it is                                                                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/core/time`   | Two-part Julian dates, calendar, UTC ↔ TAI ↔ TT ↔ TDB, ΔT, `Instant`                                                                         |
+| `src/core/frames` | Precession–nutation (IAU 2006/2000B), sidereal time, ecliptic, topocentric, aberration, IAU rotation models                                  |
+| `src/core/math`   | `vec3`, row-major `mat3` (SOFA conventions), angles, root finding, Chebyshev                                                                 |
+| `src/ephemeris`   | `EphemerisProvider` interface, providers (tiers B, M, K), composite router, frames                                                           |
+| `src/catalog`     | `data/*.json` bodies with sources, zod `schema.ts`, `createEphemeris(catalog)`                                                               |
+| `src/sim`         | `clock`, `world` (float64 state of every body), `camera`, `scale` (readable scale), `orbits` (path sampling, in a worker), `store` (zustand) |
+| `src/render`      | `engine` (renderer bootstrap, device loss), `scene` (one frame), body layers, `orbits`, `stars`, `labels`, `textures`                        |
+| `src/app`         | `OrreryApp` (frame loop, recovery), `input` (pointer, keys), `telemetry` (DOM writes)                                                        |
+| `src/ui`          | React UI; never re-renders per frame                                                                                                         |
+| `pipeline/`       | Python (uv): fetches raw data, writes tables, fixtures and static data                                                                       |
+| `tests/accuracy`  | Accuracy tests against fixtures, with `tolerances.ts`                                                                                        |
+| `tests/e2e`       | Playwright: precision, placement, controls, device loss, WebGPU                                                                              |
+
+## One frame
+
+`OrreryApp` runs the loop (`renderer.setAnimationLoop`); React is not involved.
+
+1. **Clock** advances the simulation `Instant` by wall time × rate (`sim/clock.ts`).
+2. **World** asks the composite ephemeris for every body's state at that instant: float64
+   positions and velocities, km and km/s, ICRF axes, relative to the solar-system barycentre
+   (`sim/world.ts`). Rotation matrices come from the IAU models in the catalogue.
+3. **Scale** computes each body's radius magnification and each satellite system's offset
+   magnification for the current camera distance (`sim/scale.ts`, ADR-0008), and the
+   displayed positions `displayPos`.
+4. **Camera** turns its mode (orbit, track, lock), view angles and any flight in progress
+   into a float64 pose: position, forward, up, field of view (`sim/camera.ts`).
+5. **Scene** (`render/scene.ts`) places everything relative to the camera, in float64,
+   rounding to float32 once: point sprites, ray-traced bodies, orbit lines, labels. The
+   near plane follows the nearest displayed surface; then it draws.
+6. **Telemetry** writes HUD and clock values straight into DOM nodes marked `data-tm`,
+   throttled; React components only subscribe to slow-changing store state.
+
+Orbit paths are sampled in a Web Worker (`sim/orbitWorker.ts`) from the full ephemeris and
+resampled only when time runs past the sampled span (half a sample spacing ahead, a tenth
+of a period back along the trail); the frame loop only transforms them.
+
+## Precision (ADR-0002)
+
+The claim: no jitter or z-fighting from 1 m above a surface to 100 AU out. How:
+
+- **Floating origin.** The camera sits at the render origin. Every object's position is
+  `(world − camera)` computed in float64 and rounded once (`render/frame.ts`). Nothing that
+  reaches the GPU carries a world coordinate.
+- **Ray-traced bodies.** Planets, moons and the Sun are exact ellipsoids, intersected per
+  pixel inside a 12-triangle proxy box (`render/bodyMaterial.ts`). The one
+  cancellation-prone quantity, c = |o|² − 1 in unit-sphere space, is computed on the CPU in
+  float64; the shader uses the stable root t = c / (−b + √(b² − a·c)). The hit distance has
+  float32 _relative_ precision even 1 m above the ground, and the depth written is exact.
+  This replaced the cube-sphere tile quadtree in the original ADR (see its notes).
+- **Bounded rasterizer inputs.** Proxy boxes farther than 10⁷ km are drawn scaled towards
+  the camera along the line of sight (projection unchanged; the shader writes the true
+  depth). Sprites divide by w themselves and emit w = 1, so no triangle is interpolated with
+  w ≈ 10¹² (stars sit at 10¹² km). Software and low-precision GPUs tear such triangles.
+- **Depth.** Reversed-Z with a float depth buffer on WebGPU, and on WebGL2 with
+  `EXT_clip_control`; otherwise a logarithmic depth buffer (`?depth=log` forces it). Far
+  plane 10¹⁵ km; near plane half the distance to the nearest displayed surface, at least 1 mm.
+
+Proof, in `tests/e2e/precision.spec.ts` (both depth modes) and `webgpu.spec.ts`: standing
+1 m above Earth with time running (Earth moves 30 km/s) the horizon moves less than 0.1 px
+between frames (measured: under 0.002 px); the same 1 m above Eris, 96 AU out; and at 100 AU
+fewer than 0.05 % of pixels change between frames. `placement.spec.ts` checks that planets
+are drawn within 0.75 px of the float64 projection of their ephemeris positions (measured:
+under 0.1 px).
+
+## Time (ADR-0006)
+
+An `Instant` holds a two-part Julian date in TT. UTC is for input and display only (POSIX
+leap-second convention; the 1960s "rubber second" offsets are modelled); TDB feeds the
+ephemerides. ΔT = TT − UT1 comes from IERS tables over 1962–now and Espenak–Meeus
+polynomials outside, with astronomy-engine told to use ours. All of it is checked against
+ERFA (`tests/accuracy`).
+
+## Ephemerides (ADR-0003)
+
+Every source of positions implements `EphemerisProvider` (`ephemeris/types.ts`). The
+composite router (`ephemeris/composite.ts`) chains each body to the barycentre through its
+parents and derives planet centres from system barycentres minus the satellites' μ-weighted
+reflex.
+
+| Tier | Provider                                  | Bodies                                                                        | Accuracy (1900–2100)                                         |
+| ---- | ----------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| B    | astronomy-engine 2.1.19                   | Sun, planets, Moon, Pluto system, Galilean moons                              | ≤ 21.5″ planets, 15 km Moon (geocentric), ≤ 670 km Galileans |
+| M    | TASS 1.7, GUST86, Mars satellites (ports) | Saturn I–VIII, Uranus I–V, Phobos, Deimos                                     | bit-close to the original C (1 mm)                           |
+| —    | synchronous (IAU rotation + phase)        | Charon, Triton                                                                | Triton ≤ 516 km vs JPL nep097                                |
+| K    | universal-variable Kepler                 | asteroids, comets, interstellar objects, Eris/Haumea/Makemake (about the SSB) | 49″ main belt within a year of epoch; degrades with time     |
+| P    | DE440 Chebyshev chunks (M5)               | planets, Moon                                                                 | target ≤ 1 m vs DE440                                        |
+
+Measured errors and the reason for every bound: `tests/accuracy/tolerances.ts`.
+
+## Catalogue (ADR-0007)
+
+Bodies are data: `src/catalog/data/*.json`, validated by `schema.ts` at start-up and in
+tests. Each physical number carries a `source` (keys in `sources.json`); values not
+checked against a primary source carry `"provisional": true`. Two-body elements for small
+bodies are generated by the pipeline into `data/generated/elements.json` (Horizons or MPC
+via Stellarium, with epoch and provenance).
+
+## Rendering
+
+- **Engine** (`render/engine.ts`): three.js r187 `WebGPURenderer`, which falls back to its
+  WebGL2 backend (`?gl=1` forces it). If the GPU device or context is lost the app rebuilds
+  the engine and scene on a new canvas: on WebGPU again if it ran for more than 10 s,
+  otherwise on WebGL2. After more than three losses within a minute it stops and says so.
+- **Body points** (`bodyPoints.ts`): every body is also a point-spread sprite whose
+  brightness follows its apparent magnitude from the camera; it fades out once the disk is
+  a few pixels wide. In explore mode a floor keeps every body findable.
+- **Bodies** (`bodies.ts`, `bodyMaterial.ts`): ray-traced ellipsoids with textures and
+  Lambert shading; the Sun is emissive with quadratic limb darkening. Atmospheres, rings,
+  night lights and eclipse shadows are M2.
+- **Orbits** (`orbits.ts` + `sim/orbits.ts`): paths sampled uniformly in the normal angle
+  (constant turning per segment, so Hale–Bopp's perihelion is as smooth as Venus's whole
+  orbit). Open and near-parabolic arcs are sampled in true anomaly with times from Kepler's
+  second law. Near-radial paths are drawn as their perihelion hairpin, fading out by five
+  perihelion distances, except for the focused body.
+- **Stars** (`stars.ts`): HYG v4.1 to V = 8, in two tiers, propagated by proper motion.
+- **Labels** (`labels.ts`): DOM buttons placed greedily in priority order; also picking.
+
+## State and UI (ADR-0005)
+
+`sim/store.ts` is a zustand vanilla store with slow-changing state: focus, camera mode,
+scale mode, panels, settings, clock rate. Components subscribe with selectors. Per-frame
+values (clock digits, HUD) are written to the DOM by `app/telemetry.ts`, never through
+React state.
+
+## Data pipeline
+
+`pipeline/` (Python 3.12+, uv, mypy --strict, ruff, pytest) produces every static file:
+
+| Command                    | Output                                                                                                                                                |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/fetch-assets`     | raw inputs in `.cache/raw/` (gitignored), primary sources first, then mirrors pinned by commit; provenance and SHA-256 in `.cache/raw/fetch-log.json` |
+| `orrery-pipeline tables`   | `src/**/generated/`: nutation series, leap seconds, ΔT, moon-theory coefficients, small-body elements                                                 |
+| `orrery-pipeline fixtures` | `tests/fixtures/`: ERFA, DE440, Horizons, USNO, eclipse and C-reference fixtures                                                                      |
+| `orrery-pipeline data`     | `public/data/`: star catalogue and names                                                                                                              |
+| `orrery-pipeline textures` | `public/textures/`: resized textures and `manifest.json` (source, licence)                                                                            |
+
+From the same raw inputs the outputs are byte-for-byte reproducible.
+`scripts/fetch-assets --force --regenerate` refetches everything and lists what changed.
+
+### Star catalogue format (`public/data/stars-{0,1}.bin`)
+
+Little-endian, struct of arrays; tier 0 is V ≤ 6.5 (loaded first), tier 1 is 6.5 < V ≤ 8.
+
+| Offset | Type    | Field                                                     |
+| ------ | ------- | --------------------------------------------------------- |
+| 0      | 4 bytes | magic `ORST`                                              |
+| 4      | u16     | version = 1                                               |
+| 6      | u16     | reserved                                                  |
+| 8      | u32     | count N                                                   |
+| 12     | f32     | epoch (Julian year, 2000.0); positions ICRS at that epoch |
+| 16     | f32[N]  | right ascension, rad                                      |
+|        | f32[N]  | declination, rad                                          |
+|        | i16[N]  | μα* = μα cos δ, mas/yr                                    |
+|        | i16[N]  | μδ, mas/yr                                                |
+|        | u8[N]   | V, encoded (V + 1.5) × 20                                 |
+|        | i8[N]   | B − V, encoded × 50                                       |
+|        | u32[N]  | HYG id                                                    |
+
+`star-names.json` maps proper names to `(tier, index)`. The encoder is
+`pipeline/src/orrery_pipeline/data/stars.py`; the decoder `src/render/stars.ts`; both are
+tested against the shipped files.
+
+## Tests
+
+| Suite      | Command              | What it proves                                                       |
+| ---------- | -------------------- | -------------------------------------------------------------------- |
+| Unit       | `pnpm test`          | maths, clock, camera, scale, orbit sampling, formatting, star format |
+| Accuracy   | `pnpm test:accuracy` | time, frames and every ephemeris tier against ERFA, DE440, Horizons  |
+| Pipeline   | `uv run pytest`      | parsers, star encoding and the HYG correction, fetch provenance      |
+| End-to-end | `pnpm test:e2e`      | no jitter (1 m, 100 AU), placement, controls, device loss, WebGPU    |
+
+Fixtures are generated, never edited. Tolerances live in one file, each with its
+justification and measured maximum; loosening one requires writing down why.
+
+## How to…
+
+**Add a moon or a planet-like body.** Add an entry to the right `src/catalog/data/*.json`
+(copy a similar body): `id`, `name`, `kind`, `parent`, `shape`, `rotation`, `magnitude`,
+`render`, `summary`, each number with a `source` key from `sources.json` (add the source if
+new). Choose `ephemeris.kind`: `builtin` if a provider already computes it, `synchronous`
+for a moon locked to its primary's rotation, or `kepler` with elements. Run `pnpm test`:
+the schema test catches missing fields. If it needs a texture, add it to
+`pipeline/src/orrery_pipeline/data/textures.py` and the manifest, run
+`orrery-pipeline textures`, and credit it in CREDITS.md.
+
+**Add a comet or asteroid.** Add the body to `comets.json` or `small-bodies.json` with
+`"ephemeris": {"kind": "kepler"}`, add its source to the table in
+`pipeline/src/orrery_pipeline/tables/small_bodies.py` (Horizons file or Stellarium/MPC
+section), run `orrery-pipeline tables`, and add a Horizons comparison to the K-tier
+accuracy tests if you have one.
+
+**Add a URL option.** Parse it in `src/main.tsx` into `InitialState` or `StartOptions`,
+handle it in `OrreryApp`, and cover it in `tests/e2e/app.spec.ts`.
+
+**Add a panel or control.** A React component under `src/ui/`, subscribing to the store
+with selectors; actions in `sim/store.ts`. Per-frame numbers go through `data-tm`
+telemetry, not React state.
+
+**Change an accuracy bound.** Only in `tests/accuracy/tolerances.ts`, with the measured
+value and the reason next to the number.
+
+## Debugging
+
+- `?debug=1` (always on in `pnpm dev`) exposes the app as `window.__orrery`.
+- `?gl=1` forces WebGL 2; `?depth=log` forces logarithmic depth.
+- `?t=2024-04-08T18:17:00Z&focus=moon&mode=lock&scale=true` sets the time, focus, camera
+  mode and scale.
+- The renderer and depth mode in use show next to the help button.

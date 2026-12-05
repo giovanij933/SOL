@@ -1,0 +1,89 @@
+# Roadmap
+
+What comes next, in order. Milestones and exit criteria come from [PLAN.md](PLAN.md); the
+current state is in [PROGRESS.md](PROGRESS.md). If time forces a cut, it is a cut in
+breadth (fewer textured moons, fewer event types), never in correctness, and it is
+recorded at the bottom of this file.
+
+## M2 Visual fidelity
+
+Exit: reviewed screenshots of every hero view.
+
+- HDR rendering with auto-exposure and bloom; the Sun's corona and glare.
+- Earth: day/night terminator with city lights, clouds, ocean glint, atmospheric
+  scattering. Atmospheres for Venus, Mars, Titan and the giants.
+- Saturn's rings, lit and shadowed (planet on rings and rings on planet); faint rings for
+  Jupiter, Uranus and Neptune.
+- Eclipse and transit shadows (umbra and penumbra) on bodies.
+- Milky Way and constellation lines; star colours and twinkle-free point spread.
+- Asteroid belt and Kuiper belt (instanced, from Lowell's astorb), comet tails (dust and
+  ion, pointing away from the Sun).
+- KTX2-compressed textures with mip levels; higher resolutions on demand.
+- Label decluttering by depth (a distant body's label no longer sits among a near
+  system's moons).
+
+## M3 Daily use
+
+Exit: USNO rise/set/phase tests within ±1 min; the 2024-04-08 eclipse path test.
+
+- Today panel on start: Sun, Moon and planets for your location (rise, set, transit,
+  phase, visibility), upcoming events.
+- Events engine in a worker: Moon phases, eclipses (with local circumstances),
+  conjunctions, oppositions, elongations, equinoxes and solstices, meteor showers.
+- Sky mode: the sky from a place on Earth, with horizon, refraction, alt-az grid,
+  constellations; time-lapse.
+- Location from geolocation, an offline city list, or by hand; time zones.
+- Shareable URLs for the full view state; favourites; curated moments (2024 eclipse,
+  Hale–Bopp in 1997, 3I/ATLAS's passage).
+
+## M4 Ship quality
+
+Exit: installable PWA that works offline; Lighthouse PWA checks; accessibility review.
+
+- PWA: service worker with precache, offline data, install prompt.
+- Quality tiers and dynamic resolution; performance budgets checked in CI (first frame on
+  a mid-range phone under 2 s; the main bundle, 419 KB gzipped today, split by route).
+- Phone layout: the toolbar wraps to three rows below 400 px; collapse it into a menu.
+- Accessibility: keyboard paths through every control, screen-reader labels for the
+  canvas state, reduced motion honoured, contrast checked.
+- Test on real devices (iOS Safari, Android Chrome, desktop Safari and Firefox).
+
+## M5 Precision tier
+
+Exit: P-tier tests within 1 m of DE440.
+
+- Pipeline: DE440 → Chebyshev chunks per body and decade; browser evaluator; lazy loading
+  and caching; tightened tolerances.
+- n-body-integrated chunks for named small bodies, replacing two-body drift.
+- Scheduled data-refresh Action: `scripts/fetch-assets --force --regenerate` from primary
+  sources, tests, and a pull request with the diff.
+
+## Known issues
+
+- **Two-body orbits drift**: asteroid and comet positions are good to about 1′ within a
+  year of their elements' epoch and degrade to degrees over decades (planetary
+  perturbations). M5 fixes this for named bodies; the refresh Action keeps epochs current.
+- **3I/ATLAS elements are provisional** (recalled, not read from JPL's SBDB, which was
+  unreachable); a test checks them against its reported approaches to Mars, Earth and
+  Jupiter.
+- **Moon theories** (TASS 1.7, GUST86, Mars satellites) are proven equal to their original
+  code, but not yet compared with Horizons here.
+- **Charon** is placed by Pluto's rotation model without a calibration against JPL (no
+  Horizons Pluto-centred vectors were available offline).
+- **Raw-data provenance**: the files fetched before the fetch log was made durable carry
+  `url: null`; rerun `scripts/fetch-assets --force` with full network access to record
+  their sources (and to replace mirror copies with primary ones).
+- **CI has not run on GitHub yet**: the workflow was checked locally (YAML parse,
+  structure, each job's commands); expect a first-run fix or two.
+- three.js logs one unhandled "Instance dropped in popErrorScope" rejection when falling
+  back from WebGPU; harmless, from three's error-scope handling.
+
+## Later (out of scope for v1)
+
+AR sky mode · spacecraft trajectories · ISS and satellite passes · notifications · tiled
+high-resolution terrain · an n-body sandbox · guided tours and mission replays · WebXR ·
+Gaia-depth star tiles (pipeline script to be provided).
+
+## Cuts
+
+None so far.
