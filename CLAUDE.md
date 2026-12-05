@@ -6,20 +6,21 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
 
 ## Commands
 
-| Task                          | Command                                                               |
-| ----------------------------- | --------------------------------------------------------------------- |
-| Install                       | `pnpm install`                                                        |
-| Dev server                    | `pnpm dev`                                                            |
-| All checks (CI equivalent)    | `pnpm check` (typecheck + lint + format + test)                       |
-| Unit + accuracy tests         | `pnpm test`                                                           |
-| Accuracy tests only           | `pnpm test:accuracy`                                                  |
-| Print measured errors         | `ACCURACY_REPORT=1 pnpm vitest run tests/accuracy --reporter=verbose` |
-| Visual / e2e tests            | `pnpm test:e2e`                                                       |
-| Production build              | `pnpm build` then `pnpm preview`                                      |
-| Pipeline: fetch raw data      | `cd pipeline && uv run orrery-pipeline fetch`                         |
-| Pipeline: regenerate tables   | `cd pipeline && uv run orrery-pipeline tables`                        |
-| Pipeline: regenerate fixtures | `cd pipeline && uv run orrery-pipeline fixtures`                      |
-| Pipeline tests                | `cd pipeline && uv run pytest`                                        |
+| Task                          | Command                                                                      |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| Install                       | `pnpm install`                                                               |
+| Dev server                    | `pnpm dev`                                                                   |
+| All checks (CI equivalent)    | `pnpm check` (typecheck + lint + format + test)                              |
+| Unit + accuracy tests         | `pnpm test`                                                                  |
+| Accuracy tests only           | `pnpm test:accuracy`                                                         |
+| Print measured errors         | `ACCURACY_REPORT=1 pnpm vitest run tests/accuracy --reporter=verbose`        |
+| Visual / e2e tests            | `pnpm test:e2e`                                                              |
+| Production build              | `pnpm build` then `pnpm preview`                                             |
+| Pipeline: fetch raw data      | `scripts/fetch-assets` (`--force` refetches; log in `.cache/raw/`)           |
+| Refresh all data, see diff    | `scripts/fetch-assets --force --regenerate`                                  |
+| Pipeline: regenerate tables   | `cd pipeline && uv run orrery-pipeline tables`                               |
+| Pipeline: regenerate fixtures | `cd pipeline && uv run orrery-pipeline fixtures`                             |
+| Pipeline checks               | `cd pipeline && uv run ruff check && uv run mypy src tests && uv run pytest` |
 
 ## Invariants — never break these
 

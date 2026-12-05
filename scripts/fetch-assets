@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Fetch every raw input the data pipeline uses into .cache/raw/, as listed in
+# pipeline/src/orrery_pipeline/manifest.py: the primary source first (JPL, IERS, Lowell,
+# Solar System Scope, ...), then mirrors pinned to a commit. Optionally rebuild everything
+# derived from them.
+#
+#   scripts/fetch-assets                 fetch whatever is missing
+#   scripts/fetch-assets --force         fetch everything again (picks up new IERS data)
+#   scripts/fetch-assets --only iers     only sources whose name starts with "iers"
+#   scripts/fetch-assets --regenerate    then rebuild tables, fixtures, star data and
+#                                        textures, and list what changed
+#
+# Needs uv (https://docs.astral.sh/uv/). The raw inputs take about 270 MB and are never
+# committed; .cache/raw/fetch-log.json records which URL each file came from.
+#
+# From the cached inputs the rebuild is reproducible: on unchanged inputs it changes no
+# file. A diff after --force --regenerate is new upstream data: run `pnpm check` and
+# `pnpm test:e2e`, read the diff, then commit it.
+
+set -euo pipefail
+
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
+
+regenerate=false
+fetch_args=()
+while (($#)); do
+  case "$1" in
+    --regenerate) regenerate=true ;;
+    --force) fetch_args+=(--force) ;;
+    --only)
+      shift
+      [[ $# -gt 0 && $1 != --* ]] || { echo "--only needs at least one name" >&2; exit 2; }
+      fetch_args+=(--only)
+      while (($#)) && [[ $1 != --* ]]; do fetch_args+=("$1"); shift; done
+      continue
+      ;;
+    -h | --help) usage; exit 0 ;;
+    *) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
+  esac
+  shift
+done
+
+command -v uv >/dev/null || { echo "uv is required: https://docs.astral.sh/uv/" >&2; exit 1; }
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root/pipeline"
+uv sync --locked --extra dev --quiet
+
+echo "Fetching raw inputs into .cache/raw/ (primary sources first, then mirrors)..."
+status=0
+uv run orrery-pipeline fetch ${fetch_args[@]+"${fetch_args[@]}"} || status=$?
+if ((status != 0)); then
+  echo "Some sources failed (see the 'failed' lines above and .cache/raw/fetch-log.json)." >&2
+  $regenerate && echo "Not regenerating from an incomplete set of inputs." >&2
+  exit "$status"
+fi
+
+if $regenerate; then
+  for step in tables fixtures data textures; do
+    echo "Regenerating: $step"
+    uv run orrery-pipeline "$step"
+  done
+  cd "$root"
+  changed="$(git status --porcelain -- src tests/fixtures public/data public/textures)"
+  if [[ -z $changed ]]; then
+    echo "Regenerated: nothing changed."
+  else
+    echo "Regenerated; these files changed:"
+    echo "$changed"
+    echo "Next: pnpm check && pnpm test:e2e, then review and commit the diff."
+  fi
+fi
