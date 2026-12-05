@@ -22,6 +22,8 @@ interface ManifestEntry {
   readonly files: readonly ManifestFile[];
   readonly source: string;
   readonly license: string;
+  /** Radial strips (rings): the radii (km) at the strip's inner and outer ends. */
+  readonly radiiKm?: readonly [number, number];
 }
 
 export interface TextureManifest {
@@ -38,6 +40,8 @@ interface Slot {
   currentWidth: number;
   /** Width being loaded (0: none in flight). */
   loadingWidth: number;
+  /** A radial strip (ring texture), filtered isotropically. */
+  readonly strip: boolean;
   readonly listeners: Set<Listener>;
 }
 
@@ -63,6 +67,12 @@ export class TextureStore {
 
   has(key: string): boolean {
     return !!this.manifest?.textures[key];
+  }
+
+  /** For a radial ring strip: the radii (km) its two ends map to; null otherwise. */
+  radiiKm(key: string): readonly [number, number] | null {
+    const r = this.manifest?.textures[key]?.radiiKm;
+    return r && r[1] > r[0] && r[0] > 0 ? r : null;
   }
 
   /** Widths available for `key`, ascending. */
@@ -99,7 +109,9 @@ export class TextureStore {
           return;
         }
         t.colorSpace = SRGBColorSpace;
-        t.anisotropy = this.maxAnisotropy;
+        // A radial strip is one texel tall: anisotropic filtering would take its mip level
+        // from that zero-length axis and never blur along the strip (moiré on the rings).
+        t.anisotropy = slot.strip ? 1 : this.maxAnisotropy;
         t.minFilter = LinearMipmapLinearFilter;
         t.generateMipmaps = true;
         const old = slot.current;
@@ -147,6 +159,7 @@ export class TextureStore {
       current: null,
       currentWidth: 0,
       loadingWidth: 0,
+      strip: !!entry.radiiKm,
       listeners: new Set(),
     };
     this.slots.set(key, slot);

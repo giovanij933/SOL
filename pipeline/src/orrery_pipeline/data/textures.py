@@ -17,6 +17,7 @@ from pathlib import Path
 from PIL import Image
 
 from ..paths import PUBLIC_TEXTURES_DIR, RAW_DIR
+from . import rings
 
 SSS = RAW_DIR / "textures" / "sss"
 NASA3D = RAW_DIR / "textures" / "nasa3d"
@@ -114,19 +115,101 @@ def build(spec: TextureSpec) -> dict[str, object]:
     return entry
 
 
+def column_means(img: Image.Image, channel: str) -> list[float]:
+    """Mean of one channel (0–255) down each column of an image."""
+    w, h = img.size
+    data = img.getchannel(channel).tobytes()
+    return [sum(data[x::w]) / h for x in range(w)]
+
+
+def alpha_profile(img: Image.Image) -> list[float]:
+    """Mean alpha (0–255) of each column of an RGBA image: its radial opacity profile."""
+    return column_means(img, "A")
+
+
+#: Texels fainter than this (alpha, 0–255) take their colour from the nearest stronger one.
+STRIP_MIN_ALPHA = 32
+#: Largest colour deviation from grey kept, as a fraction of the mean: the B and A rings'
+#: texels deviate 4–7 % (warm), the C ring's up to 12 %; the source tints thin regions up
+#: to pure blue, which reads as violet bands when the rings are seen edge-on.
+STRIP_MAX_CHROMA = 0.10
+
+
+def limit_chroma(rgb: tuple[float, float, float], max_chroma: float) -> tuple[float, ...]:
+    """Pull a colour towards grey (same mean) until no channel deviates by more than
+    `max_chroma` × the mean."""
+    m = sum(rgb) / 3
+    dev = max(abs(c - m) for c in rgb)
+    if dev <= max_chroma * m or dev == 0:
+        return rgb
+    k = max_chroma * m / dev
+    return tuple(m + (c - m) * k for c in rgb)
+
+
+def radial_strip(img: Image.Image, width: int) -> Image.Image:
+    """The ring image's radial profile as a `width` × 1 RGBA strip.
+
+    Colour is meaningless where the source is (nearly) transparent, and this source stores
+    pure blue there, and an increasingly saturated violet in thin regions. Filtering would
+    bleed it into the rings, and the renderer, which normalises colour by luminance and
+    makes faint texels opaque at grazing angles, would show it. So each faint texel gets the
+    colour of the nearest texel with alpha ≥ STRIP_MIN_ALPHA ("alpha bleeding"), and every
+    colour is held within STRIP_MAX_CHROMA of grey; opacity is untouched.
+    """
+    w = img.width
+    r, g, b, a = (column_means(img, c) for c in "RGBA")
+    strong = [x for x in range(w) if a[x] >= STRIP_MIN_ALPHA]
+    if not strong:
+        raise ValueError("ring image has no opaque texels")
+    if w % width:
+        raise ValueError(f"strip width {width} must divide the image width {w}")
+    rgba: list[tuple[float, float, float, float]] = []
+    j = 0  # index into `strong` of the first strong texel at or after x
+    for x in range(w):
+        while j < len(strong) and strong[j] < x:
+            j += 1
+        if a[x] >= STRIP_MIN_ALPHA:
+            src = x
+        else:
+            left = strong[j - 1] if j > 0 else None
+            right = strong[j] if j < len(strong) else None
+            if left is None or (right is not None and right - x < x - left):
+                src = right if right is not None else x
+            else:
+                src = left
+        cr, cg, cb = limit_chroma((r[src], g[src], b[src]), STRIP_MAX_CHROMA)
+        rgba.append((cr, cg, cb, a[x]))
+    # Box filter by hand, in straight alpha: Pillow resizes RGBA premultiplied, which would
+    # turn the colour of fully transparent texels back to black.
+    f = w // width
+    out = bytearray()
+    for i in range(width):
+        block = rgba[i * f : (i + 1) * f]
+        out += bytes(round(sum(t[c] for t in block) / f) for c in range(4))
+    return Image.frombytes("RGBA", (width, 1), bytes(out))
+
+
 def build_ring_profile() -> dict[str, object]:
-    """Saturn's ring colour/opacity strip → a 2048 × 1 RGBA PNG (radial profile)."""
+    """Saturn's ring colour/opacity strip → a 2048 × 1 RGBA PNG, with the radii it spans."""
     with Image.open(SSS / "8k_saturn_ring_alpha.png") as src:
         img = src.convert("RGBA")
-    strip = img.resize((2048, 1), Image.Resampling.BOX)
+    # Fit at full resolution (8.8 km per texel); the shipped strip is 4× coarser.
+    ring_fit = rings.fit(alpha_profile(img))
+    strip = radial_strip(img, 2048)
     name = "saturn-rings-2048.png"
     strip.save(PUBLIC_TEXTURES_DIR / name, "PNG", optimize=True)
+    for f, x, res in ring_fit.residuals:
+        print(f"  {f.name:22s} texel {x:8.2f}  residual {res:+6.1f} km")
     return {
         "files": [{"file": name, "width": 2048, "height": 1}],
         "source": "solarsystemscope.com/textures (8k_saturn_ring_alpha.png)",
         "license": SSS_LICENSE,
-        "note": "Radial profile from the inner edge (left) to the outer edge (right).",
+        "note": (
+            "Radial profile: colour and opacity from radiiKm[0] (left) to radiiKm[1] (right), "
+            "linear in radius; radii fitted to published ring features (see fit)."
+        ),
         "sourceSize": [img.width, img.height],
+        **rings.summary(ring_fit),
     }
 
 

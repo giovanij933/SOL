@@ -1,8 +1,8 @@
 /**
  * SceneRenderer: owns the render layers and runs one frame from the simulation's state.
  *
- * Order per frame: body points (photometry, disk sizes) → bodies (ray-traced) → orbits →
- * labels (DOM) → camera matrices → draw. Everything positional is camera-relative.
+ * Order per frame: body points (photometry, disk sizes) → bodies and rings (ray-traced) →
+ * orbits → labels (DOM) → camera matrices → draw. Everything positional is camera-relative.
  */
 
 import type { CameraPose } from '@/sim/camera';
@@ -17,6 +17,7 @@ import type { Engine } from './engine';
 import { cameraQuaternion } from './frame';
 import { LabelLayer } from './labels';
 import { OrbitLayer } from './orbits';
+import { RingLayer } from './rings';
 import { decodeStars, StarLayer } from './stars';
 import { TextureStore } from './textures';
 
@@ -35,6 +36,7 @@ const NEAR_MIN_KM = 1e-6;
 
 export class SceneRenderer {
   readonly bodies: BodyLayer;
+  readonly rings: RingLayer;
   readonly points: BodyPointLayer;
   readonly orbits: OrbitLayer;
   readonly stars: StarLayer;
@@ -49,12 +51,19 @@ export class SceneRenderer {
     const depth = d.engine.info.depth;
     this.textures = textures;
     this.bodies = new BodyLayer(d.world, d.scale, depth, textures);
+    this.rings = new RingLayer(d.world, d.scale, depth, textures);
     this.points = new BodyPointLayer(d.world, d.scale, depth);
     this.orbits = new OrbitLayer(d.sampler, d.scale);
     this.stars = new StarLayer(45_000, depth);
     this.labels = new LabelLayer(d.labelContainer, d.world, d.scale, d.onPick);
     const scene = d.engine.scene;
-    scene.add(this.stars.batch.mesh, this.bodies.group, this.orbits.group, this.points.batch.mesh);
+    scene.add(
+      this.stars.batch.mesh,
+      this.bodies.group,
+      this.rings.group,
+      this.orbits.group,
+      this.points.batch.mesh,
+    );
   }
 
   static async create(d: SceneDeps): Promise<SceneRenderer> {
@@ -88,6 +97,7 @@ export class SceneRenderer {
     const { engine, world, scale } = this.d;
     this.points.update(pose, this.cssHeight);
     this.bodies.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
+    this.rings.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
     this.orbits.focusId = focusId;
     this.orbits.update(pose, instant, this.cssHeight, settings.showOrbits);
     this.stars.batch.mesh.visible = settings.showStars;
@@ -114,6 +124,8 @@ export class SceneRenderer {
         ) - (b.radiiKm ? Math.max(...b.radiiKm) * scale.radiusScale[b.index]! : 0);
       if (d < nearest) nearest = d;
     }
+    // Rings are surfaces too: a camera just above them must not clip them away.
+    nearest = Math.min(nearest, this.rings.nearestKm);
     cam.near = Math.min(Math.max(0.5 * Math.max(nearest, 0), NEAR_MIN_KM), 1e6);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
@@ -132,6 +144,7 @@ export class SceneRenderer {
     this.d.engine.scene.remove(
       this.stars.batch.mesh,
       this.bodies.group,
+      this.rings.group,
       this.orbits.group,
       this.points.batch.mesh,
     );

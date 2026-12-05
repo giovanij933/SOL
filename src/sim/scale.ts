@@ -6,10 +6,11 @@
  * For each body B with radius R at camera distance d:
  *   S_B = clamp(d·θmin / R, 1, S_max)                         (radius magnification)
  * For each primary P with satellites (innermost at distance r_in):
- *   S_off(P) = max(1, k·R_P·S_P / r_in)                        (satellite offsets about P)
- * so the innermost moon stays k times outside the magnified primary. A moon's own
- * magnification is capped so its disk fills at most a quarter of the gap between the
- * magnified primary and the innermost (scaled) orbit.
+ *   S_off(P) = max(1, max(k·R_P, k_r·R_ring)·S_P / r_in)       (satellite offsets about P)
+ * so the innermost moon stays k times outside the magnified primary, and k_r times outside
+ * its magnified rings (R_ring = 0 without rings). A moon's own magnification is capped so
+ * its disk fills at most a quarter of the gap between the magnified primary (or rings) and
+ * the innermost (scaled) orbit.
  *
  * Positions of planets and of the Sun are never moved; only satellite offsets scale, about
  * their primary's centre. A blend β ∈ [0, 1] animates between true (0) and readable (1):
@@ -29,6 +30,8 @@ export interface ScaleParams {
   bodyMax: number;
   /** Innermost satellite stays this many magnified primary radii from the centre. */
   moonClearance: number;
+  /** …and this many magnified ring radii (Mimas orbits at 1.36 A-ring radii). */
+  ringClearance: number;
 }
 
 export const DEFAULT_SCALE_PARAMS: ScaleParams = {
@@ -36,6 +39,7 @@ export const DEFAULT_SCALE_PARAMS: ScaleParams = {
   sunMax: 15,
   bodyMax: 1e6,
   moonClearance: 1.8,
+  ringClearance: 1.25,
 };
 
 export class ScaleModel {
@@ -111,10 +115,15 @@ export class ScaleModel {
         rIn = Math.min(rIn, Math.hypot(ms[0]! - ps[0]!, ms[1]! - ps[1]!, ms[2]! - ps[2]!));
       }
       if (!Number.isFinite(rIn) || rIn <= 0) continue;
-      const rP = b.meanRadiusKm * this.rawScale[b.index]!;
-      const sOff = Math.max(1, (params.moonClearance * rP) / rIn);
+      const sP = this.rawScale[b.index]!;
+      const rP = b.meanRadiusKm * sP;
+      const rRing = b.ringOuterKm * sP;
+      const sOff = Math.max(
+        1,
+        Math.max(params.moonClearance * rP, params.ringClearance * rRing) / rIn,
+      );
       this.offsetScale[b.index] = sOff;
-      const gap = rIn * sOff - rP;
+      const gap = rIn * sOff - Math.max(rP, rRing);
       for (const m of moons) {
         const R = bodies[m]!.meanRadiusKm;
         if (R <= 0) continue;

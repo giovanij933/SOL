@@ -17,6 +17,14 @@ behind each body under **Sources** in its info panel.
 Textures are resized and re-encoded by `pipeline/src/orrery_pipeline/data/textures.py`;
 `public/textures/manifest.json` records the source file and licence of each one.
 
+Saturn's ring strip (`saturn-rings-2048.png`) is the radial colour and opacity profile of
+Solar System Scope's ring image, with colour under transparent texels bled from the
+nearest ring texel and tints limited to 10 % of grey. Its radial scale is fitted to ring
+radii from NASA's [NSSDCA planetary fact sheets](https://nssdc.gsfc.nasa.gov/planetary/planetfact.html)
+(public domain), read from the table in
+[planetmapper](https://github.com/ortk95/planetmapper) 1.14.1 by Oliver King (MIT); see
+`pipeline/src/orrery_pipeline/data/rings.py`.
+
 ### Star catalogue
 
 `public/data/stars-0.bin`, `stars-1.bin` and `star-names.json` are derived from the

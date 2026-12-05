@@ -51,3 +51,15 @@ Option 1. Import from `three/webgpu` and `three/tsl` only. Renderer is created w
   on a new canvas: WebGPU again if it had run for more than 10 s, otherwise WebGL 2. More
   than three losses within a minute is treated as fatal, with a message; while the tab is
   hidden it waits. Tested by forcing a context loss in `tests/e2e/app.spec.ts`.
+
+## Implementation notes (M2, 2026-12-05)
+
+- Materials still live next to their layers rather than in a `materials/` folder: the
+  rings added `rings.ts` (layer), `ringMaterial.ts` (node graph) and `ringOptics.ts` (TSL
+  functions shared with `bodyMaterial.ts` for the ring shadow), with the twin in
+  `core/optics/rings.ts`. A `*Optics.ts` file holds TSL functions that mirror a `core/`
+  twin line for line; a `*Material.ts` file builds a material from them.
+- A 2048 × 1 radial strip must be sampled with anisotropy 1: anisotropic filtering picks
+  the mip level from the strip's zero-length axis and produces moiré.
+- Premultiplied blending (One, OneMinusSrcAlpha) lets a translucent layer attenuate what
+  is behind it and add its own scattered light in one pass, in the HDR target.

@@ -33,15 +33,24 @@ export interface DebugApp {
       targetDistanceKm: number;
     } | null;
     setView(v: { altitudeKm?: number; azDeg?: number; elDeg?: number; tiltDeg?: number }): void;
+    /** Face the target `phaseDeg` from the Sun direction, `elDeg` above the frame's equator. */
+    frameSunlit(phaseDeg?: number, elDeg?: number): void;
     /** Rows = the camera mode's frame axes in ICRF (body-fixed in lock mode, if known). */
     modeFrame(b: unknown): number[];
   };
   setCameraMode(mode: 'orbit' | 'track' | 'lock'): void;
   world: {
-    get(id: string): { index: number; state: Float64Array };
+    get(id: string): {
+      index: number;
+      state: Float64Array;
+      /** ICRF → body-fixed rotation (row-major), when the body has a rotation model. */
+      icrfToBody: number[] | null;
+      /** Ellipsoid semi-axes (km). */
+      radiiKm: [number, number, number] | null;
+    };
   };
   scale: { displayPos: Float64Array };
-  clock: { setPaused?(p: boolean): void };
+  clock: { pause(): void };
 }
 
 declare global {

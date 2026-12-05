@@ -12,8 +12,9 @@ Exit: reviewed screenshots of every hero view.
 - HDR rendering with auto-exposure and bloom; the Sun's corona and glare.
 - Earth: day/night terminator with city lights, clouds, ocean glint, atmospheric
   scattering. Atmospheres for Venus, Mars, Titan and the giants.
-- Saturn's rings, lit and shadowed (planet on rings and rings on planet); faint rings for
-  Jupiter, Uranus and Neptune.
+- Faint rings for Jupiter, Uranus and Neptune (narrow and dark; each needs its own radial
+  profile). Saturn's rings are done (PROGRESS.md); still to add there: the opposition
+  surge, planetshine on the rings and ringshine on the planet's night side.
 - Eclipse and transit shadows (umbra and penumbra) on bodies.
 - Milky Way and constellation lines; star colours and twinkle-free point spread.
 - Asteroid belt and Kuiper belt (instanced, from Lowell's astorb), comet tails (dust and
@@ -77,6 +78,12 @@ Exit: P-tier tests within 1 m of DE440.
   structure, each job's commands); expect a first-run fix or two.
 - three.js logs one unhandled "Instance dropped in popErrorScope" rejection when falling
   back from WebGPU; harmless, from three's error-scope handling.
+- **Ring brightness is a model, not photometry**: optical depth comes from the texture's
+  opacity (within a factor of two of published mean values) and the particle phase
+  function is a two-lobe Henyey–Greenstein fit to the rings' known shape, not to data.
+  Geometry (radii, plane, shadows) is exact and tested.
+- **Ring radii** come from the NSSDCA fact sheets as tabulated by planetmapper (NSSDCA was
+  unreachable from the build sandbox); marked provisional until checked at the source.
 
 ## Later (out of scope for v1)
 

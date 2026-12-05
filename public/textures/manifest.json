@@ -447,11 +447,64 @@
       ],
       "source": "solarsystemscope.com/textures (8k_saturn_ring_alpha.png)",
       "license": "CC BY 4.0 \u2014 Solar System Scope (INOVE), based on NASA mission data",
-      "note": "Radial profile from the inner edge (left) to the outer edge (right).",
+      "note": "Radial profile: colour and opacity from radiiKm[0] (left) to radiiKm[1] (right), linear in radius; radii fitted to published ring features (see fit).",
       "sourceSize": [
         8192,
         500
-      ]
+      ],
+      "radiiKm": [
+        69298.0,
+        141026.0
+      ],
+      "fit": {
+        "method": "least-squares r = r0 + k\u00b7x over sharp features",
+        "reference": "NASA NSSDCA planetary fact sheets (nssdc.gsfc.nasa.gov/planetary/planetfact.html), as tabulated in planetmapper 1.14.1 data/rings.json",
+        "kmPerTexel": 8.7559,
+        "features": [
+          {
+            "name": "B ring outer edge",
+            "publishedKm": 117507.0,
+            "texel": 5505.58,
+            "residualKm": -2.9,
+            "usedInFit": true
+          },
+          {
+            "name": "Encke gap inner edge",
+            "publishedKm": 133410.0,
+            "texel": 7324.12,
+            "residualKm": 17.0,
+            "usedInFit": true
+          },
+          {
+            "name": "Keeler gap",
+            "publishedKm": 136487.0,
+            "texel": 7673.13,
+            "residualKm": -4.1,
+            "usedInFit": true
+          },
+          {
+            "name": "A ring outer edge",
+            "publishedKm": 136780.0,
+            "texel": 7705.91,
+            "residualKm": -10.1,
+            "usedInFit": true
+          },
+          {
+            "name": "Maxwell ringlet",
+            "publishedKm": 87491.0,
+            "texel": 2079.0,
+            "residualKm": 10.4,
+            "usedInFit": false
+          },
+          {
+            "name": "C/B ring boundary",
+            "publishedKm": 91975.0,
+            "texel": 2578.42,
+            "residualKm": -100.8,
+            "usedInFit": false
+          }
+        ]
+      }
     },
     "sun": {
       "files": [

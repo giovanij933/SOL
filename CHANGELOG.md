@@ -5,6 +5,27 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — M2 Visual fidelity (in progress)
+
+- **Saturn's rings**, ray-traced as a flat annulus in Saturn's equatorial plane, with exact
+  depth, so they cross in front of the planet and pass behind it correctly at any distance
+  (checked from 1 m above the B ring out to 8 AU). Lit face by single-scattering
+  reflection, unlit face by diffuse transmission (from below, the thin C ring glows and the
+  dense B ring is dark), translucent face-on and opaque edge-on, with a backscattering
+  particle phase function.
+- **Shadows both ways**: Saturn's shadow on the rings, with the penumbra, from a ray to the
+  Sun against the oblate planet; the rings' banded shadow on Saturn, dimmed by each ring's
+  optical depth. An end-to-end test finds the shadow's edges in the rendered frame within
+  0.2 px of their float64 prediction, on WebGL 2 and WebGPU.
+- The ring texture's radial scale is fitted to published ring edges (B ring outer edge,
+  Encke gap, Keeler gap, A ring outer edge; residuals ≤ 17 km) instead of assumed.
+
+### Changed
+
+- Readable scale keeps Saturn's moons outside its magnified rings, not only its disk.
+- The ring colour strip is cleaned: the source stores pure blue under transparent texels
+  and saturated violet in thin regions, which showed as coloured bands near edge-on.
+
 ### Added — M1 Foundation
 
 - **Simulation core**: time scales (UTC, TAI, TT, TDB, UT1 via ΔT) on two-part Julian

@@ -32,6 +32,7 @@ import {
   dFdy,
   Discard,
   dot,
+  exp,
   float,
   Fn,
   fract,
@@ -49,6 +50,8 @@ import {
   viewZToLogarithmicDepth,
   viewZToReversedPerspectiveDepth,
 } from 'three/tsl';
+import { MU_MIN } from '@/core/optics/rings';
+import { muClamp, ringTau } from './ringOptics';
 
 export type DepthMode = 'reversed-z' | 'logarithmic';
 
@@ -70,12 +73,17 @@ export interface BodyMaterialUniforms {
   readonly light: { value: number };
   /** Constant fill so night sides are not pure black (0 = physical). */
   readonly ambient: { value: number };
+  /** Ring strip radii (displayed km), for the rings' shadow; unused without rings. */
+  readonly ringInner: { value: number };
+  readonly ringOuter: { value: number };
 }
 
 export interface BodyMaterial {
   readonly material: MeshBasicNodeMaterial;
   readonly uniforms: BodyMaterialUniforms;
   setMap(map: Texture | null): void;
+  /** The ring strip whose opacity shadows the surface (bodies created with `rings`). */
+  setRingMap(map: Texture | null): void;
 }
 
 export interface BodyMaterialOptions {
@@ -83,10 +91,19 @@ export interface BodyMaterialOptions {
   /** Self-luminous (the Sun): limb-darkened emission instead of reflected light. */
   readonly emissive?: boolean;
   readonly map?: Texture | null;
+  /** The body has rings in its equatorial plane that shadow it. */
+  readonly rings?: boolean;
 }
 
 const WHITE = /* @__PURE__ */ (() => {
   const t = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t;
+})();
+
+/** A ring strip that casts no shadow, until the real one loads. */
+const CLEAR = /* @__PURE__ */ (() => {
+  const t = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
   t.needsUpdate = true;
   return t;
 })();
@@ -102,8 +119,11 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
     color: uniform(new Color(1, 1, 1)),
     light: uniform(1),
     ambient: uniform(0.02),
+    ringInner: uniform(1),
+    ringOuter: uniform(2),
   };
   const mapNode = texture(opts.map ?? WHITE);
+  const ringMapNode = texture(CLEAR);
 
   const material = new MeshBasicNodeMaterial();
   material.side = BackSide;
@@ -158,7 +178,23 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
       rgb = albedo.mul(ld).mul(u.light);
     } else {
       const ndl = max(dot(nBody, u.sunDir), 0);
-      rgb = albedo.mul(ndl.mul(u.light).add(u.ambient));
+      let sunlight = ndl.mul(u.light);
+      if (opts.rings) {
+        // Rings' shadow (twin: ringShadowTransmittance): where the ray to the Sun crosses
+        // the ring plane, sunlight is dimmed by e^(−τ/μ₀) for the strip's τ at that radius.
+        const sz = u.sunDir.z;
+        const tPlane = pBody.z.negate().div(sz);
+        const rPlane = length(pBody.xy.add(u.sunDir.xy.mul(tPlane)));
+        const ringU = clamp(rPlane.sub(u.ringInner).div(u.ringOuter.sub(u.ringInner)), 0, 1);
+        const tau = ringTau(ringMapNode.sample(vec2(ringU, 0.5)).a);
+        const crosses = tPlane
+          .greaterThan(0)
+          .and(rPlane.greaterThanEqual(u.ringInner))
+          .and(rPlane.lessThanEqual(u.ringOuter))
+          .and(abs(sz).greaterThan(MU_MIN));
+        sunlight = sunlight.mul(select(crosses, exp(tau.negate().div(muClamp(sz))), float(1)));
+      }
+      rgb = albedo.mul(sunlight.add(u.ambient));
     }
     return vec4(rgb, coverage);
   })();
@@ -173,6 +209,9 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
     uniforms: u,
     setMap(map) {
       mapNode.value = map ?? WHITE;
+    },
+    setRingMap(map) {
+      ringMapNode.value = map ?? CLEAR;
     },
   };
 }

@@ -44,8 +44,7 @@
         "color": "#4b70dd",
         "albedo": 0.442,
         "material": "ice-giant",
-        "texture": "neptune",
-        "rings": "neptune"
+        "texture": "neptune"
       },
       "summary": "Supersonic winds up to 2,000 km/h — the fastest measured on any planet."
     },

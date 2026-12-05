@@ -106,5 +106,9 @@
     "title": "IERS Conventions (2010), IERS Technical Note 36 (Earth rotation angle rate)",
     "url": "https://www.iers.org/IERS/EN/Publications/TechnicalNotes/tn36.html",
     "license": "Public reference"
+  },
+  "nssdc-ring-radii": {
+    "title": "NASA NSSDCA planetary fact sheets, ring radii as tabulated in planetmapper 1.14.1 (data/rings.json); NSSDCA itself was unreachable from the build sandbox",
+    "url": "https://nssdc.gsfc.nasa.gov/planetary/planetfact.html"
   }
 }

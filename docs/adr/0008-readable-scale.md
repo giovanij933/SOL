@@ -38,7 +38,9 @@ the Sun swallows Mercury, and distances lie.
   θmin = 0.004 rad, S_max = 15 for the Sun (its disk stays far inside Mercury's
   perihelion) and 10⁶ otherwise. Each primary's satellite offsets scale by
   S_off = max(1, k·R_P·S_P / r_in) with k = 1.8, so the innermost moon stays 1.8 magnified
-  primary radii out. A moon's own magnification is capped so its disk fills at most a
+  primary radii out. (M2: for a ringed primary, S_off = max(1, max(1.8·R_P, 1.25·R_ring)·
+  S_P / r_in), so the moons also stay outside the magnified rings: Saturn's reach 2.27
+  planet radii, beyond the 1.8 radii that would otherwise hold Mimas.) A moon's own magnification is capped so its disk fills at most a
   quarter of the gap between the magnified primary and the innermost scaled orbit.
 - Orbit lines use the same transform (`v = parent_displayed + S_off · rel − camera`), as do
   labels and picking. Eclipse shadows (M2) are not built yet.

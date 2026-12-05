@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M1 Foundation complete · next: M2 Visual fidelity
+## Status: M2 Visual fidelity in progress (Saturn's rings done) · next: Earth
 
 ### M1 exit criteria
 
@@ -17,9 +17,9 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-05)
 
-- Vitest: 147 tests in 13 files (unit + accuracy).
-- Pipeline (pytest): 19 tests; ruff and mypy --strict clean.
-- Playwright: 18 tests (16 on WebGL 2, 2 on WebGPU), 3.5 minutes on 2 workers.
+- Vitest: 167 tests in 14 files (unit + accuracy).
+- Pipeline (pytest): 26 tests; ruff and mypy --strict clean.
+- Playwright: 20 tests (17 on WebGL 2, 3 on WebGPU), 2.4 minutes on 2 workers.
 
 ## Done
 
@@ -43,17 +43,32 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
   fixtures, star data, textures; byte-for-byte reproducible from the cached inputs.
 - **Docs** — README, ARCHITECTURE, ROADMAP, CHANGELOG, CREDITS, LICENSE, CLAUDE.md.
 
-## Next: M2 Visual fidelity
+## M2 Visual fidelity — in progress
+
+### Done
+
+- **Saturn's rings** (`render/rings.ts`, `ringMaterial.ts`, `ringOptics.ts`; twin
+  `core/optics/rings.ts`). Ray-traced annulus with exact depth; single-scattering
+  reflection and diffuse transmission; Saturn's shadow on the rings and the rings' shadow
+  on Saturn. The strip's radial scale is fitted by the pipeline to published ring edges
+  (`pipeline/.../data/rings.py`, residuals ≤ 17 km; the Maxwell ringlet, not used in the
+  fit, lands 10 km off). Evidence: 19 twin tests (limits, energy conservation, shadow
+  tangency on the oblate limb); `tests/e2e/rings.spec.ts` finds the shadow edges in the
+  frame within 0.2 px of the float64 prediction on WebGL 2 and WebGPU; screenshots
+  reviewed at the 2017 solstice (lit face, phase 150°, unlit face), edge-on, 10 km and 1 m
+  above the B ring, and at 8 AU in readable scale.
+
+### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. HDR pipeline: render to float targets, auto-exposure, bloom, tone mapping (AgX).
-2. Earth: night lights across the terminator, clouds, specular ocean, atmosphere.
-3. Saturn's rings with shadows both ways.
-4. Atmospheres for the other bodies that have one; eclipse shadows.
-5. Milky Way, constellation lines; belts; comet tails.
-6. Screenshot review of every hero view (Earth, Moon, Saturn, Jupiter, Sun, overview,
-   a comet at perihelion, 1 m above a surface).
+1. Earth: night lights across the terminator, clouds, specular ocean, atmosphere.
+2. HDR pipeline: float targets, auto-exposure, bloom, the Sun's glare; atmospheres for
+   the other bodies that have one.
+3. Eclipse shadows (umbra and penumbra) with a core twin.
+4. Belts, comet tails, label decluttering; Milky Way and constellation lines.
+5. Screenshot review of every hero view (Earth, Moon, Saturn, Jupiter, Sun, overview,
+   a comet at perihelion, 1 m above a surface): the M2 exit.
 
 ## Environment notes
 

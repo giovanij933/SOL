@@ -42,7 +42,15 @@
         "albedo": 0.499,
         "material": "gas-giant",
         "texture": "saturn",
-        "rings": "saturn"
+        "rings": {
+          "texture": "saturn-rings",
+          "outerKm": {
+            "value": 136780,
+            "source": "nssdc-ring-radii",
+            "provisional": true,
+            "note": "A ring outer edge; agrees within 10 km with the texture fit (public/textures/manifest.json)"
+          }
+        }
       },
       "summary": "Its rings span 280,000 km yet are mostly tens of metres thick."
     },

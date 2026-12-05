@@ -41,8 +41,7 @@
         "color": "#9fd3dd",
         "albedo": 0.488,
         "material": "ice-giant",
-        "texture": "uranus",
-        "rings": "uranus"
+        "texture": "uranus"
       },
       "summary": "Tipped on its side (98°), so each pole gets 42 years of continuous sunlight."
     },

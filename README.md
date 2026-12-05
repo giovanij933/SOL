@@ -5,10 +5,10 @@ on the present moment and shows where everything is, to stated and tested tolera
 
 ![Earth at 13:00 UTC on 5 December 2026, with the info panel open](docs/images/earth.jpg)
 
-> **Status: milestone 1 of 5 (Foundation).** The simulation, the precision renderer and the
-> explorer work; the daily-use features (Today panel, sky mode, events, offline install) and
-> the visual effects (atmospheres, Saturn's rings, eclipse shadows) are next. See
-> [ROADMAP.md](ROADMAP.md).
+> **Status: milestone 2 of 5 (visual fidelity) in progress.** The simulation, the precision
+> renderer and the explorer work, and Saturn has its rings. Atmospheres, Earth's night
+> lights and clouds, and eclipse shadows come next, then the daily-use features (Today
+> panel, sky mode, events, offline install). See [ROADMAP.md](ROADMAP.md).
 
 ## What it does today
 
@@ -28,12 +28,17 @@ on the present moment and shows where everything is, to stated and tested tolera
 - **Explore:** Ctrl/⌘ K search (by name, designation or parent planet), click any body or
   label to fly there, orbit/track/lock camera modes, orbit paths that stay smooth even at a
   comet's perihelion, and an info panel with sources.
+- **Saturn's rings**, ray-traced, with the planet's shadow across them and theirs on the
+  planet. The shadow's edges are tested to land within a fraction of a pixel of where the
+  geometry puts them; the rings' radial scale is fitted to published ring edges.
 - **Runs on WebGPU or WebGL 2**, and recovers by itself if the graphics driver resets.
 
 |                                                                    |                                                               |
 | ------------------------------------------------------------------ | ------------------------------------------------------------- |
 | ![Jupiter and the Galilean moons](docs/images/jupiter-system.jpg)  | ![The inner solar system](docs/images/inner-solar-system.jpg) |
 | Jupiter and the Galilean moons, true to scale, from 3.2 million km | The inner solar system in readable scale, from 3.7 AU         |
+
+![Saturn at its northern summer solstice in May 2017, with its shadow across the rings](docs/images/saturn.jpg)
 
 ## How accurate
 

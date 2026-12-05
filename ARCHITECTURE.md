@@ -14,14 +14,14 @@ Dependencies point downward only. ESLint enforces the rules marked ✱.
  app/            OrreryApp: wires everything, owns the frame loop, input, telemetry
    │
  ui/             React components (toolbar, info panel, search, time bar, help)
- render/         three.js: engine, ray-traced bodies, sprites, orbits, stars, labels
+ render/         three.js: engine, ray-traced bodies and rings, sprites, orbits, stars, labels
    │
  sim/            clock, world state, camera, readable scale, orbit sampling, store
    │
  catalog/        body data (JSON + zod schema) → ephemeris assembly
  ephemeris/  ✱   providers behind one interface, composite router
    │
- core/       ✱   time scales, frames, math: pure functions, no DOM
+ core/       ✱   time scales, frames, math, optics: pure functions, no DOM
 ```
 
 ✱ `core/` and `ephemeris/` import nothing from three.js, React, the DOM, `sim/`, `render/`
@@ -33,10 +33,11 @@ or `ui/`, so they run unchanged in a Web Worker and in Node tests. No file under
 | `src/core/time`   | Two-part Julian dates, calendar, UTC ↔ TAI ↔ TT ↔ TDB, ΔT, `Instant`                                                                         |
 | `src/core/frames` | Precession–nutation (IAU 2006/2000B), sidereal time, ecliptic, topocentric, aberration, IAU rotation models                                  |
 | `src/core/math`   | `vec3`, row-major `mat3` (SOFA conventions), angles, root finding, Chebyshev                                                                 |
+| `src/core/optics` | Plain-math twins of shaders, tested in Node: ring optical depth, scattering, shadows (`rings.ts`)                                            |
 | `src/ephemeris`   | `EphemerisProvider` interface, providers (tiers B, M, K), composite router, frames                                                           |
 | `src/catalog`     | `data/*.json` bodies with sources, zod `schema.ts`, `createEphemeris(catalog)`                                                               |
 | `src/sim`         | `clock`, `world` (float64 state of every body), `camera`, `scale` (readable scale), `orbits` (path sampling, in a worker), `store` (zustand) |
-| `src/render`      | `engine` (renderer bootstrap, device loss), `scene` (one frame), body layers, `orbits`, `stars`, `labels`, `textures`                        |
+| `src/render`      | `engine` (renderer bootstrap, device loss), `scene` (one frame), body layers, `rings`, `orbits`, `stars`, `labels`, `textures`               |
 | `src/app`         | `OrreryApp` (frame loop, recovery), `input` (pointer, keys), `telemetry` (DOM writes)                                                        |
 | `src/ui`          | React UI; never re-renders per frame                                                                                                         |
 | `pipeline/`       | Python (uv): fetches raw data, writes tables, fixtures and static data                                                                       |
@@ -137,8 +138,18 @@ via Stellarium, with epoch and provenance).
   brightness follows its apparent magnitude from the camera; it fades out once the disk is
   a few pixels wide. In explore mode a floor keeps every body findable.
 - **Bodies** (`bodies.ts`, `bodyMaterial.ts`): ray-traced ellipsoids with textures and
-  Lambert shading; the Sun is emissive with quadratic limb darkening. Atmospheres, rings,
+  Lambert shading; the Sun is emissive with quadratic limb darkening. A ringed planet's
+  sunlight is dimmed by e^(−τ/μ₀) where the ray to the Sun crosses its rings. Atmospheres,
   night lights and eclipse shadows are M2.
+- **Rings** (`rings.ts`, `ringMaterial.ts`, `ringOptics.ts`): each fragment of a flat proxy
+  box intersects its view ray with the planet's equatorial plane in kilometres (camera
+  offset from float64, rounded once), samples the radial strip at that radius and writes
+  the hit's true depth. Shading follows the twin in `core/optics/rings.ts`: opacity
+  1 − e^(−τ/μ), single-scattering reflection (lit face) or diffuse transmission (unlit
+  face), a two-lobe phase function, and the planet's shadow from a ray to the Sun against
+  its ellipsoid. Output is premultiplied, so the background behind the rings is attenuated
+  in HDR. The strip's radii come from the texture manifest (`radiiKm`), fitted by the
+  pipeline to published ring edges.
 - **Orbits** (`orbits.ts` + `sim/orbits.ts`): paths sampled uniformly in the normal angle
   (constant turning per segment, so Hale–Bopp's perihelion is as smooth as Venus's whole
   orbit). Open and near-parabolic arcs are sampled in true anomaly with times from Kepler's

@@ -47,6 +47,24 @@ describe('ScaleModel', () => {
     }
   });
 
+  it('keeps Saturn’s moons clear of its magnified rings', () => {
+    const m = new ScaleModel(world);
+    const saturn = world.get('saturn');
+    for (const camera of [far, [saturn.state[0]! + 1.5e8, saturn.state[1]!, saturn.state[2]!]]) {
+      m.update(camera);
+      const rings = saturn.ringOuterKm * m.radiusScale[saturn.index]!;
+      expect(rings).toBeGreaterThan(2 * m.displayRadius(saturn.index));
+      let moons = 0;
+      for (const b of world.bodies) {
+        if (b.parent !== saturn || !b.available) continue;
+        moons++;
+        const gap = dist(pos(m, b.id), pos(m, 'saturn')) - m.displayRadius(b.index);
+        expect(gap, b.id).toBeGreaterThan(rings);
+      }
+      expect(moons).toBeGreaterThanOrEqual(7);
+    }
+  });
+
   it('caps the Sun well inside Mercury’s perihelion', () => {
     const m = new ScaleModel(world);
     m.update([0, 0, 1.5e10]);

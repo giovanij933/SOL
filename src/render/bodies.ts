@@ -22,6 +22,8 @@ interface BodyItem {
   readonly radii: readonly [number, number, number];
   /** Texture key, if the body has one. */
   readonly textureKey: string | null;
+  /** Ring strip radii (km), if the body has rings that shadow it. */
+  readonly ringRadiiKm: readonly [number, number] | null;
 }
 
 /** Bodies smaller than this (disk radius, device px) are drawn without a texture. */
@@ -36,7 +38,7 @@ const BOX_MARGIN = 1.01;
  * then never interpolates with w ≫ 10⁷, which tears triangles on software and low-precision
  * GPUs. Must exceed the largest near plane (1e6 km, scene.ts) with margin.
  */
-const PROXY_DISTANCE_KM = 1e7;
+export const PROXY_DISTANCE_KM = 1e7;
 
 export class BodyLayer {
   readonly group = new Group();
@@ -56,14 +58,18 @@ export class BodyLayer {
       if (!rt.renderable || !rt.radiiKm) continue;
       const render = rt.body.render;
       const emissive = rt.body.kind === 'star';
-      const mat = createBodyMaterial({ depth, emissive });
+      const ringRadiiKm = render.rings ? textures.radiiKm(render.rings.texture) : null;
+      const mat = createBodyMaterial({ depth, emissive, rings: !!ringRadiiKm });
       mat.uniforms.color.value = new Color(render.color);
       const mesh = new Mesh(box, mat.material);
       mesh.name = rt.id;
       mesh.matrixAutoUpdate = true;
       this.group.add(mesh);
       const key = render.texture && textures.has(render.texture) ? render.texture : null;
-      this.items.push({ rt, mesh, mat, radii: rt.radiiKm, textureKey: key });
+      this.items.push({ rt, mesh, mat, radii: rt.radiiKm, textureKey: key, ringRadiiKm });
+      if (ringRadiiKm && render.rings) {
+        textures.subscribe(render.rings.texture, (t) => mat.setRingMap(t));
+      }
       if (key) {
         // With a texture, the catalogue colour no longer tints the surface.
         textures.subscribe(key, (t) => {
@@ -130,6 +136,10 @@ export class BodyLayer {
       u.c.value = bx * bx + by * by + bz * bz - 1;
       u.radii.value.set(ra, rb, rc);
       u.invRadii.value.set(1 / ra, 1 / rb, 1 / rc);
+      if (item.ringRadiiKm) {
+        u.ringInner.value = item.ringRadiiKm[0] * S;
+        u.ringOuter.value = item.ringRadiiKm[1] * S;
+      }
       if (sun && sun !== rt && sun.available) {
         // Lighting uses true (unscaled) positions: phase angles are physical.
         const s = rt.state;

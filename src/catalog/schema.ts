@@ -137,6 +137,19 @@ export const MagnitudeSpec = z.discriminatedUnion('model', [
 ]);
 export type MagnitudeSpec = z.infer<typeof MagnitudeSpec>;
 
+/** A planet's rings, drawn as a flat annulus in its equatorial plane. */
+export const RingSpec = z.object({
+  /**
+   * Radial strip texture in public/textures/manifest.json. Its entry gives the radii the
+   * strip spans (`radiiKm`, fitted to published ring features by the pipeline): that is
+   * where the rings are drawn.
+   */
+  texture: z.string(),
+  /** Outer edge of the main rings (km), for spacing moons in readable scale. */
+  outerKm: Quantity,
+});
+export type RingSpec = z.infer<typeof RingSpec>;
+
 export const RenderSpec = z.object({
   /** Base colour (sRGB hex) used when no texture is loaded and for labels/orbits. */
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -148,7 +161,7 @@ export const RenderSpec = z.object({
   material: z
     .enum(['sun', 'earth', 'gas-giant', 'ice-giant', 'rocky', 'icy', 'hazy', 'comet'])
     .optional(),
-  rings: z.string().optional(),
+  rings: RingSpec.optional(),
   atmosphere: z.string().optional(),
 });
 export type RenderSpec = z.infer<typeof RenderSpec>;

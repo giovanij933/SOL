@@ -27,6 +27,8 @@ export interface BodyRuntime {
   readonly radiiKm: readonly [number, number, number] | null;
   /** Mean radius (km), 0 when unknown. */
   readonly meanRadiusKm: number;
+  /** Outer edge of the body's rings (km), 0 without rings. */
+  readonly ringOuterKm: number;
   /** GM of the body (km³/s²), or of its system for a system primary. */
   readonly gm: number | null;
   readonly rotation: RotationModel | null;
@@ -70,6 +72,7 @@ export class World {
         parent: null as BodyRuntime | null,
         radiiKm: radii,
         meanRadiusKm: shape?.meanKm ?? 0,
+        ringOuterKm: body.render.rings?.outerKm.value ?? 0,
         gm: body.system?.gm.value ?? body.gm?.value ?? null,
         rotation: body.rotation ? rotationModelOf(body.rotation) : null,
         renderable: body.kind !== 'barycentre',
