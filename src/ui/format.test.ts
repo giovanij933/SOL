@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateTime, formatDistance, formatLightTime, formatMagnitude, formatSpeed, group, sig } from './format';
+import {
+  formatDateTime,
+  formatDistance,
+  formatLightTime,
+  formatMagnitude,
+  formatSpeed,
+  group,
+  sig,
+} from './format';
 
 const T = ' ';
 

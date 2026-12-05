@@ -10,7 +10,7 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
 | ----------------------------- | --------------------------------------------------------------------- |
 | Install                       | `pnpm install`                                                        |
 | Dev server                    | `pnpm dev`                                                            |
-| All checks (CI equivalent)    | `pnpm check` (typecheck + lint + test)                                |
+| All checks (CI equivalent)    | `pnpm check` (typecheck + lint + format + test)                       |
 | Unit + accuracy tests         | `pnpm test`                                                           |
 | Accuracy tests only           | `pnpm test:accuracy`                                                  |
 | Print measured errors         | `ACCURACY_REPORT=1 pnpm vitest run tests/accuracy --reporter=verbose` |

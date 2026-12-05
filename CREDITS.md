@@ -9,10 +9,10 @@ behind each body under **Sources** in its info panel.
 
 ### Imagery
 
-| Files                                                                                                                   | Source                                                                             | Licence                                                    |
-| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Files                                                                                                                                | Source                                                                                                      | Licence                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | `public/textures/` Sun, Mercury, Venus, Earth (day, night, clouds, specular), Moon, Mars, Jupiter, Saturn (+ rings), Uranus, Neptune | [Solar System Scope](https://www.solarsystemscope.com/textures/) (INOVE s.r.o.), based on NASA mission data | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| `public/textures/` moons of Mars, Jupiter, Saturn, Uranus and Neptune; Pluto, Charon                                     | [NASA 3D Resources](https://nasa3d.arc.nasa.gov/) (USGS / JPL mosaics)             | Public domain (NASA media guidelines)                      |
+| `public/textures/` moons of Mars, Jupiter, Saturn, Uranus and Neptune; Pluto, Charon                                                 | [NASA 3D Resources](https://nasa3d.arc.nasa.gov/) (USGS / JPL mosaics)                                      | Public domain (NASA media guidelines)                     |
 
 Textures are resized and re-encoded by `pipeline/src/orrery_pipeline/data/textures.py`;
 `public/textures/manifest.json` records the source file and licence of each one.
@@ -32,17 +32,17 @@ J2000 places; the pipeline restores it (`pipeline/src/orrery_pipeline/data/stars
 
 ### Ephemerides and theories
 
-| What                                     | By                                                                    | Licence                                       |
-| ---------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
-| [astronomy-engine](https://github.com/cosinekitty/astronomy) (planets, Moon; tier B) | Don Cross                                                             | MIT                                           |
-| TASS 1.7 (Saturn I–VIII)                 | A. Vienne & L. Duriez (1995, A&A 297, 588); C compilation by J. Gajdosik | MIT (compilation, notice below)               |
-| GUST86 (Uranus I–V)                      | J. Laskar & R. A. Jacobson (1987, A&A 188, 212); C compilation by J. Gajdosik | MIT (compilation, notice below)               |
-| Martian satellites (Phobos, Deimos)      | V. Lainey, V. Dehant & M. Pätzold (2007, A&A 465, 1075); C compilation by J. Gajdosik | MIT (compilation, notice below)               |
-| IAU 2006/2000B precession–nutation series | IAU SOFA, via [ERFA](https://github.com/liberfa/erfa) (NumFOCUS)      | BSD-3-Clause (notice below)                   |
-| Leap seconds, UT1−UTC (ΔT tables)        | [IERS](https://www.iers.org/) Earth Orientation Centre                | Free to use with attribution                  |
-| Two-body elements of comets and small bodies | [Minor Planet Center](https://minorplanetcenter.net/) (via Stellarium's `ssystem_minor.ini`, numbers only) and [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) | MPC: free use with acknowledgement; JPL: public domain |
-| Rotation models                          | IAU WGCCRE (Archinal et al. 2018, Celest. Mech. Dyn. Astron. 130:22)  | Published reference                           |
-| GMs, DE440                               | JPL (Park et al. 2021, AJ 161:105)                                    | Public domain                                 |
+| What                                                                                 | By                                                                                                                                                                | Licence                                                |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| [astronomy-engine](https://github.com/cosinekitty/astronomy) (planets, Moon; tier B) | Don Cross                                                                                                                                                         | MIT                                                    |
+| TASS 1.7 (Saturn I–VIII)                                                             | A. Vienne & L. Duriez (1995, A&A 297, 588); C compilation by J. Gajdosik                                                                                          | MIT (compilation, notice below)                        |
+| GUST86 (Uranus I–V)                                                                  | J. Laskar & R. A. Jacobson (1987, A&A 188, 212); C compilation by J. Gajdosik                                                                                     | MIT (compilation, notice below)                        |
+| Martian satellites (Phobos, Deimos)                                                  | V. Lainey, V. Dehant & M. Pätzold (2007, A&A 465, 1075); C compilation by J. Gajdosik                                                                             | MIT (compilation, notice below)                        |
+| IAU 2006/2000B precession–nutation series                                            | IAU SOFA, via [ERFA](https://github.com/liberfa/erfa) (NumFOCUS)                                                                                                  | BSD-3-Clause (notice below)                            |
+| Leap seconds, UT1−UTC (ΔT tables)                                                    | [IERS](https://www.iers.org/) Earth Orientation Centre                                                                                                            | Free to use with attribution                           |
+| Two-body elements of comets and small bodies                                         | [Minor Planet Center](https://minorplanetcenter.net/) (via Stellarium's `ssystem_minor.ini`, numbers only) and [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) | MPC: free use with acknowledgement; JPL: public domain |
+| Rotation models                                                                      | IAU WGCCRE (Archinal et al. 2018, Celest. Mech. Dyn. Astron. 130:22)                                                                                              | Published reference                                    |
+| GMs, DE440                                                                           | JPL (Park et al. 2021, AJ 161:105)                                                                                                                                | Public domain                                          |
 
 The three moon theories were compiled into C by Johannes Gajdosik; Orrery's TypeScript
 ports keep his notice:
@@ -80,13 +80,13 @@ ERFA notice (for the IAU 2000B nutation series in `src/core/frames/generated/nut
 
 ### Software
 
-| Package                                        | Licence |
-| ---------------------------------------------- | ------- |
-| [three.js](https://threejs.org/) (three.js authors) | MIT     |
-| [React](https://react.dev/) (Meta Platforms)   | MIT     |
-| [zustand](https://github.com/pmndrs/zustand)   | MIT     |
-| [zod](https://zod.dev/)                        | MIT     |
-| [idb](https://github.com/jakearchibald/idb)    | ISC     |
+| Package                                                  | Licence |
+| -------------------------------------------------------- | ------- |
+| [three.js](https://threejs.org/) (three.js authors)      | MIT     |
+| [React](https://react.dev/) (Meta Platforms)             | MIT     |
+| [zustand](https://github.com/pmndrs/zustand)             | MIT     |
+| [zod](https://zod.dev/)                                  | MIT     |
+| [idb](https://github.com/jakearchibald/idb)              | ISC     |
 | [tz-lookup](https://github.com/photostructure/tz-lookup) | CC0-1.0 |
 
 ### Fonts

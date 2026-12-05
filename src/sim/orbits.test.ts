@@ -14,7 +14,8 @@ world.update(now);
 const sampler = new OrbitSampler(world, createEphemeris(catalog));
 sampler.sampleAll(now);
 const path = (id: string) => sampler.paths.find((p) => p.body.id === id)!;
-const radius = (rel: Float64Array, k: number) => Math.hypot(rel[3 * k]!, rel[3 * k + 1]!, rel[3 * k + 2]!);
+const radius = (rel: Float64Array, k: number) =>
+  Math.hypot(rel[3 * k]!, rel[3 * k + 1]!, rel[3 * k + 2]!);
 
 describe('OrbitSampler', () => {
   it('ends every closed path exactly at the sampled point (newest sample = now)', () => {
@@ -156,7 +157,8 @@ describe('normal-angle sampling', () => {
       for (let psi = -7; psi <= 7; psi += 0.173) {
         const E = eccentricAnomalyAtNormal(psi, ratio);
         expect(normalAngleAt(E, ratio)).toBeCloseTo(psi, 12);
-        if (Math.abs(Math.cos(psi)) > 1e-3) expect(Math.tan(E)).toBeCloseTo(ratio * Math.tan(psi), 9);
+        if (Math.abs(Math.cos(psi)) > 1e-3)
+          expect(Math.tan(E)).toBeCloseTo(ratio * Math.tan(psi), 9);
       }
       expect(eccentricAnomalyAtNormal(Math.PI, ratio)).toBeCloseTo(Math.PI, 14);
       expect(eccentricAnomalyAtNormal(2 * Math.PI, ratio)).toBeCloseTo(2 * Math.PI, 14);

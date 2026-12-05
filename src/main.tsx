@@ -36,7 +36,8 @@ if (mode === 'orbit' || mode === 'track' || mode === 'lock') {
   (initial as { cameraMode?: CameraMode }).cameraMode = mode;
 }
 const scale = params.get('scale');
-if (scale === 'true' || scale === 'readable') (initial as { scaleMode?: ScaleMode }).scaleMode = scale;
+if (scale === 'true' || scale === 'readable')
+  (initial as { scaleMode?: ScaleMode }).scaleMode = scale;
 
 const app = new OrreryApp(initial);
 const start: StartOptions = {

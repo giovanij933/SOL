@@ -137,7 +137,10 @@ export class OrbitSampler {
     const parent = p.parent;
     const gmParent =
       parent.body.kind === 'star' ? GM_SUN : (parent.body.gm?.value ?? parent.gm ?? 0);
-    const own = p.subject === p.body ? p.body.body.gm?.value : (p.body.body.system?.gm.value ?? p.body.body.gm?.value);
+    const own =
+      p.subject === p.body
+        ? p.body.body.gm?.value
+        : (p.body.body.system?.gm.value ?? p.body.body.gm?.value);
     return gmParent + (own ?? 0);
   }
 
@@ -207,7 +210,7 @@ export class OrbitSampler {
 
   private isStale(p: OrbitPath, tdb: JulianDate): boolean {
     if (!p.anchor) return true;
-    const dt = (tdb.jd1 - p.anchor.jd1) + (tdb.jd2 - p.anchor.jd2);
+    const dt = tdb.jd1 - p.anchor.jd1 + (tdb.jd2 - p.anchor.jd2);
     if (p.closed) {
       // Forward: past the newest sample by half a spacing. Backward: along the existing
       // trail is fine until a tenth of the period.
@@ -238,7 +241,9 @@ export class OrbitSampler {
       const periodDays = el.periodS / 86400;
       const nRad = (2 * Math.PI) / periodDays;
       const e = el.e;
-      const E0 = 2 * Math.atan2(Math.sqrt(1 - e) * Math.sin(el.nu / 2), Math.sqrt(1 + e) * Math.cos(el.nu / 2));
+      const E0 =
+        2 *
+        Math.atan2(Math.sqrt(1 - e) * Math.sin(el.nu / 2), Math.sqrt(1 + e) * Math.cos(el.nu / 2));
       const M0 = E0 - e * Math.sin(E0);
       const ratio = Math.sqrt(1 - e * e);
       const psi0 = normalAngleAt(E0, ratio);
@@ -266,7 +271,8 @@ export class OrbitSampler {
       };
       const step = (2 * nuMax) / N;
       const times = new Float64Array(N + 1);
-      for (let k = 0; k < N; k++) times[k + 1] = times[k]! + simpson(dtdnu, -nuMax + k * step, -nuMax + (k + 1) * step);
+      for (let k = 0; k < N; k++)
+        times[k + 1] = times[k]! + simpson(dtdnu, -nuMax + k * step, -nuMax + (k + 1) * step);
       // The current position, between two samples.
       const nu0 = Math.min(Math.max(el.nu, -nuMax), nuMax);
       const k0 = Math.min(N - 1, Math.floor((nu0 + nuMax) / step));
@@ -296,7 +302,14 @@ export class OrbitSampler {
       state0,
       mu,
     };
-    p.pending = { job, rel: new Float64Array(plan.length * 3), next: 0, submitted: false, closed, span };
+    p.pending = {
+      job,
+      rel: new Float64Array(plan.length * 3),
+      next: 0,
+      submitted: false,
+      closed,
+      span,
+    };
   }
 
   /** Evaluate up to `n` samples of the pending job inline. Returns samples evaluated. */

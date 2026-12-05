@@ -18,7 +18,8 @@
   --warn: #ffb35c;
   --radius: 12px;
   --radius-s: 8px;
-  --sans: 'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sans:
+    'IBM Plex Sans Variable', 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -508,7 +509,9 @@ button {
   top: calc(var(--toolbar-bottom, calc(48px + var(--safe-top))) + 12px);
   right: calc(14px + var(--safe-right));
   width: 340px;
-  max-height: calc(100vh - var(--toolbar-bottom, calc(48px + var(--safe-top))) - 98px - var(--safe-bottom));
+  max-height: calc(
+    100vh - var(--toolbar-bottom, calc(48px + var(--safe-top))) - 98px - var(--safe-bottom)
+  );
   overflow: auto;
   padding: 16px 18px 18px;
   scrollbar-width: thin;
@@ -574,7 +577,6 @@ button {
   font-size: 11px;
   color: var(--ink-3);
 }
-
 
 .icon-btn {
   width: 30px;

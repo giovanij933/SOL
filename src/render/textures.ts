@@ -87,7 +87,8 @@ export class TextureStore {
     if (!(wantWidth > 0)) return;
     const slot = this.slot(key);
     if (!slot || slot.loadingWidth > 0) return;
-    const target = slot.files.find((f) => f.width >= wantWidth) ?? slot.files[slot.files.length - 1];
+    const target =
+      slot.files.find((f) => f.width >= wantWidth) ?? slot.files[slot.files.length - 1];
     if (!target || target.width <= slot.currentWidth) return;
     slot.loadingWidth = target.width;
     this.loader

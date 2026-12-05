@@ -14,7 +14,11 @@ interface Hit {
   readonly score: number;
 }
 
-export function rankBodies(bodies: readonly Body[], query: string, parentName: (b: Body) => string): Hit[] {
+export function rankBodies(
+  bodies: readonly Body[],
+  query: string,
+  parentName: (b: Body) => string,
+): Hit[] {
   const q = query.trim().toLowerCase();
   const hits: Hit[] = [];
   for (const body of bodies) {
@@ -115,10 +119,16 @@ export function Search() {
               onPointerEnter={() => setActive(i)}
               onClick={() => choose(h.body.id)}
             >
-              <span className="swatch" style={{ background: h.body.render.color }} aria-hidden="true" />
+              <span
+                className="swatch"
+                style={{ background: h.body.render.color }}
+                aria-hidden="true"
+              />
               <span className="search-name">{h.body.name}</span>
               <span className="search-meta">
-                {h.body.designation && h.body.designation !== h.body.name ? `${h.body.designation} · ` : ''}
+                {h.body.designation && h.body.designation !== h.body.name
+                  ? `${h.body.designation} · `
+                  : ''}
                 {h.body.kind.replace('-', ' ')}
                 {h.body.parent && h.body.parent !== 'sun' ? ` of ${parentName(h.body)}` : ''}
               </span>

@@ -77,11 +77,16 @@ export async function openApp(page: Page, query: string, minFrames = 3): Promise
 /** Wait until `n` more frames have been drawn. */
 export async function waitFrames(page: Page, n: number, timeout = 60_000): Promise<void> {
   const f0 = await page.evaluate(() => window.__orrery?.frames ?? 0);
-  await page.waitForFunction((target) => (window.__orrery?.frames ?? 0) >= target, f0 + n, { timeout });
+  await page.waitForFunction((target) => (window.__orrery?.frames ?? 0) >= target, f0 + n, {
+    timeout,
+  });
 }
 
 /** Hide every panel and the labels, so only the scene is on screen. */
-export async function clearScreen(page: Page, opts: { labels?: boolean; orbits?: boolean } = {}): Promise<void> {
+export async function clearScreen(
+  page: Page,
+  opts: { labels?: boolean; orbits?: boolean } = {},
+): Promise<void> {
   await page.evaluate(
     ({ labels, orbits }) => {
       const a = window.__orrery!;
@@ -137,7 +142,11 @@ export async function decode(
  */
 export function horizonRow(img: Gray, groundRow: number): { mean: number; columns: number } {
   const { width, height, rgb } = img;
-  const px = (x: number, y: number) => [rgb[3 * (y * width + x)]!, rgb[3 * (y * width + x) + 1]!, rgb[3 * (y * width + x) + 2]!];
+  const px = (x: number, y: number) => [
+    rgb[3 * (y * width + x)]!,
+    rgb[3 * (y * width + x) + 1]!,
+    rgb[3 * (y * width + x) + 2]!,
+  ];
   const close = (a: number[], b: number[]) => a.every((v, k) => Math.abs(v - b[k]!) <= 18);
   const rows: number[] = [];
   for (let x = 0; x < width; x += 3) {
@@ -147,7 +156,9 @@ export function horizonRow(img: Gray, groundRow: number): { mean: number; column
       for (let j = 0; j < 9 && all; j++) all = close(px(x, y + j), ground);
       if (!all) continue;
       const above = px(x, y - 1);
-      const coverage = close(above, ground) ? 1 : Math.min(Math.max(above[2]! / Math.max(ground[2]!, 1), 0), 1);
+      const coverage = close(above, ground)
+        ? 1
+        : Math.min(Math.max(above[2]! / Math.max(ground[2]!, 1), 0), 1);
       rows.push(y - coverage);
       break;
     }
@@ -156,7 +167,11 @@ export function horizonRow(img: Gray, groundRow: number): { mean: number; column
 }
 
 /** Screen position (CSS px) of a body's display position, from the camera pose (float64). */
-export async function projectBody(page: Page, id: string, viewport: { width: number; height: number }) {
+export async function projectBody(
+  page: Page,
+  id: string,
+  viewport: { width: number; height: number },
+) {
   return page.evaluate(
     ({ id, w, h }) => {
       const a = window.__orrery!;

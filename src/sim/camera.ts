@@ -184,7 +184,8 @@ export class CameraController {
     const d = Math.PI / 180;
     if (v.azDeg !== undefined) this.cur.az = this.goal.az = v.azDeg * d;
     if (v.elDeg !== undefined) this.cur.el = this.goal.el = clamp(v.elDeg * d, -EL_LIMIT, EL_LIMIT);
-    if (v.tiltDeg !== undefined) this.cur.tilt = this.goal.tilt = clamp(v.tiltDeg * d, 0, this.maxTilt());
+    if (v.tiltDeg !== undefined)
+      this.cur.tilt = this.goal.tilt = clamp(v.tiltDeg * d, 0, this.maxTilt());
     if (v.altitudeKm !== undefined) {
       this.cur.logAlt = this.goal.logAlt = Math.log(Math.max(v.altitudeKm, MIN_ALTITUDE_KM));
     }

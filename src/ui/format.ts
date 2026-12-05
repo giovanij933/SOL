@@ -79,7 +79,10 @@ export function formatMagnitude(m: number): string {
 }
 
 /** "2026-12-05 03:24:05" in UTC or in an IANA time zone, from Unix ms. */
-export function formatDateTime(ms: number, timeZone = 'UTC'): { date: string; time: string; zone: string } {
+export function formatDateTime(
+  ms: number,
+  timeZone = 'UTC',
+): { date: string; time: string; zone: string } {
   const d = new Date(ms);
   if (!Number.isFinite(d.getTime())) return { date: '—', time: '—', zone: '' };
   const parts = new Intl.DateTimeFormat('en-CA', {

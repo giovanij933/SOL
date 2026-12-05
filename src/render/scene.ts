@@ -129,7 +129,12 @@ export class SceneRenderer {
    * device loss. GPU memory goes with the engine's own dispose (or is gone already).
    */
   dispose(): void {
-    this.d.engine.scene.remove(this.stars.batch.mesh, this.bodies.group, this.orbits.group, this.points.batch.mesh);
+    this.d.engine.scene.remove(
+      this.stars.batch.mesh,
+      this.bodies.group,
+      this.orbits.group,
+      this.points.batch.mesh,
+    );
     this.labels.dispose();
     this.textures.dispose();
   }

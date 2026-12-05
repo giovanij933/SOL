@@ -4,7 +4,15 @@
  */
 
 import { expect, test } from '@playwright/test';
-import { clearScreen, decode, expectNoProblems, horizonRow, openApp, standOnSurface, waitFrames } from './helpers';
+import {
+  clearScreen,
+  decode,
+  expectNoProblems,
+  horizonRow,
+  openApp,
+  standOnSurface,
+  waitFrames,
+} from './helpers';
 
 const VIEW = { width: 960, height: 640 };
 test.use({ viewport: VIEW, deviceScaleFactor: 1 });
@@ -19,7 +27,12 @@ test('@webgpu boots on WebGPU and draws Earth', async ({ page }) => {
   const png = await page.screenshot();
   await test.info().attach('earth', { body: png, contentType: 'image/png' });
   // Earth's sunlit disk fills the centre of the default view.
-  const img = await decode(page, png, { x: VIEW.width / 2 - 20, y: VIEW.height / 2 - 20, w: 40, h: 40 });
+  const img = await decode(page, png, {
+    x: VIEW.width / 2 - 20,
+    y: VIEW.height / 2 - 20,
+    w: 40,
+    h: 40,
+  });
   const lit = img.value.filter((v) => v > 30).length / img.value.length;
   expect(lit).toBeGreaterThan(0.9);
   expectNoProblems(app);
@@ -38,7 +51,12 @@ test('@webgpu 1 m above Earth: the horizon holds still', async ({ page }) => {
     expect(h.columns).toBeGreaterThan(120);
     rows.push(region.y + h.mean);
   }
-  test.info().annotations.push({ type: 'horizon rows (px)', description: rows.map((r) => r.toFixed(4)).join(', ') });
+  test
+    .info()
+    .annotations.push({
+      type: 'horizon rows (px)',
+      description: rows.map((r) => r.toFixed(4)).join(', '),
+    });
   expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(0.1);
   expect(Math.abs(rows[0]! - VIEW.height / 2)).toBeLessThan(4);
   expectNoProblems(app);

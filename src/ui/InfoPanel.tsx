@@ -200,7 +200,11 @@ function physicalRows(rt: BodyRuntime, units: 'metric' | 'imperial'): Row[] {
   const rows: Row[] = [];
   const shape = b.shape;
   if (shape) {
-    rows.push({ label: 'Mean radius', value: formatDistance(shape.meanKm, units, 'km'), source: shape.source });
+    rows.push({
+      label: 'Mean radius',
+      value: formatDistance(shape.meanKm, units, 'km'),
+      source: shape.source,
+    });
     if (shape.triaxialKm) {
       rows.push({
         label: 'Semi-axes',
@@ -219,24 +223,37 @@ function physicalRows(rt: BodyRuntime, units: 'metric' | 'imperial'): Row[] {
   if (gm !== undefined && gm > 0) {
     const mass = gm / G_KM3;
     const exp = Math.floor(Math.log10(mass));
-    rows.push({ label: 'Mass', value: `${(mass / 10 ** exp).toFixed(4)} × 10${superscript(exp)} kg`, source: b.gm!.source });
+    rows.push({
+      label: 'Mass',
+      value: `${(mass / 10 ** exp).toFixed(4)} × 10${superscript(exp)} kg`,
+      source: b.gm!.source,
+    });
     if (shape) {
       const [a, bb, c] = rt.radiiKm!;
       const volumeCm3 = (4 / 3) * Math.PI * a * bb * c * 1e15;
-      rows.push({ label: 'Density', value: `${(mass * 1000 / volumeCm3).toFixed(3)} g/cm³` });
+      rows.push({ label: 'Density', value: `${((mass * 1000) / volumeCm3).toFixed(3)} g/cm³` });
       const g = (gm / shape.meanKm ** 2) * 1000;
       rows.push({ label: 'Surface gravity', value: `${sig(g, 4)} m/s²` });
-      rows.push({ label: 'Escape velocity', value: `${sig(Math.sqrt((2 * gm) / shape.meanKm), 4)} km/s` });
+      rows.push({
+        label: 'Escape velocity',
+        value: `${sig(Math.sqrt((2 * gm) / shape.meanKm), 4)} km/s`,
+      });
     }
   }
   const w1 = b.rotation?.w[1];
   if (b.id === 'earth') {
-    rows.push({ label: 'Sidereal day', value: `${EARTH_SIDEREAL_DAY_H.toFixed(5)} h`, source: 'iers-conventions' });
+    rows.push({
+      label: 'Sidereal day',
+      value: `${EARTH_SIDEREAL_DAY_H.toFixed(5)} h`,
+      source: 'iers-conventions',
+    });
   } else if (w1 !== undefined && w1 !== 0) {
     const hours = (360 / Math.abs(w1)) * 24;
     rows.push({
       label: 'Rotation',
-      value: (hours < 48 ? `${hours.toFixed(4)} h` : `${(hours / 24).toFixed(4)} d`) + (w1 < 0 ? ' (retro.)' : ''),
+      value:
+        (hours < 48 ? `${hours.toFixed(4)} h` : `${(hours / 24).toFixed(4)} d`) +
+        (w1 < 0 ? ' (retro.)' : ''),
       source: b.rotation!.source,
     });
   }
@@ -268,7 +285,10 @@ function orbitRows(rt: BodyRuntime, units: 'metric' | 'imperial', world: World):
   const rel = new Float64Array(6);
   for (let i = 0; i < 6; i++) rel[i] = s[i]! - ps[i]!;
   const gmParent = helio ? GM_SUN : (p.body.gm?.value ?? 0);
-  const gmSelf = subject === rt ? (rt.body.gm?.value ?? 0) : (rt.body.system?.gm.value ?? rt.body.gm?.value ?? 0);
+  const gmSelf =
+    subject === rt
+      ? (rt.body.gm?.value ?? 0)
+      : (rt.body.system?.gm.value ?? rt.body.gm?.value ?? 0);
   const mu = gmParent + gmSelf;
   if (!(mu > 0)) return none;
   // Heliocentric orbits and the Moon (whose orbit the Sun dominates): ecliptic J2000.
@@ -292,7 +312,10 @@ function orbitRows(rt: BodyRuntime, units: 'metric' | 'imperial', world: World):
   rows.push({ label: 'Inclination', value: formatAngleDeg(el.i * DEG, 3) });
   if (Number.isFinite(el.periodS)) {
     const d = el.periodS / 86400;
-    rows.push({ label: 'Period', value: d > 1000 ? `${group(d / 365.25, 2)} yr` : `${sig(d, 6)} d` });
+    rows.push({
+      label: 'Period',
+      value: d > 1000 ? `${group(d / 365.25, 2)} yr` : `${sig(d, 6)} d`,
+    });
   } else {
     const vinf = Math.sqrt(-mu / el.aKm);
     rows.push({ label: 'Hyperbolic excess', value: `${sig(vinf, 4)} km/s` });
@@ -318,6 +341,18 @@ function equatorFrame(pole: Vec3): (v: Vec3) => Vec3 {
 }
 
 function superscript(n: number): string {
-  const map: Record<string, string> = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' };
+  const map: Record<string, string> = {
+    '-': '⁻',
+    '0': '⁰',
+    '1': '¹',
+    '2': '²',
+    '3': '³',
+    '4': '⁴',
+    '5': '⁵',
+    '6': '⁶',
+    '7': '⁷',
+    '8': '⁸',
+    '9': '⁹',
+  };
   return String(n).replace(/[-0-9]/g, (c) => map[c] ?? c);
 }

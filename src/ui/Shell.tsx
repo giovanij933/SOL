@@ -85,7 +85,11 @@ function Clock() {
 }
 
 const MODES: { id: CameraMode; label: string; hint: string }[] = [
-  { id: 'orbit', label: 'Orbit', hint: 'Camera follows the body; view fixed against the stars (1)' },
+  {
+    id: 'orbit',
+    label: 'Orbit',
+    hint: 'Camera follows the body; view fixed against the stars (1)',
+  },
   { id: 'track', label: 'Track', hint: 'Keeps the Sun-facing side steady as the body orbits (2)' },
   { id: 'lock', label: 'Lock', hint: 'Turns with the surface, like hovering over one spot (3)' },
 ];
@@ -104,7 +108,11 @@ function Toolbar() {
     const nav = navRef.current;
     if (!nav) return;
     const root = document.documentElement;
-    const publish = () => root.style.setProperty('--toolbar-bottom', `${Math.ceil(nav.getBoundingClientRect().bottom)}px`);
+    const publish = () =>
+      root.style.setProperty(
+        '--toolbar-bottom',
+        `${Math.ceil(nav.getBoundingClientRect().bottom)}px`,
+      );
     const ro = new ResizeObserver(publish);
     ro.observe(nav);
     publish();
@@ -115,7 +123,11 @@ function Toolbar() {
   }, []);
   return (
     <nav className="toolbar" aria-label="View" data-chrome ref={navRef}>
-      <button type="button" className="tool glass" onClick={() => actions.setPanel(app.store, 'search', true)}>
+      <button
+        type="button"
+        className="tool glass"
+        onClick={() => actions.setPanel(app.store, 'search', true)}
+      >
         <Icon name="search" />
         <span>Search</span>
         <kbd className="kbd">⌘K</kbd>
@@ -129,7 +141,11 @@ function Toolbar() {
             aria-checked={scaleMode === s}
             className={scaleMode === s ? 'is-on' : undefined}
             onClick={() => app.setScaleMode(s)}
-            title={s === 'true' ? 'Real sizes and distances (S)' : 'Bodies enlarged so they stay visible (S)'}
+            title={
+              s === 'true'
+                ? 'Real sizes and distances (S)'
+                : 'Bodies enlarged so they stay visible (S)'
+            }
           >
             {s === 'true' ? 'True scale' : 'Readable'}
           </button>
@@ -184,7 +200,12 @@ function Toolbar() {
           type="button"
           onClick={() =>
             actions.updateSettings(app.store, {
-              distanceUnit: settings.distanceUnit === 'auto' ? 'au' : settings.distanceUnit === 'au' ? 'km' : 'auto',
+              distanceUnit:
+                settings.distanceUnit === 'auto'
+                  ? 'au'
+                  : settings.distanceUnit === 'au'
+                    ? 'km'
+                    : 'auto',
             })
           }
           title="Distance unit: auto / AU / km"
@@ -193,18 +214,27 @@ function Toolbar() {
         </button>
       </div>
       {!infoOpen && (
-        <button type="button" className="tool glass" onClick={() => actions.setPanel(app.store, 'info', true)}>
+        <button
+          type="button"
+          className="tool glass"
+          onClick={() => actions.setPanel(app.store, 'info', true)}
+        >
           <Icon name="info" />
           <span>Info</span>
         </button>
       )}
-      <button type="button" className="tool glass icon-only" onClick={() => actions.togglePanel(app.store, 'help')}>
+      <button
+        type="button"
+        className="tool glass icon-only"
+        onClick={() => actions.togglePanel(app.store, 'help')}
+      >
         <Icon name="help" />
         <span className="sr-only">Keyboard shortcuts</span>
       </button>
       {renderer && (
         <span className="renderer-badge mono" title="Rendering backend and depth strategy">
-          {renderer.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} · {renderer.depth === 'reversed-z' ? 'reversed-Z' : 'log depth'}
+          {renderer.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} ·{' '}
+          {renderer.depth === 'reversed-z' ? 'reversed-Z' : 'log depth'}
         </span>
       )}
     </nav>
@@ -240,11 +270,21 @@ function Hud() {
 function Help() {
   const app = useApp();
   return (
-    <div className="search-backdrop" onPointerDown={(e) => e.target === e.currentTarget && actions.setPanel(app.store, 'help', false)}>
+    <div
+      className="search-backdrop"
+      onPointerDown={(e) =>
+        e.target === e.currentTarget && actions.setPanel(app.store, 'help', false)
+      }
+    >
       <div className="help glass" role="dialog" aria-modal="true" aria-labelledby="help-title">
         <header className="info-head">
           <h2 id="help-title">Controls</h2>
-          <button type="button" className="icon-btn" onClick={() => actions.setPanel(app.store, 'help', false)} autoFocus>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => actions.setPanel(app.store, 'help', false)}
+            autoFocus
+          >
             <Icon name="close" />
             <span className="sr-only">Close</span>
           </button>
@@ -272,12 +312,13 @@ function Help() {
             bodies: Minor Planet Center and JPL elements.
           </p>
           <p>
-            Surface maps: <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>{' '}
-            (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and NASA / USGS / JPL
-            (public domain), resized for the web. Stars: derived from the{' '}
-            <a href="https://github.com/astronexus/HYG-Database">HYG Database</a> v4.1 by David Nash (
-            <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). Type: IBM Plex
-            (SIL OFL 1.1).
+            Surface maps:{' '}
+            <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (
+            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and NASA / USGS /
+            JPL (public domain), resized for the web. Stars: derived from the{' '}
+            <a href="https://github.com/astronexus/HYG-Database">HYG Database</a> v4.1 by David Nash
+            (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). Type: IBM
+            Plex (SIL OFL 1.1).
           </p>
         </section>
       </div>

@@ -54,7 +54,12 @@ export function TimeBar() {
         <Icon name="reverse" />
         <span className="sr-only">Reverse time</span>
       </button>
-      <button type="button" className="tb-btn" onClick={() => app.clock.stepRate(-1)} title="Slower (,)">
+      <button
+        type="button"
+        className="tb-btn"
+        onClick={() => app.clock.stepRate(-1)}
+        title="Slower (,)"
+      >
         <Icon name="slower" />
         <span className="sr-only">Slower</span>
       </button>
@@ -67,11 +72,19 @@ export function TimeBar() {
         <Icon name={clock.paused ? 'play' : 'pause'} size={20} />
         <span className="sr-only">{clock.paused ? 'Play' : 'Pause'}</span>
       </button>
-      <button type="button" className="tb-btn" onClick={() => app.clock.stepRate(1)} title="Faster (.)">
+      <button
+        type="button"
+        className="tb-btn"
+        onClick={() => app.clock.stepRate(1)}
+        title="Faster (.)"
+      >
         <Icon name="faster" />
         <span className="sr-only">Faster</span>
       </button>
-      <span className={`tb-rate mono${reversed || Math.abs(clock.rate) > 1 ? ' is-warn' : ''}`} aria-live="polite">
+      <span
+        className={`tb-rate mono${reversed || Math.abs(clock.rate) > 1 ? ' is-warn' : ''}`}
+        aria-live="polite"
+      >
         {rateLabel}
       </span>
       <span className="tb-sep" aria-hidden="true" />

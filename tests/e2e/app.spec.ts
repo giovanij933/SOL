@@ -11,14 +11,18 @@ test.use({ viewport: { width: 1280, height: 800 } });
 
 const state = (page: Page) => page.evaluate(() => window.__orrery!.store.getState());
 
-test('boots on WebGL 2 at the requested time, focused on Earth, without errors', async ({ page }) => {
+test('boots on WebGL 2 at the requested time, focused on Earth, without errors', async ({
+  page,
+}) => {
   const app = await openApp(page, `?gl=1&${T}`);
   const s = await state(page);
   expect(s.fatal).toBeNull();
   expect(s.renderer).toEqual({ backend: 'webgl2', depth: 'reversed-z' });
   expect(s.focus).toBe('earth');
   await expect(page.locator('.clock-date')).toHaveText('2026-12-05');
-  await expect(page.getByRole('complementary').getByRole('heading', { name: 'Earth' })).toBeVisible();
+  await expect(
+    page.getByRole('complementary').getByRole('heading', { name: 'Earth' }),
+  ).toBeVisible();
   await expect(page.getByText('WebGL 2 · reversed-Z')).toBeVisible();
   await waitFrames(page, 5);
   expectNoProblems(app);
@@ -50,7 +54,9 @@ test('Ctrl+K search flies to a body', async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect.poll(async () => (await state(page)).focus).toBe('saturn');
   await expect.poll(async () => (await state(page)).flying).toBe(false);
-  await expect(page.getByRole('complementary').getByRole('heading', { name: 'Saturn' })).toBeVisible();
+  await expect(
+    page.getByRole('complementary').getByRole('heading', { name: 'Saturn' }),
+  ).toBeVisible();
   expectNoProblems(app);
 });
 
@@ -107,9 +113,13 @@ test('time controls: pause, faster, jump to a date, back to now', async ({ page 
 test('keyboard: camera modes, scale, help', async ({ page }) => {
   await openApp(page, `?gl=1&${T}`);
   await page.keyboard.press('3');
-  await expect.poll(async () => ((await state(page)) as unknown as { cameraMode: string }).cameraMode).toBe('lock');
+  await expect
+    .poll(async () => ((await state(page)) as unknown as { cameraMode: string }).cameraMode)
+    .toBe('lock');
   await page.keyboard.press('s');
-  await expect.poll(async () => ((await state(page)) as unknown as { scaleMode: string }).scaleMode).toBe('true');
+  await expect
+    .poll(async () => ((await state(page)) as unknown as { scaleMode: string }).scaleMode)
+    .toBe('true');
   await page.keyboard.press('?');
   const help = page.getByRole('dialog', { name: 'Controls' });
   await expect(help).toBeVisible();

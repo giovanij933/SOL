@@ -61,7 +61,10 @@ export class SpriteBatch {
   ) {
     const g = new InstancedBufferGeometry();
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+    g.setAttribute(
+      'position',
+      new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3),
+    );
     this.positions = new Float32Array(capacity * 3);
     this.styles = new Float32Array(capacity * 4);
     this.posAttr = new InstancedBufferAttribute(this.positions, 3);

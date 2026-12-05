@@ -9,7 +9,15 @@
  */
 
 import { expect, test, type Page } from '@playwright/test';
-import { clearScreen, decode, expectNoProblems, horizonRow, openApp, standOnSurface, waitFrames } from './helpers';
+import {
+  clearScreen,
+  decode,
+  expectNoProblems,
+  horizonRow,
+  openApp,
+  standOnSurface,
+  waitFrames,
+} from './helpers';
 
 const VIEW = { width: 1200, height: 800 };
 const T = 't=2026-12-05T13:00:00Z';
@@ -28,7 +36,12 @@ async function horizonOverFrames(page: Page): Promise<number[]> {
     expect(h.columns, 'horizon found in most sampled columns').toBeGreaterThan(150);
     rows.push(region.y + h.mean);
   }
-  test.info().annotations.push({ type: 'horizon rows (px)', description: rows.map((r) => r.toFixed(4)).join(', ') });
+  test
+    .info()
+    .annotations.push({
+      type: 'horizon rows (px)',
+      description: rows.map((r) => r.toFixed(4)).join(', '),
+    });
   return rows;
 }
 
@@ -38,7 +51,9 @@ for (const depth of ['reversed-z', 'logarithmic'] as const) {
   test.describe(`precision, ${depth} depth`, () => {
     test('1 m above Earth: the horizon holds still while Earth moves 30 km/s', async ({ page }) => {
       const app = await openApp(page, `?gl=1&${T}&focus=earth${depthQuery}`);
-      expect(await page.evaluate(() => window.__orrery!.store.getState().renderer?.depth)).toBe(depth);
+      expect(await page.evaluate(() => window.__orrery!.store.getState().renderer?.depth)).toBe(
+        depth,
+      );
       await clearScreen(page);
       await standOnSurface(page, 'earth');
       await waitFrames(page, 6);
@@ -66,7 +81,9 @@ for (const depth of ['reversed-z', 'logarithmic'] as const) {
     test('100 AU out: orbits and planets are drawn and stay still', async ({ page }) => {
       const app = await openApp(page, `?gl=1&${T}&focus=sun${depthQuery}`);
       await clearScreen(page, { orbits: true });
-      await page.evaluate(() => window.__orrery!.camera.setView({ altitudeKm: 1.496e10, elDeg: 30, azDeg: -100 }));
+      await page.evaluate(() =>
+        window.__orrery!.camera.setView({ altitudeKm: 1.496e10, elDeg: 30, azDeg: -100 }),
+      );
       await waitFrames(page, 8);
       const region = { x: 200, y: 150, w: 800, h: 500 };
       const frames = [];

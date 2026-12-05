@@ -45,7 +45,13 @@ export class LabelLayer {
     private readonly scale: ScaleModel,
     onPick: (id: string) => void,
   ) {
-    this.projected = world.bodies.map(() => ({ x: 0, y: 0, depth: -1, diskPx: 0, onScreen: false }));
+    this.projected = world.bodies.map(() => ({
+      x: 0,
+      y: 0,
+      depth: -1,
+      diskPx: 0,
+      onScreen: false,
+    }));
     for (const body of world.bodies) {
       if (!body.renderable) continue;
       const el = document.createElement('button');
@@ -115,10 +121,13 @@ export class LabelLayer {
   update(focusId: string, visible: boolean): void {
     const placed: [number, number, number, number][] = [...this.obstacles];
     const focus = this.world.has(focusId) ? this.world.get(focusId) : null;
-    const order = [...this.labels].sort((a, b) => this.priority(b.body, focus) - this.priority(a.body, focus));
+    const order = [...this.labels].sort(
+      (a, b) => this.priority(b.body, focus) - this.priority(a.body, focus),
+    );
     for (const lab of order) {
       const p = this.projected[lab.body.index]!;
-      let show = visible && p.onScreen && !this.occluded(lab.body) && !this.crowded(lab.body, focus);
+      let show =
+        visible && p.onScreen && !this.occluded(lab.body) && !this.crowded(lab.body, focus);
       let x = 0;
       let y = 0;
       if (show) {
@@ -133,8 +142,16 @@ export class LabelLayer {
         ];
         show = false;
         for (const [cx, cy] of candidates) {
-          const rect: [number, number, number, number] = [cx, cy, cx + lab.width, cy + LABEL_HEIGHT];
-          if (placed.some((q) => rect[0] < q[2] && rect[2] > q[0] && rect[1] < q[3] && rect[3] > q[1])) continue;
+          const rect: [number, number, number, number] = [
+            cx,
+            cy,
+            cx + lab.width,
+            cy + LABEL_HEIGHT,
+          ];
+          if (
+            placed.some((q) => rect[0] < q[2] && rect[2] > q[0] && rect[1] < q[3] && rect[3] > q[1])
+          )
+            continue;
           placed.push(rect);
           x = cx;
           y = cy;

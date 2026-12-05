@@ -45,15 +45,22 @@ export class Engine {
     // A lost GPU device (driver reset, GPU process crash, a phone reclaiming memory in the
     // background) makes every later call fail: stop drawing at once and report it, instead
     // of erroring per frame. three reports WebGL context loss and most WebGPU losses...
-    renderer.onDeviceLost = (lostInfo: { api: string; message: string; reason?: string | null }) => {
-      this.markLost(`${lostInfo.api}: ${lostInfo.message}${lostInfo.reason ? ` (${lostInfo.reason})` : ''}`);
+    renderer.onDeviceLost = (lostInfo: {
+      api: string;
+      message: string;
+      reason?: string | null;
+    }) => {
+      this.markLost(
+        `${lostInfo.api}: ${lostInfo.message}${lostInfo.reason ? ` (${lostInfo.reason})` : ''}`,
+      );
     };
     // ...but not reason 'destroyed', which it assumes came from its own dispose(). Browsers
     // destroy devices themselves too: Chrome does when it cannot present WebGPU to the page
     // (e.g. a Vulkan device beside a GL compositor), right after the first frame. So watch
     // the device directly, and ignore only the loss our own dispose() causes.
-    const device = (renderer.backend as { device?: { lost: Promise<{ reason: string; message: string }> } | null })
-      .device;
+    const device = (
+      renderer.backend as { device?: { lost: Promise<{ reason: string; message: string }> } | null }
+    ).device;
     void device?.lost.then((i) => {
       if (!this.disposing) this.markLost(`WebGPU: ${i.message} (${i.reason})`);
     });

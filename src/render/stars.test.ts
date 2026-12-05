@@ -21,7 +21,9 @@ interface NameEntry {
   index: number;
 }
 const names = (
-  JSON.parse(readFileSync(new URL('../../public/data/star-names.json', import.meta.url), 'utf8')) as {
+  JSON.parse(
+    readFileSync(new URL('../../public/data/star-names.json', import.meta.url), 'utf8'),
+  ) as {
     names: NameEntry[];
   }
 ).names;
@@ -29,7 +31,8 @@ const names = (
 /** Angle between two directions, arcseconds (haversine: exact near the poles). */
 function separationArcsec(ra1: number, dec1: number, ra2: number, dec2: number): number {
   const h =
-    Math.sin((dec2 - dec1) / 2) ** 2 + Math.cos(dec1) * Math.cos(dec2) * Math.sin((ra2 - ra1) / 2) ** 2;
+    Math.sin((dec2 - dec1) / 2) ** 2 +
+    Math.cos(dec1) * Math.cos(dec2) * Math.sin((ra2 - ra1) / 2) ** 2;
   return 2 * Math.asin(Math.sqrt(h)) * DEG * 3600;
 }
 
@@ -43,7 +46,8 @@ describe('star catalogue', () => {
   it('decodes the naked-eye tier, brightest first', () => {
     const stars = load(0);
     expect(stars.length).toBeGreaterThan(8000);
-    for (let i = 1; i < stars.length; i++) expect(stars[i]!.vmag).toBeGreaterThanOrEqual(stars[i - 1]!.vmag);
+    for (let i = 1; i < stars.length; i++)
+      expect(stars[i]!.vmag).toBeGreaterThanOrEqual(stars[i - 1]!.vmag);
     expect(stars.at(-1)!.vmag).toBeLessThanOrEqual(6.5 + 0.025);
   });
 

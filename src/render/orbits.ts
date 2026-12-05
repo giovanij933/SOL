@@ -7,7 +7,16 @@
  * at any zoom; the body's exact current position is inserted as a vertex.
  */
 
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, Line, Vector3 } from 'three';
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DynamicDrawUsage,
+  Group,
+  Line,
+  Vector3,
+} from 'three';
 import { LineBasicNodeMaterial } from 'three/webgpu';
 import { attribute, uniform, vec4 } from 'three/tsl';
 import type { CameraPose } from '@/sim/camera';
@@ -124,7 +133,9 @@ export class OrbitLayer {
       const family = this.inFamily(path);
       // Orbits outside the focused family appear only once the camera has zoomed out to their
       // scale; close to a planet they would cut across the whole sky.
-      const context = family ? 1 : smoothstep(0.04, 0.3, pose.targetDistanceKm / Math.max(rNow, 1e-9));
+      const context = family
+        ? 1
+        : smoothstep(0.04, 0.3, pose.targetDistanceKm / Math.max(rNow, 1e-9));
       if (sizePx < 6 || context <= 0) {
         it.line.visible = false;
         continue;
@@ -135,7 +146,8 @@ export class OrbitLayer {
       // Near-radial paths (near-parabolic comets, interstellar objects) are drawn as their
       // perihelion hairpin: away from the Sun they are straight lines that would spoke out
       // across the whole view. A focused body shows its whole path.
-      const reach = b.id !== this.focusId && isNearRadial(path) ? HAIRPIN_REACH * path.minRadiusKm : Infinity;
+      const reach =
+        b.id !== this.focusId && isNearRadial(path) ? HAIRPIN_REACH * path.minRadiusKm : Infinity;
 
       const dtNow = tdb.jd1 - path.anchor.jd1 + (tdb.jd2 - path.anchor.jd2);
       const span = path.spanDays;

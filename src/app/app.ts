@@ -20,7 +20,14 @@ import { createAppStore, type AppStore, type CameraMode, type ScaleMode } from '
 import { World } from '@/sim/world';
 import { Engine, type EngineOptions } from '@/render/engine';
 import { SceneRenderer } from '@/render/scene';
-import { formatDateTime, formatDistance, formatLightTime, formatMagnitude, formatSpeed, sig } from '@/ui/format';
+import {
+  formatDateTime,
+  formatDistance,
+  formatLightTime,
+  formatMagnitude,
+  formatSpeed,
+  sig,
+} from '@/ui/format';
 import { Telemetry } from './telemetry';
 
 export interface StartOptions extends EngineOptions {
@@ -150,7 +157,11 @@ export class OrreryApp {
     return this.starting;
   }
 
-  private async startOnce(viewport: HTMLElement, labelLayer: HTMLElement, opts: StartOptions): Promise<void> {
+  private async startOnce(
+    viewport: HTMLElement,
+    labelLayer: HTMLElement,
+    opts: StartOptions,
+  ): Promise<void> {
     this.viewport = viewport;
     this.labelLayer = labelLayer;
     this.opts = opts;
@@ -223,7 +234,8 @@ export class OrreryApp {
     void lost.dispose();
     if (this.losses.length > 3) {
       this.store.setState({
-        fatal: 'The graphics device keeps stopping (driver resets or memory pressure). Reload the page to try again.',
+        fatal:
+          'The graphics device keeps stopping (driver resets or memory pressure). Reload the page to try again.',
       });
       return;
     }
@@ -310,7 +322,8 @@ export class OrreryApp {
     // Animate the true ↔ readable blend (log-space, smootherstep over 1.2 s).
     if (this.scaleT < 1) {
       this.scaleT = Math.min(1, this.scaleT + dt / 1.2);
-      const e = this.scaleT * this.scaleT * this.scaleT * (this.scaleT * (this.scaleT * 6 - 15) + 10);
+      const e =
+        this.scaleT * this.scaleT * this.scaleT * (this.scaleT * (this.scaleT * 6 - 15) + 10);
       this.scale.beta = this.scaleFrom + (this.scaleTo - this.scaleFrom) * e;
     }
     const prev = this.camera.pose;
@@ -344,7 +357,12 @@ export class OrreryApp {
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       const pad = 4;
-      rects.push([r.left - v.left - pad, r.top - v.top - pad, r.right - v.left + pad, r.bottom - v.top + pad]);
+      rects.push([
+        r.left - v.left - pad,
+        r.top - v.top - pad,
+        r.right - v.left + pad,
+        r.bottom - v.top + pad,
+      ]);
     }
     this.scene.labels.obstacles = rects;
   }
@@ -372,7 +390,9 @@ export class OrreryApp {
     const parent = b.parent;
     t.set(
       'hud-speed',
-      parent && parent.available ? formatSpeed(this.world.relativeSpeedKmS(b.id, parent.id), units) : '—',
+      parent && parent.available
+        ? formatSpeed(this.world.relativeSpeedKmS(b.id, parent.id), units)
+        : '—',
     );
     t.set('hud-speed-ref', parent ? `rel. ${parent.body.name}` : '');
     const S = this.scale.radiusScale[b.index]!;
@@ -384,11 +404,20 @@ export class OrreryApp {
     if (earth && b !== earth) {
       const dE = this.world.distanceKm(b.id, 'earth');
       t.set('info-dist-earth', formatDistance(dE, units, settings.distanceUnit));
-      t.set('info-dist-earth-alt', dE >= 1e7 ? formatDistance(dE, units, 'km') : `${sig(dE / AU_KM, 4)} AU`);
+      t.set(
+        'info-dist-earth-alt',
+        dE >= 1e7 ? formatDistance(dE, units, 'km') : `${sig(dE / AU_KM, 4)} AU`,
+      );
       t.set('info-light-earth', formatLightTime(dE));
       t.set('info-mag-earth', sun ? formatMagnitude(apparentMagnitude(b, sun, earth.state)) : '—');
     } else {
-      for (const k of ['info-dist-earth', 'info-dist-earth-alt', 'info-light-earth', 'info-mag-earth']) t.set(k, '—');
+      for (const k of [
+        'info-dist-earth',
+        'info-dist-earth-alt',
+        'info-light-earth',
+        'info-mag-earth',
+      ])
+        t.set(k, '—');
     }
     if (sun && b !== sun) {
       const dS = this.world.distanceKm(b.id, 'sun');
