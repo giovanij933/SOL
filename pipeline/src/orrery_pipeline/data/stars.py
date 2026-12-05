@@ -21,6 +21,13 @@ Format (version 1, struct of arrays, all little-endian, documented in ARCHITECTU
                u32[N] HYG id (to join names and future Gaia cross-matches)
 
 Plus ``public/data/star-names.json``: proper names of the stars in the binaries.
+
+Positions are corrected on the way in. HYG v4.1 moved the Hipparcos stars from the catalogue
+epoch J1991.25 to J2000.0 with α += μα*·Δt, leaving out the 1/cos δ (its declinations are
+moved correctly). Against Yale BSC5 J2000 places the HYG right ascensions are off by exactly
+μα*·Δt·(1/cos δ − 1): 15″ on the sky for ε Ind, 13″ for μ Cas, 0.4″ (30″ in α) for Polaris.
+:func:`j2000_ra` puts the missing term back. Stars without a Hipparcos number (94 Gliese
+companions to V = 8, positions from other catalogues) are left as they are.
 """
 
 from __future__ import annotations
@@ -37,6 +44,19 @@ from ..paths import PUBLIC_DATA_DIR, RAW_DIR
 HYG = RAW_DIR / "hygdata_v41.csv"
 TIERS: tuple[tuple[float, float], ...] = ((-30.0, 6.5), (6.5, 8.0))
 DEFAULT_BV = 0.65  # solar-type colour when the catalogue has none
+#: Hipparcos catalogue epoch J1991.25 to J2000.0, Julian years.
+HIPPARCOS_TO_J2000_YR = 8.75
+
+
+def j2000_ra(ra: float, dec: float, pm_ra_rad_yr: float) -> float:
+    """HYG's right ascension of a Hipparcos star with the 1/cos δ restored (radians).
+
+    ``pm_ra_rad_yr`` is μα* = μα·cos δ, as HYG's ``pmrarad`` column gives it.
+    """
+    cos_dec = math.cos(dec)
+    if cos_dec < 1e-9:
+        return ra
+    return ra + pm_ra_rad_yr * HIPPARCOS_TO_J2000_YR * (1 / cos_dec - 1)
 
 
 @dataclass(frozen=True)
@@ -58,11 +78,14 @@ def read_hyg(path: Path = HYG) -> list[Star]:
             if row["proper"] == "Sol" or not row["mag"]:
                 continue
             ci = row["ci"].strip()
+            ra, dec = float(row["rarad"]), float(row["decrad"])
+            if row["hip"].strip() and row["pmrarad"].strip():
+                ra = j2000_ra(ra, dec, float(row["pmrarad"]))
             stars.append(
                 Star(
                     hyg_id=int(row["id"]),
-                    ra=float(row["rarad"]),
-                    dec=float(row["decrad"]),
+                    ra=ra,
+                    dec=dec,
                     pm_ra=float(row["pmra"] or 0.0),
                     pm_dec=float(row["pmdec"] or 0.0),
                     vmag=float(row["mag"]),

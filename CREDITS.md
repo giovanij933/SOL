@@ -25,6 +25,11 @@ Textures are resized and re-encoded by `pipeline/src/orrery_pipeline/data/textur
 They are distributed under the same licence,
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
+Changes from the original: converted to a compact binary format, limited to V ≤ 8, and the
+right ascensions of the Hipparcos stars corrected. HYG v4.1 moved them from the Hipparcos
+epoch (J1991.25) to J2000 without the 1/cos δ factor, which put them up to 15″ from their
+J2000 places; the pipeline restores it (`pipeline/src/orrery_pipeline/data/stars.py`).
+
 ### Ephemerides and theories
 
 | What                                     | By                                                                    | Licence                                       |

@@ -285,7 +285,10 @@ def from_stellarium(
     spec: StellariumSpec, cp: configparser.ConfigParser, eph: Ephemeris
 ) -> dict[str, Any]:
     sec = cp[spec.section]
-    f = lambda k: float(sec[k])  # noqa: E731
+
+    def f(key: str) -> float:
+        return float(sec[key])
+
     epoch = f("orbit_Epoch")
     e = f("orbit_Eccentricity")
     inc, node, peri = (

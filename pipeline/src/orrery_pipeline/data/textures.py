@@ -35,8 +35,12 @@ class TextureSpec:
     note: str = ""
 
 
-def _sss(key: str, file: str, widths: tuple[int, ...] = (1024, 2048), note: str = "") -> TextureSpec:
-    return TextureSpec(key, SSS / file, widths, f"solarsystemscope.com/textures ({file})", SSS_LICENSE, note)
+def _sss(
+    key: str, file: str, widths: tuple[int, ...] = (1024, 2048), note: str = ""
+) -> TextureSpec:
+    return TextureSpec(
+        key, SSS / file, widths, f"solarsystemscope.com/textures ({file})", SSS_LICENSE, note
+    )
 
 
 def _nasa(key: str, file: str, widths: tuple[int, ...] = (1024,)) -> TextureSpec:
