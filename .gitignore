@@ -1,0 +1,19 @@
+node_modules
+dist
+dev-dist
+coverage
+playwright-report
+test-results
+*.tsbuildinfo
+.DS_Store
+.env*
+!.env.example
+# Python
+pipeline/.venv
+__pycache__/
+*.pyc
+.mypy_cache
+.pytest_cache
+.ruff_cache
+# Large raw inputs fetched by scripts/fetch-assets (never committed)
+.cache/

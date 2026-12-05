@@ -1,0 +1,24 @@
+"""Generate every reference fixture under tests/fixtures/."""
+
+from __future__ import annotations
+
+import importlib
+
+STEPS = {
+    "erfa": "orrery_pipeline.fixtures.erfa_fixtures",
+    "horizons": "orrery_pipeline.fixtures.horizons_parse",
+    "de440": "orrery_pipeline.fixtures.de440_vectors",
+    "usno": "orrery_pipeline.fixtures.usno",
+    "eclipses": "orrery_pipeline.fixtures.eclipses",
+    "moons": "orrery_pipeline.fixtures.moons_reference",
+}
+
+
+def main(only: list[str] | None = None, force: bool = False) -> int:
+    del force
+    for name, module in STEPS.items():
+        if only and name not in only:
+            continue
+        print(f"== fixtures: {name}")
+        importlib.import_module(module).main()
+    return 0

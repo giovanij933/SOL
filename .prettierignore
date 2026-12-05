@@ -1,0 +1,8 @@
+dist
+dev-dist
+public/data
+public/textures
+pipeline/.venv
+tests/fixtures
+pnpm-lock.yaml
+src/**/generated

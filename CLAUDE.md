@@ -1,0 +1,78 @@
+# CLAUDE.md — handoff for AI sessions
+
+Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
+[ARCHITECTURE.md](ARCHITECTURE.md) (module map, how to add a body or a feature).
+[PLAN.md](PLAN.md) and [docs/adr/](docs/adr/) explain why things are the way they are.
+
+## Commands
+
+| Task                          | Command                                                               |
+| ----------------------------- | --------------------------------------------------------------------- |
+| Install                       | `pnpm install`                                                        |
+| Dev server                    | `pnpm dev`                                                            |
+| All checks (CI equivalent)    | `pnpm check` (typecheck + lint + test)                                |
+| Unit + accuracy tests         | `pnpm test`                                                           |
+| Accuracy tests only           | `pnpm test:accuracy`                                                  |
+| Print measured errors         | `ACCURACY_REPORT=1 pnpm vitest run tests/accuracy --reporter=verbose` |
+| Visual / e2e tests            | `pnpm test:e2e`                                                       |
+| Production build              | `pnpm build` then `pnpm preview`                                      |
+| Pipeline: fetch raw data      | `cd pipeline && uv run orrery-pipeline fetch`                         |
+| Pipeline: regenerate tables   | `cd pipeline && uv run orrery-pipeline tables`                        |
+| Pipeline: regenerate fixtures | `cd pipeline && uv run orrery-pipeline fixtures`                      |
+| Pipeline tests                | `cd pipeline && uv run pytest`                                        |
+
+## Invariants — never break these
+
+1. **Positions are float64 on the CPU, in kilometres, ICRF axes.** Never store a world
+   position in a `Float32Array`, a three.js `Vector3` that lives across frames, or a GPU
+   buffer. The GPU only sees positions relative to the camera (floating origin), computed
+   in float64 and rounded once.
+2. **Time is a two-part Julian date** (`JulianDate {jd1, jd2}`) carried as an `Instant`.
+   Never collapse to a single float for anything but display or low-precision models. TT is
+   the internal scale; UTC is for I/O only; TDB feeds ephemerides.
+3. **`src/core` and `src/ephemeris` are pure**: no DOM, no three.js, no React, no `sim`.
+   ESLint enforces this. They must run in a Web Worker and in Node tests.
+4. **Accuracy tolerances live in `tests/accuracy/tolerances.ts`**, each with a
+   justification and the measured maximum. Never loosen one to make a test pass without
+   writing down why next to the number. Never hard-code outputs to make a test pass.
+5. **Fixtures are generated, never hand-edited.** They come from the pipeline
+   (`pipeline/src/orrery_pipeline/fixtures/`) from primary sources (ERFA, JPL DE440,
+   Horizons, USNO, NASA eclipse catalogues). Regenerate rather than patch.
+6. **Generated TypeScript (`src/**/generated/`) is never edited by hand.** Change the
+   generator and rerun it.
+7. **Bodies are data.** Adding a moon or comet means adding catalogue data, not code. Every
+   physical number in the catalogue carries a `source`; unverified values carry
+   `"provisional": true` (ADR-0007).
+8. **No per-frame React renders.** The render loop and simulation state live outside React;
+   the UI subscribes to the store with selectors and throttles; per-frame telemetry is
+   written to the DOM directly (ADR-0005).
+9. **No runtime network dependencies.** No backend, no API keys. Data ships as static files
+   produced by the pipeline.
+
+## Conventions
+
+- TypeScript strict with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
+  Import with the `@/` alias for `src/`.
+- Units are in names where ambiguous: `distKm`, `altDeg`, `rateRadPerDay`. Angles are
+  radians unless the name says `Deg`.
+- Matrices are row-major 3×3 tuples with SOFA conventions (`rotX/rotY/rotZ` rotate the
+  _frame_). `chain(a, b, c)` applies `c` first.
+- Conventional commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`, `perf:`, `refactor:`).
+  Update CHANGELOG.md under "Unreleased" for user-visible changes.
+- Python: `uv`, typed (`mypy --strict`), `ruff`, `pytest`. The pipeline never runs in the
+  browser; it writes static files to `public/data/`, fixtures to `tests/fixtures/` and
+  tables to `src/**/generated/`.
+
+## Gotchas
+
+- The sandbox this project was started in could not reach JPL/IERS/USNO directly; data was
+  fetched from mirrors pinned by commit (see `pipeline/src/orrery_pipeline/manifest.py`).
+  Some mirror files are mislabelled (e.g. `8k_earth_specular_map.tif` is a JPEG): detect
+  formats by content.
+- Horizons planet _centres_ differ from DE440 _barycentres_ by up to ~430 km (Saturn) and
+  show a constant ~118 km offset for Mars (Horizons' mar097 chain). Barycentre tests use
+  DE440 directly; centre tests have their own tolerances.
+- astronomy-engine uses its own ΔT unless told otherwise; the baseline provider installs
+  ours with `Astronomy.SetDeltaTFunction`.
+- three.js `reversedDepthBuffer` needs `EXT_clip_control` on WebGL2; without it the
+  renderer falls back to a logarithmic depth buffer.
