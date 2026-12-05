@@ -46,12 +46,10 @@ test('planets are drawn at their projected ephemeris positions', async ({ page }
     }
     const cx = sx / sum;
     const cy = sy / sum;
-    test
-      .info()
-      .annotations.push({
-        type: id,
-        description: `projected (${p.x.toFixed(1)}, ${p.y.toFixed(1)}), drawn (${cx.toFixed(1)}, ${cy.toFixed(1)})`,
-      });
+    test.info().annotations.push({
+      type: id,
+      description: `projected (${p.x.toFixed(1)}, ${p.y.toFixed(1)}), drawn (${cx.toFixed(1)}, ${cy.toFixed(1)})`,
+    });
     expect(Math.hypot(cx - p.x, cy - p.y), `${id} drawn where projected`).toBeLessThan(0.75);
   }
   expectNoProblems(app);

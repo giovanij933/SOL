@@ -36,12 +36,10 @@ async function horizonOverFrames(page: Page): Promise<number[]> {
     expect(h.columns, 'horizon found in most sampled columns').toBeGreaterThan(150);
     rows.push(region.y + h.mean);
   }
-  test
-    .info()
-    .annotations.push({
-      type: 'horizon rows (px)',
-      description: rows.map((r) => r.toFixed(4)).join(', '),
-    });
+  test.info().annotations.push({
+    type: 'horizon rows (px)',
+    description: rows.map((r) => r.toFixed(4)).join(', '),
+  });
   return rows;
 }
 

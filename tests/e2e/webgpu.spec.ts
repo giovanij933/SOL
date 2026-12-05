@@ -51,12 +51,10 @@ test('@webgpu 1 m above Earth: the horizon holds still', async ({ page }) => {
     expect(h.columns).toBeGreaterThan(120);
     rows.push(region.y + h.mean);
   }
-  test
-    .info()
-    .annotations.push({
-      type: 'horizon rows (px)',
-      description: rows.map((r) => r.toFixed(4)).join(', '),
-    });
+  test.info().annotations.push({
+    type: 'horizon rows (px)',
+    description: rows.map((r) => r.toFixed(4)).join(', '),
+  });
   expect(Math.max(...rows) - Math.min(...rows)).toBeLessThan(0.1);
   expect(Math.abs(rows[0]! - VIEW.height / 2)).toBeLessThan(4);
   expectNoProblems(app);
