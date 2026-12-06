@@ -65,6 +65,8 @@ export interface DebugApp {
     points: { magnitude: Float64Array };
     textures: { loadedWidth(key: string): number };
     glare: { enabled: boolean; state: GlareState };
+    /** The minor-planet belts (render/belts.ts). */
+    belts: { count: number; group: { visible: boolean } };
     /** Eclipse shadows (sim/shadows.ts), recomputed every frame. */
     shadows: {
       /** Switched off, no body shadows another. */
@@ -80,7 +82,11 @@ export interface DebugApp {
       centreLight: Float64Array;
     };
   } | null;
-  clock: { pause(): void };
+  clock: {
+    pause(): void;
+    /** The simulated instant; `tt` is a two-part Julian date. */
+    instant: { tt: { jd1: number; jd2: number } };
+  };
 }
 
 /** A body as the tests read it (a structural subset of BodyRuntime). */
@@ -160,21 +166,35 @@ export async function settleExposure(
   });
 }
 
-/** Hide every panel and the labels, so only the scene is on screen. */
+/**
+ * Hide every panel and the labels, so only the scene is on screen; the belts too unless asked
+ * for (tests that measure bodies from afar would find their dots in the way).
+ */
 export async function clearScreen(
   page: Page,
-  opts: { labels?: boolean; orbits?: boolean; stars?: boolean } = {},
+  opts: { labels?: boolean; orbits?: boolean; stars?: boolean; belts?: boolean } = {},
 ): Promise<void> {
   await page.evaluate(
-    ({ labels, orbits, stars }) => {
+    ({ labels, orbits, stars, belts }) => {
       const a = window.__orrery!;
       const s = a.store.getState();
       a.store.setState({
         panels: { info: false, search: false, help: false },
-        settings: { ...s.settings, showLabels: labels, showOrbits: orbits, showStars: stars },
+        settings: {
+          ...s.settings,
+          showLabels: labels,
+          showOrbits: orbits,
+          showStars: stars,
+          showBelts: belts,
+        },
       });
     },
-    { labels: opts.labels ?? false, orbits: opts.orbits ?? true, stars: opts.stars ?? true },
+    {
+      labels: opts.labels ?? false,
+      orbits: opts.orbits ?? true,
+      stars: opts.stars ?? true,
+      belts: opts.belts ?? false,
+    },
   );
 }
 

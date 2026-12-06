@@ -58,6 +58,70 @@ const PSF_CUT = 0.003;
 /** Magnitude batches: sprites dimmer than this gain are not drawn. */
 const MIN_GAIN = 0.004;
 
+/** Per-sprite shading: where, what colour, how large. */
+export interface SpriteShading {
+  /** Camera-relative centre, render frame, km (vertex stage). */
+  readonly centre: Node<'vec3'>;
+  /** Linear RGB times brightness (fragment stage). */
+  readonly color: Node<'vec3'>;
+  /** Core radius in CSS px, 0 to hide the sprite (vertex stage). */
+  readonly radiusPx: Node<'float'>;
+}
+
+/** One quad per instance, corners at (±1, ±1): the sprites' geometry, before instancing. */
+export function spriteQuads(): InstancedBufferGeometry {
+  const g = new InstancedBufferGeometry();
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.setAttribute(
+    'position',
+    new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3),
+  );
+  return g;
+}
+
+/**
+ * The sprites' material: a Gaussian PSF on a screen-aligned quad about `centre`, additive,
+ * depth-tested and never written (see the module comment). `viewport` is in CSS pixels.
+ */
+export function spriteMaterial(
+  shading: SpriteShading,
+  viewport: { value: Vector2 } & Node<'vec2'>,
+  depth: DepthMode,
+  opts: { sky?: boolean; mask: 'clear' | 'keep' },
+): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial();
+  m.transparent = true;
+  m.depthWrite = false;
+  m.depthTest = true;
+  overlayBlending(m, opts.mask);
+  const viewPos = cameraViewMatrix.mul(vec4(shading.centre, 1));
+  const vViewZ = varying(viewPos.z);
+  const sky = opts.sky === true;
+  // Far plane in NDC: 0 with reversed-Z; with logarithmic depth the depthNode decides.
+  const farZ = depth === 'reversed-z' ? 1e-20 : 0;
+  m.vertexNode = Fn(() => {
+    const clip = cameraProjectionMatrix.mul(viewPos);
+    const w = clip.w;
+    const ndc = clip.xyz.div(w);
+    const halfPx = shading.radiusPx.mul(EXTENT);
+    const offset = positionGeometry.xy.mul(halfPx).mul(2).div(viewport);
+    // Behind the camera (w ≤ 0): push outside the clip volume rather than mirror.
+    const z = select(w.greaterThan(0), sky ? float(farZ) : ndc.z, float(-2));
+    return vec4(ndc.xy.add(offset), z, 1);
+  })();
+  m.colorNode = Fn(() => {
+    const r = length(positionGeometry.xy).mul(EXTENT);
+    const psf = exp(r.mul(r).mul(-0.5).mul(float(PSF_SHARPNESS)));
+    // The quad's corners: nothing to add, and no square hole in the meter's mask.
+    Discard(psf.lessThan(PSF_CUT));
+    return vec4(shading.color.mul(psf), overlayAlpha(opts.mask));
+  })();
+  if (depth === 'logarithmic') {
+    m.depthNode = sky ? float(1) : viewZToLogarithmicDepth(vViewZ, cameraNear, cameraFar);
+  }
+  return m;
+}
+
 export class SpriteBatch {
   readonly mesh: Mesh;
   readonly positions: Float32Array;
@@ -81,12 +145,7 @@ export class SpriteBatch {
       mask: 'clear' | 'keep';
     },
   ) {
-    const g = new InstancedBufferGeometry();
-    g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute(
-      'position',
-      new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3),
-    );
+    const g = spriteQuads();
     this.positions = new Float32Array(capacity * 3);
     this.styles = new Float32Array(capacity * 4);
     this.posAttr = new InstancedBufferAttribute(this.positions, 3);
@@ -99,12 +158,6 @@ export class SpriteBatch {
     g.setAttribute('iStyle', this.styleAttr);
     g.instanceCount = capacity;
     this.geometry = g;
-
-    const m = new MeshBasicNodeMaterial();
-    m.transparent = true;
-    m.depthWrite = false;
-    m.depthTest = true;
-    overlayBlending(m, opts.mask);
 
     const iPos = attribute('iPos', 'vec3');
     const iStyle = attribute('iStyle', 'vec4');
@@ -126,32 +179,12 @@ export class SpriteBatch {
       gain = select(drawn, g, float(0));
       radiusPx = select(drawn, r, float(0));
     }
-    const vGain = varying(gain);
-    const viewPos = cameraViewMatrix.mul(vec4(iPos, 1));
-    const vViewZ = varying(viewPos.z);
-    const sky = opts.sky === true;
-    // Far plane in NDC: 0 with reversed-Z; with logarithmic depth the depthNode decides.
-    const farZ = depth === 'reversed-z' ? 1e-20 : 0;
-    m.vertexNode = Fn(() => {
-      const clip = cameraProjectionMatrix.mul(viewPos);
-      const w = clip.w;
-      const ndc = clip.xyz.div(w);
-      const halfPx = radiusPx.mul(EXTENT);
-      const offset = positionGeometry.xy.mul(halfPx).mul(2).div(this.viewport);
-      // Behind the camera (w ≤ 0): push outside the clip volume rather than mirror.
-      const z = select(w.greaterThan(0), sky ? float(farZ) : ndc.z, float(-2));
-      return vec4(ndc.xy.add(offset), z, 1);
-    })();
-    m.colorNode = Fn(() => {
-      const r = length(positionGeometry.xy).mul(EXTENT);
-      const psf = exp(r.mul(r).mul(-0.5).mul(float(PSF_SHARPNESS)));
-      // The quad's corners: nothing to add, and no square hole in the meter's mask.
-      Discard(psf.lessThan(PSF_CUT));
-      return vec4(iStyle.xyz.mul(vGain).mul(psf), overlayAlpha(opts.mask));
-    })();
-    if (depth === 'logarithmic') {
-      m.depthNode = sky ? float(1) : viewZToLogarithmicDepth(vViewZ, cameraNear, cameraFar);
-    }
+    const m = spriteMaterial(
+      { centre: iPos, color: iStyle.xyz.mul(varying(gain)), radiusPx },
+      this.viewport,
+      depth,
+      opts,
+    );
     this.mesh = new Mesh(g, m);
     this.mesh.name = opts.name;
     this.mesh.frustumCulled = false;

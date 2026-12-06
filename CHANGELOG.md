@@ -7,6 +7,23 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added — M2 Visual fidelity (in progress)
 
+- **The asteroid and Kuiper belts**: 150,000 minor planets from Lowell Observatory's
+  astorb catalogue (the 2013-07-27 snapshot), each moved along its own orbit on the GPU.
+  - The largest well-determined orbits are shipped in two tiers, 30,000 and 120,000. They
+    are fetched the first time the view pulls back from a body. `B` or the toolbar's
+    Belts button toggles them.
+  - The resonances show: the Kirkwood gaps, the Hildas, and Jupiter's Trojans in their
+    two swarms. Dots are tinted by orbit class. A crowded class dims as the view pulls
+    back, so the main belt stays a belt at 100 au while the sparse Kuiper belt stays
+    visible.
+  - Checked against JPL: Ceres, Pallas, Juno and Vesta within 1.4° up to 13 years from the
+    elements' epoch; Pluto's dot within 146″ up to 10 years. The Trojans keep to their
+    swarms from 1900 to 2100.
+  - The GPU computes in float32. A test simulates its arithmetic: within 17,000 km of the
+    float64 result over 1900–2100, 2,000 km today. End-to-end tests on WebGL 2 and WebGPU
+    find every isolated dot within 0.05 px of its predicted position.
+  - The shader computes its own sines and cosines. The software renderer's are off by
+    2 × 10⁻⁴, which would put dots up to 2 px out.
 - **Eclipse shadows**, umbra and penumbra, from every body onto every other: the Moon's on
   Earth and Earth's on the Moon, the Galilean moons' on Jupiter and Jupiter's on them,
   Titan's on Saturn.

@@ -15,35 +15,36 @@ Dependencies point downward only. ESLint enforces the rules marked ✱.
    │
  ui/             React components (toolbar, info panel, search, time bar, help)
  render/         three.js: engine, ray-traced bodies, rings and atmospheres, eclipse shadows,
-                 sprites, orbits, stars, labels
+                 sprites, orbits, minor-planet belts, stars, labels
    │
  sim/            clock, world state, camera, readable scale, shadow plan, orbit sampling, store
    │
  catalog/        body data (JSON + zod schema) → ephemeris assembly
  ephemeris/  ✱   providers behind one interface, composite router
    │
- core/       ✱   time scales, frames, math, optics: pure functions, no DOM
+ core/       ✱   time scales, frames, math, optics, belts: pure functions, no DOM
 ```
 
 ✱ `core/` and `ephemeris/` import nothing from three.js, React, the DOM, `sim/`, `render/`
 or `ui/`, so they run unchanged in a Web Worker and in Node tests. No file under `src/`
 (tests aside) may use Node built-ins.
 
-| Path              | What it is                                                                                                                                                                                                                                 |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/core/time`   | Two-part Julian dates, calendar, UTC ↔ TAI ↔ TT ↔ TDB, ΔT, `Instant`                                                                                                                                                                       |
-| `src/core/frames` | Precession–nutation (IAU 2006/2000B), sidereal time, ecliptic, topocentric, aberration, IAU rotation models                                                                                                                                |
-| `src/core/math`   | `vec3`, row-major `mat3` (SOFA conventions), angles, root finding, Chebyshev                                                                                                                                                               |
-| `src/core/optics` | Plain-math twins of shaders, tested in Node: rings (`rings.ts`), atmospheric scattering (`atmosphere.ts`), sun glint (`ocean.ts`), the Sun seen past bodies and air (`eclipse.ts`), eclipse shadows' table and occulter test (`shadow.ts`) |
-| `src/ephemeris`   | `EphemerisProvider` interface, providers (tiers B, M, K), composite router, frames                                                                                                                                                         |
-| `src/catalog`     | `data/*.json` bodies with sources, zod `schema.ts`, `createEphemeris(catalog)`                                                                                                                                                             |
-| `src/sim`         | `clock`, `world` (float64 state of every body), `camera`, `scale` (readable scale), `shadows` (which bodies shadow which, light-time corrected), `orbits` (path sampling, in a worker), `store` (zustand)                                  |
-| `src/render`      | `engine` (renderer bootstrap, device loss), `postprocess` + `hdr` (HDR and exposure), `scene` (one frame), body layers, `rings`, `atmosphere`, `eclipseOptics` (shadows in the shaders), `orbits`, `stars`, `labels`, `textures`           |
-| `src/app`         | `OrreryApp` (frame loop, recovery), `input` (pointer, keys), `telemetry` (DOM writes)                                                                                                                                                      |
-| `src/ui`          | React UI; never re-renders per frame                                                                                                                                                                                                       |
-| `pipeline/`       | Python (uv): fetches raw data, writes tables, fixtures and static data                                                                                                                                                                     |
-| `tests/accuracy`  | Accuracy tests against fixtures, with `tolerances.ts`                                                                                                                                                                                      |
-| `tests/e2e`       | Playwright: precision, placement, controls, device loss, rings, sky and eclipse shadows against their twins, exposure, glare, WebGPU                                                                                                       |
+| Path              | What it is                                                                                                                                                                                                                                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/core/time`   | Two-part Julian dates, calendar, UTC ↔ TAI ↔ TT ↔ TDB, ΔT, `Instant`                                                                                                                                                                                                                                                                        |
+| `src/core/frames` | Precession–nutation (IAU 2006/2000B), sidereal time, ecliptic, topocentric, aberration, IAU rotation models                                                                                                                                                                                                                                 |
+| `src/core/math`   | `vec3`, row-major `mat3` (SOFA conventions), angles, root finding, Chebyshev, `sinCos32` (the shaders' polynomial sine and cosine, as float32 computes them)                                                                                                                                                                                |
+| `src/core/optics` | Plain-math twins of shaders, tested in Node: rings (`rings.ts`), atmospheric scattering (`atmosphere.ts`), sun glint (`ocean.ts`), the Sun seen past bodies and air (`eclipse.ts`), eclipse shadows' table and occulter test (`shadow.ts`)                                                                                                  |
+| `src/core/belts`  | The belt files (`format.ts`), the twin of the belt shader's two-body motion (`propagate.ts`), each orbit class's crowding (`density.ts`)                                                                                                                                                                                                    |
+| `src/ephemeris`   | `EphemerisProvider` interface, providers (tiers B, M, K), composite router, frames                                                                                                                                                                                                                                                          |
+| `src/catalog`     | `data/*.json` bodies with sources, zod `schema.ts`, `createEphemeris(catalog)`                                                                                                                                                                                                                                                              |
+| `src/sim`         | `clock`, `world` (float64 state of every body), `camera`, `scale` (readable scale), `shadows` (which bodies shadow which, light-time corrected), `orbits` (path sampling, in a worker), `store` (zustand)                                                                                                                                   |
+| `src/render`      | `engine` (renderer bootstrap, device loss), `postprocess` + `hdr` (HDR and exposure), `scene` (one frame), body layers, `rings`, `atmosphere`, `eclipseOptics` (shadows in the shaders), `orbits`, `belts` (minor-planet belts moved on the GPU), `tslMath` (shader functions independent of the platform's), `stars`, `labels`, `textures` |
+| `src/app`         | `OrreryApp` (frame loop, recovery), `input` (pointer, keys), `telemetry` (DOM writes)                                                                                                                                                                                                                                                       |
+| `src/ui`          | React UI; never re-renders per frame                                                                                                                                                                                                                                                                                                        |
+| `pipeline/`       | Python (uv): fetches raw data, writes tables, fixtures and static data                                                                                                                                                                                                                                                                      |
+| `tests/accuracy`  | Accuracy tests against fixtures, with `tolerances.ts`                                                                                                                                                                                                                                                                                       |
+| `tests/e2e`       | Playwright: precision, placement, controls, device loss, rings, sky, eclipse shadows and belt dots against their twins, exposure, glare, WebGPU                                                                                                                                                                                             |
 
 ## One frame
 
@@ -92,6 +93,18 @@ The claim: no jitter or z-fighting from 1 m above a surface to 100 AU out. How:
 - **Depth.** Reversed-Z with a float depth buffer on WebGPU, and on WebGL2 with
   `EXT_clip_control`; otherwise a logarithmic depth buffer (`?depth=log` forces it). Far
   plane 10¹⁵ km; near plane half the distance to the nearest displayed surface, at least 1 mm.
+
+**One exception: the belts' dots** (ADR-0012). The 150,000 minor planets are moved on the
+GPU, from orbital elements uploaded once, by a vertex shader that solves Kepler's equation
+in float32. The heliocentric position this forms is added to the Sun's camera-relative
+position, which is float64 rounded once. Float32 puts a dot within 2,000 km of the float64
+twin (`core/belts/propagate.ts`) at 2026 for the main belt, and within 17,000 km anywhere in
+1900–2100. The two-body method's own error is 10⁶–10⁷ km. Dots stay steady to a pixel until
+the camera is within about 30,000 km of one. The shader computes its sines and cosines by
+polynomial (`render/tslMath.ts`). The platform's own can be off by 2 × 10⁻⁴, which is
+10⁵ km at the main belt. A unit test simulates the shader's float32 arithmetic step by step
+over 1900–2100. An end-to-end test finds every isolated dot within 0.05 px of its
+projection.
 
 Proof, in `tests/e2e/precision.spec.ts` (both depth modes) and `webgpu.spec.ts`: standing
 1 m above Earth with time running (Earth moves 30 km/s) the horizon moves less than 0.1 px
@@ -213,6 +226,18 @@ via Stellarium, with epoch and provenance).
   orbit). Open and near-parabolic arcs are sampled in true anomaly with times from Kepler's
   second law. Near-radial paths are drawn as their perihelion hairpin, fading out by five
   perihelion distances, except for the focused body.
+- **Belts** (`belts.ts`; twin `core/belts/propagate.ts`; ADR-0012): 150,000 minor planets
+  from astorb, each a sprite moved on the GPU by its two-body orbit. The vertex shader
+  turns the time since the epoch, passed as a multiple of 4,096 days plus the rest, into a
+  mean anomaly in [−π, π]. It then solves Kepler's equation from Mikkola's starter with
+  two Newton steps, rotates the orbit into the ecliptic, and adds the Sun's camera-relative
+  position.
+  - Display values, tinted by orbit class and brightened a little for large bodies.
+  - A crowded class dims as crowding^−0.8. The crowding is dots per square pixel from
+    `core/belts/density.ts` and the pixel's size at the dot. This keeps the main belt a
+    belt at 100 au while the sparse Kuiper belt keeps full-brightness dots.
+  - Faded out as the camera's target comes nearer than 0.5 au, and gone by 0.05 au.
+  - Fetched once a view would show them; `B` or the toolbar toggles them.
 - **Stars** (`stars.ts`): HYG v4.1 to V = 8, in two tiers, propagated by proper motion.
 - **Labels** (`labels.ts`): DOM buttons placed greedily in priority order; also picking.
 
@@ -232,7 +257,7 @@ React state.
 | `scripts/fetch-assets`     | raw inputs in `.cache/raw/` (gitignored), primary sources first, then mirrors pinned by commit; provenance and SHA-256 in `.cache/raw/fetch-log.json` |
 | `orrery-pipeline tables`   | `src/**/generated/`: nutation series, leap seconds, ΔT, moon-theory coefficients, small-body elements                                                 |
 | `orrery-pipeline fixtures` | `tests/fixtures/`: ERFA, DE440, Horizons, USNO, eclipse and C-reference fixtures                                                                      |
-| `orrery-pipeline data`     | `public/data/`: star catalogue and names                                                                                                              |
+| `orrery-pipeline data`     | `public/data/`: star catalogue and names, minor-planet belts                                                                                          |
 | `orrery-pipeline textures` | `public/textures/`: resized textures and `manifest.json` (source, licence)                                                                            |
 
 From the same raw inputs the outputs are byte-for-byte reproducible.
@@ -261,14 +286,40 @@ Little-endian, struct of arrays; tier 0 is V ≤ 6.5 (loaded first), tier 1 is 6
 `pipeline/src/orrery_pipeline/data/stars.py`; the decoder `src/render/stars.ts`; both are
 tested against the shipped files.
 
+### Belt format (`public/data/belts-{0,1}.bin`)
+
+Little-endian, struct of arrays laid out as the vertex attributes (the app uploads views of
+the file without copying). Tier 0 holds the 30,000 brightest well-determined orbits by
+absolute magnitude H; tier 1 holds the next 120,000. Elements are astorb's osculating
+elements at one epoch, heliocentric, ecliptic and equinox of J2000.
+
+| Offset | Type    | Field                                                                          |
+| ------ | ------- | ------------------------------------------------------------------------------ |
+| 0      | 4 bytes | magic `ORBL`                                                                   |
+| 4      | u16     | version = 1                                                                    |
+| 6      | u16     | reserved                                                                       |
+| 8      | u32     | count N                                                                        |
+| 12     | u32     | reserved                                                                       |
+| 16     | f64     | epoch of osculation, Julian date (TT)                                          |
+| 24     | f32[N]  | semi-major axis a, au                                                          |
+|        | u16[4N] | per orbit: e·65535, i/π·65535, Ω and ω in steps of 2π/65536 (20″)              |
+|        | u16[2N] | per orbit: M at the epoch in steps of 2π/65536, then `(H + 2)·8 << 8 \| class` |
+
+Classes, in code order: main belt, near-Earth, Hilda, Jupiter Trojan, Centaur,
+trans-Neptunian, other (definitions in `pipeline/src/orrery_pipeline/data/belts.py`). The
+attributes are read as unsigned normalised integers, so the shader sees unit floats. The
+encoder is `belts.py` and the decoder `src/core/belts/format.ts`; both are tested against
+the shipped files and against a reference of six numbered bodies
+(`tests/fixtures/belts/reference.json`).
+
 ## Tests
 
-| Suite      | Command              | What it proves                                                                                                                                                                                                                     |
-| ---------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit       | `pnpm test`          | maths, clock, camera, scale, orbit sampling, formatting, star format, the optics twins (rings, sky, glint, eclipses, the shadow table)                                                                                             |
-| Accuracy   | `pnpm test:accuracy` | time, frames and every ephemeris tier against ERFA, DE440, Horizons; eclipse shadows against NASA's catalogues (1901–2100)                                                                                                         |
-| Pipeline   | `uv run pytest`      | parsers, star encoding and the HYG correction, fetch provenance                                                                                                                                                                    |
-| End-to-end | `pnpm test:e2e`      | no jitter (1 m, 100 AU), placement, controls, device loss, rings, sky and eclipse shadows against their twins, exposure (Sun metering, stars by day and night, Neptune vs Earth, disk light vs magnitude), the Sun's glare, WebGPU |
+| Suite      | Command              | What it proves                                                                                                                                                                                                                                |
+| ---------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit       | `pnpm test`          | maths, clock, camera, scale, orbit sampling, formatting, star and belt formats, the optics twins (rings, sky, glint, eclipses, the shadow table), the belt twin and the belt shader's float32 arithmetic                                      |
+| Accuracy   | `pnpm test:accuracy` | time, frames and every ephemeris tier against ERFA, DE440, Horizons; eclipse shadows against NASA's catalogues (1901–2100); belt dots against Horizons and DE440                                                                              |
+| Pipeline   | `uv run pytest`      | parsers, star and belt encoding, the HYG correction, fetch provenance                                                                                                                                                                         |
+| End-to-end | `pnpm test:e2e`      | no jitter (1 m, 100 AU), placement, controls, device loss, rings, sky, eclipse shadows and belt dots against their twins, exposure (Sun metering, stars by day and night, Neptune vs Earth, disk light vs magnitude), the Sun's glare, WebGPU |
 
 Fixtures are generated, never edited. Tolerances live in one file, each with its
 justification and measured maximum; loosening one requires writing down why.
@@ -289,6 +340,11 @@ the schema test catches missing fields. If it needs a texture, add it to
 `pipeline/src/orrery_pipeline/tables/small_bodies.py` (Horizons file or Stellarium/MPC
 section), run `orrery-pipeline tables`, and add a Horizons comparison to the K-tier
 accuracy tests if you have one.
+
+**Refresh the belts.** `scripts/fetch-assets --force` fetches astorb.dat; then run
+`orrery-pipeline data` and `orrery-pipeline fixtures`. The belts' accuracy bounds in
+`tests/accuracy/tolerances.ts` are measured from the 2013 epoch: newer elements shift
+them, so re-measure them and write down the new values.
 
 **Add a URL option.** Parse it in `src/main.tsx` into `InitialState` or `StartOptions`,
 handle it in `OrreryApp`, and cover it in `tests/e2e/app.spec.ts`.

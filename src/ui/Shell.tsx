@@ -187,6 +187,15 @@ function Toolbar() {
         </button>
         <button
           type="button"
+          aria-pressed={settings.showBelts}
+          className={settings.showBelts ? 'is-on' : undefined}
+          onClick={() => actions.updateSettings(app.store, { showBelts: !settings.showBelts })}
+          title="Asteroid and Kuiper belts (B)"
+        >
+          Belts
+        </button>
+        <button
+          type="button"
           onClick={() =>
             actions.updateSettings(app.store, {
               unitSystem: settings.unitSystem === 'metric' ? 'imperial' : 'metric',
@@ -309,7 +318,9 @@ function Help() {
             Planets and the Moon: astronomy-engine (Don Cross, MIT), checked against JPL DE440 and
             Horizons. Moons of Mars, Saturn and Uranus: Lainey et al. 2007, TASS 1.7 and GUST86, in
             Johannes Gajdosik’s compilations (MIT). Rotation: IAU WGCCRE 2015. Comets and small
-            bodies: Minor Planet Center and JPL elements.
+            bodies: Minor Planet Center and JPL elements. Belts: astorb.dat by Dr. Edward Bowell,
+            Lowell Observatory (funded by NASA grant NAG5-4741 and the Lowell Observatory
+            endowment).
           </p>
           <p>
             Surface maps:{' '}

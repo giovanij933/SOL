@@ -22,6 +22,8 @@ export interface Settings {
   readonly showOrbits: boolean;
   readonly showLabels: boolean;
   readonly showStars: boolean;
+  /** The asteroid belt, Trojans, Hildas and the Kuiper belt as dots. */
+  readonly showBelts: boolean;
 }
 
 export interface RendererInfo {
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showOrbits: true,
   showLabels: true,
   showStars: true,
+  showBelts: true,
 };
 
 export type AppStore = StoreApi<AppState>;

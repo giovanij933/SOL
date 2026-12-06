@@ -27,7 +27,10 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
 1. **Positions are float64 on the CPU, in kilometres, ICRF axes.** Never store a world
    position in a `Float32Array`, a three.js `Vector3` that lives across frames, or a GPU
    buffer. The GPU only sees positions relative to the camera (floating origin), computed
-   in float64 and rounded once.
+   in float64 and rounded once. One documented exception: the minor-planet belts
+   (ADR-0012) move 150,000 dots on the GPU in float32 from orbital elements, within a
+   bound that `tests/unit/belts.test.ts` checks. Nothing else may follow that pattern
+   without an ADR of its own.
 2. **Time is a two-part Julian date** (`JulianDate {jd1, jd2}`) carried as an `Instant`.
    Never collapse to a single float for anything but display or low-precision models. TT is
    the internal scale; UTC is for I/O only; TDB feeds ephemerides.
@@ -90,6 +93,13 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   wait for it with `settleExposure()` (tests/e2e/helpers.ts): it adapts over about a
   second, and a frame compared mid-way differs everywhere. To isolate one effect, compare
   frames with it and without: `scene.glare.enabled`, `scene.shadows.enabled`.
+- GPUs' own `sin`, `cos` and other transcendental functions vary: SwiftShader's sin is
+  off by 1.9 × 10⁻⁴, and WGSL allows 4.9 × 10⁻⁴. A shader whose output a test compares with
+  a float64 twin at sub-pixel level uses `sinCos` from `render/tslMath.ts` (a polynomial
+  good to 8 × 10⁻⁸), whose float32 twin is `core/math/sinCos32.ts`.
+- e2e tests that measure pixels hide the interface (`hideInterface`): the bars' translucent
+  panels blur what lies beneath them. `clearScreen` hides the belts unless asked: from afar
+  their dots crowd any body being measured.
 - Lighting and shadows use true positions and sizes whatever the display scale
   (`render/sunlight.ts`, `sim/shadows.ts`): a shaded point is mapped back to true km by
   1/S. Anything new that depends on where the Sun or another body really is must do the

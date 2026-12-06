@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from . import stars
+from . import belts, stars
 
 STEPS: dict[str, Callable[[], None]] = {
     "stars": stars.main,
+    "belts": belts.main,
 }
 
 

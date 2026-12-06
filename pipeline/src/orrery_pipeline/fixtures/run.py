@@ -11,6 +11,7 @@ STEPS = {
     "usno": "orrery_pipeline.fixtures.usno",
     "eclipses": "orrery_pipeline.fixtures.eclipses",
     "moons": "orrery_pipeline.fixtures.moons_reference",
+    "belts": "orrery_pipeline.fixtures.belts_reference",
 }
 
 

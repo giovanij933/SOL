@@ -161,7 +161,7 @@ SOURCES: tuple[Source, ...] = (
             f"{GH}/jwshaffstall/asteroid-orbit-3d-webgl/{ASTORB_WEBGL}/astorb/astorb.dat.gz",
         ),
         license="Lowell Observatory astorb (free use with acknowledgement; NASA-funded)",
-        description="Lowell Observatory Asteroid Orbital Elements Database (~1.4 M orbits)",
+        description="Lowell Observatory Asteroid Orbital Elements Database (Lowell's live file, ~1.4 M orbits; the pinned mirror is the 2013-07-27 snapshot, 623,669 orbits, which the shipped belts use)",
     ),
     Source(
         name="astorb.txt",

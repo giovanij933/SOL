@@ -3,8 +3,8 @@
  *
  * Order per frame: eclipse shadows (sim/shadows.ts) → exposure (postprocess.ts) → body
  * points (photometry, disk sizes) → bodies, rings and atmospheres (ray-traced) → orbits →
- * labels (DOM) → camera matrices → the Sun's place for the meter → draw. Everything
- * positional is camera-relative.
+ * belts → labels (DOM) → camera matrices → the Sun's place for the meter → draw.
+ * Everything positional is camera-relative.
  */
 
 import { Quaternion, Vector3 } from 'three';
@@ -17,7 +17,9 @@ import type { World } from '@/sim/world';
 import type { Vec3 } from '@/core/math/vec3';
 import type { Instant } from '@/core/time';
 import { darkExposure, pointMagnitudeShift } from '@/sim/exposure';
+import { decodeBelt } from '@/core/belts';
 import { AtmosphereLayer } from './atmosphere';
+import { BeltLayer, beltFade } from './belts';
 import { BodyLayer } from './bodies';
 import { BodyPointLayer } from './bodyPoints';
 import type { Engine } from './engine';
@@ -51,6 +53,8 @@ export class SceneRenderer {
   readonly atmospheres: AtmosphereLayer;
   readonly points: BodyPointLayer;
   readonly orbits: OrbitLayer;
+  /** The minor-planet belts, loaded the first time they are shown. */
+  readonly belts: BeltLayer;
   readonly stars: StarLayer;
   readonly labels: LabelLayer;
   readonly glare: GlareLayer;
@@ -58,6 +62,7 @@ export class SceneRenderer {
   readonly shadows: ShadowPlan;
   readonly textures: TextureStore;
   private cssHeight = 1;
+  private beltsRequested = false;
   private readonly sunView = new Vector3();
   private readonly inverseView = new Quaternion();
   private readonly magnifiedDirs = Array.from({ length: MAX_MAGNIFIED }, () => new Vector3());
@@ -74,6 +79,7 @@ export class SceneRenderer {
     this.atmospheres = new AtmosphereLayer(d.world, d.scale, depth, textures, this.shadows);
     this.points = new BodyPointLayer(d.world, d.scale, depth, this.shadows);
     this.orbits = new OrbitLayer(d.sampler, d.scale);
+    this.belts = new BeltLayer(depth);
     this.stars = new StarLayer(45_000, depth);
     this.labels = new LabelLayer(d.labelContainer, d.world, d.scale, d.onPick);
     this.glare = new GlareLayer(d.world, d.scale);
@@ -84,6 +90,7 @@ export class SceneRenderer {
       this.atmospheres.group,
       this.rings.group,
       this.orbits.group,
+      this.belts.group,
       this.points.batch.mesh,
     );
     d.engine.hdr.setOverlay(this.glare.node);
@@ -108,11 +115,25 @@ export class SceneRenderer {
     }
   }
 
+  /** Load the belt tiers in order, the brightest orbits first. */
+  async loadBelts(): Promise<void> {
+    for (const tier of [0, 1]) {
+      try {
+        const res = await fetch(`${this.d.baseUrl}data/belts-${tier}.bin`);
+        if (!res.ok) continue;
+        this.belts.add(decodeBelt(await res.arrayBuffer()));
+      } catch {
+        // Offline before the first cache fill: no belts, nothing else breaks.
+      }
+    }
+  }
+
   resize(cssWidth: number, cssHeight: number, dpr: number): void {
     this.cssHeight = cssHeight;
     this.d.engine.setSize(cssWidth, cssHeight, dpr);
     this.points.batch.setViewport(cssWidth, cssHeight);
     this.stars.batch.setViewport(cssWidth, cssHeight);
+    this.belts.setViewport(cssWidth, cssHeight);
     this.glare.setViewport(cssWidth, cssHeight);
     this.labels.setViewport(cssWidth, cssHeight);
   }
@@ -133,6 +154,17 @@ export class SceneRenderer {
     this.atmospheres.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
     this.orbits.focusId = focusId;
     this.orbits.update(pose, instant, this.cssHeight, settings.showOrbits);
+    // Fetched once they would show (2.4 MB): most visits never leave a planet's side.
+    if (settings.showBelts && !this.beltsRequested && beltFade(pose.targetDistanceKm) > 0) {
+      this.beltsRequested = true;
+      void this.loadBelts();
+    }
+    this.belts.update(
+      pose,
+      instant.tt,
+      sun?.available ? position(sun.state) : null,
+      settings.showBelts,
+    );
     this.stars.batch.mesh.visible = settings.showStars;
     this.labels.project(pose, this.points.diskPx);
     this.labels.update(focusId, settings.showLabels);
@@ -252,10 +284,15 @@ export class SceneRenderer {
       this.atmospheres.group,
       this.rings.group,
       this.orbits.group,
+      this.belts.group,
       this.points.batch.mesh,
     );
     this.d.engine.hdr.setOverlay(null);
     this.labels.dispose();
     this.textures.dispose();
   }
+}
+
+function position(state: Float64Array): Vec3 {
+  return [state[0]!, state[1]!, state[2]!];
 }

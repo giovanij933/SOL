@@ -38,6 +38,20 @@ right ascensions of the Hipparcos stars corrected. HYG v4.1 moved them from the 
 epoch (J1991.25) to J2000 without the 1/cos δ factor, which put them up to 15″ from their
 J2000 places; the pipeline restores it (`pipeline/src/orrery_pipeline/data/stars.py`).
 
+### Minor-planet belts
+
+`public/data/belts-0.bin` and `belts-1.bin` hold the orbits of 150 000 asteroids, Trojans,
+Hildas, Centaurs and trans-Neptunian objects from **astorb.dat**, the Lowell Observatory
+Asteroid Orbital Elements Database by Dr. Edward Bowell (snapshot of 2013-07-27, via the
+mirror in [asteroid-orbit-3d-webgl](https://github.com/jwshaffstall/asteroid-orbit-3d-webgl)).
+The research and computing needed to generate astorb.dat were funded principally by NASA
+grant NAG5-4741, and in part by the Lowell Observatory endowment; it may be freely used,
+copied and transmitted with this attribution.
+
+Changes from the original: the brightest well-determined orbits only, minus the bodies the
+catalogue draws itself, quantised to a compact binary format
+(`pipeline/src/orrery_pipeline/data/belts.py`).
+
 ### Ephemerides and theories
 
 | What                                                                                 | By                                                                                                                                                                | Licence                                                |
@@ -51,6 +65,8 @@ J2000 places; the pipeline restores it (`pipeline/src/orrery_pipeline/data/stars
 | Two-body elements of comets and small bodies                                         | [Minor Planet Center](https://minorplanetcenter.net/) (via Stellarium's `ssystem_minor.ini`, numbers only) and [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) | MPC: free use with acknowledgement; JPL: public domain |
 | Rotation models                                                                      | IAU WGCCRE (Archinal et al. 2018, Celest. Mech. Dyn. Astron. 130:22)                                                                                              | Published reference                                    |
 | GMs, DE440                                                                           | JPL (Park et al. 2021, AJ 161:105)                                                                                                                                | Public domain                                          |
+| Kepler's equation's starting value, in the belts' shader                             | S. Mikkola (1987, Celest. Mech. 40, 329)                                                                                                                          | Published method                                       |
+| Polynomial sine and cosine, in the belts' shader                                     | Coefficients of `sinf` and `cosf` from S. L. Moshier's Cephes Math Library; range reduction after W. J. Cody & W. Waite (1980)                                    | Cephes: "may be used freely"                           |
 
 The three moon theories were compiled into C by Johannes Gajdosik; Orrery's TypeScript
 ports keep his notice:

@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M2 Visual fidelity in progress (Saturn's rings, Earth, HDR, the Sun's glare, eclipse shadows done) · next: belts, comet tails, label decluttering, then the hero-view review
+## Status: M2 Visual fidelity in progress (Saturn's rings, Earth, HDR, the Sun's glare, eclipse shadows, belts done) · next: comet tails, label decluttering, then the hero-view review
 
 ### M1 exit criteria
 
@@ -17,17 +17,17 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-06)
 
-- Vitest: 295 tests in 23 files (unit + accuracy + optics twins).
-- Pipeline (pytest): 30 tests; ruff and mypy --strict clean.
-- Playwright: 36 tests (29 on WebGL 2, 7 on WebGPU), 11.9 minutes on 2 workers; the two
-  1 m-above-Earth precision tests take 2.5 minutes each on the software renderer.
+- Vitest: 320 tests in 27 files (unit + accuracy + optics twins).
+- Pipeline (pytest): 48 tests; ruff and mypy --strict clean.
+- Playwright: 40 tests (32 on WebGL 2, 8 on WebGPU), 14.9 minutes on 2 workers; the two
+  1 m-above-Earth precision tests take 2.5 to 3 minutes each on the software renderer.
 
 ## Done
 
 - **Recon** — current stable versions checked (2026-12-05) and recorded in ADR-0001/0004.
   Data sources (61) fetched into `.cache/raw/` (gitignored) via pinned mirrors; manifest in
   `pipeline/src/orrery_pipeline/manifest.py`.
-- **PLAN.md + ADRs 0001–0011**, with implementation notes on 0001, 0002 and 0008.
+- **PLAN.md + ADRs 0001–0012**, with implementation notes on 0001, 0002 and 0008.
 - **Toolchain** — pnpm, Vite 8, TypeScript 6 (strict), ESLint 10 with layer rules, Prettier
   (checked), Vitest 5, Playwright 1.63; Python pipeline with uv, ruff, mypy --strict.
 - **core/** — time scales, ΔT, frames, math. Verified against ERFA.
@@ -176,12 +176,34 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
     and total phases.
   - Not done, and why: atmospheres for Venus, Mars and Titan are moved past v1
     (ROADMAP.md, Cuts).
+- **Minor-planet belts** (`render/belts.ts`; twin `core/belts/`; data
+  `pipeline/.../data/belts.py`; ADR-0012).
+  - 150,000 orbits from astorb's 2013-07-27 snapshot, moved on the GPU by two-body motion,
+    in two tiers fetched once a view would show them.
+  - Dots are tinted by class and dim where their class crowds. Screenshots reviewed from
+    1 au inside the belt to 700 au, face-on, oblique and edge-on: the main belt stays a
+    belt, the Trojans are in their swarms, and the Kuiper belt shows at 100 au.
+  - Evidence:
+    - accuracy against Horizons and DE440 (Ceres, Pallas, Juno, Vesta 1.42° within 13 y;
+      Bennu 0.59°; Pluto 146″ within 10 y; Trojan swarms within 12.6° of L4 and L5,
+      1900–2100);
+    - the twin equals the K tier's propagator to 10⁻¹⁰;
+    - the shader's float32 arithmetic, simulated step by step, stays within 17,024 km of
+      the twin over 1900–2100;
+    - `tests/e2e/belts.spec.ts`: every isolated dot drawn within 0.05 px of the twin's
+      projection (mean 0.015 px, worst 0.044 px) from 9 au and from inside the belt, on
+      WebGL 2 and WebGPU.
+  - Found on the way: SwiftShader's sin and cos are off by 1.9 × 10⁻⁴, which put dots up
+    to 2 px out. The shader now uses its own polynomial (`render/tslMath.ts`, good to
+    8 × 10⁻⁸). Carrying the mean anomaly in [−π, π] cut the worst float32 error, Sedna's
+    near perihelion, from 206,000 km to within the 17,024 km bound that holds for every
+    orbit.
 
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Belts (asteroid and Kuiper), comet tails, label decluttering.
+1. Comet tails (dust syndynes, ion tail), label decluttering.
 2. Screenshot review of every hero view (Earth, Moon, Saturn, Jupiter, Sun, overview,
    a comet at perihelion, 1 m above a surface): the M2 exit.
 3. Then M3: the Today panel, the events engine, sky mode, location, and the USNO and

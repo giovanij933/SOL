@@ -134,6 +134,45 @@ export const TOL = {
      */
     tnoBarycentricArcsec: 45,
   },
+  belts: {
+    /**
+     * Belt dots (core/belts, astorb osculating elements of 2013-07-27, heliocentric
+     * two-body) against JPL, as the angle seen from the Sun between the dot and the body:
+     * how far along its orbit the dot is misplaced. The method's error, not a bug: the
+     * twin equals the K tier's propagator to 10⁻¹⁰ (tests/unit/belts.test.ts) and the
+     * elements are exact at the epoch. Bands by |t − 2013-07-27| (exclusive).
+     *
+     * Main belt: Ceres, Pallas, Juno, Vesta vs Horizons, 2020–2039. Measured 1.42° (≤ 13 y,
+     * Juno) and 2.50° (≤ 27 y, Pallas). Nothing measures it before 2020: the error grows
+     * roughly in proportion to |t − 2013| (Pallas 0.1° → 2.5° from 6 to 23 y), so expect
+     * several degrees by 1950 or 2100 and up to about ten by 1900 (extrapolated).
+     */
+    mainBeltDeg: [
+      { withinYears: 13, deg: 2.1 },
+      { withinYears: 27, deg: 3.8 },
+    ],
+    /** Near-Earth: Bennu vs Horizons, 2020–2024. Measured 0.59° (11 y). */
+    nearEarthDeg: [{ withinYears: 12, deg: 0.9 }],
+    /**
+     * Trans-Neptunian: Pluto (astorb's own record, heliocentric like every belt orbit) vs
+     * DE440's Pluto barycentre, 1900–2100. Measured 146″ (≤ 10 y), 333″ (≤ 50 y), 2114″
+     * (≤ 114 y, before 1963).
+     */
+    transNeptunianArcsec: [
+      { withinYears: 10, arcsec: 220 },
+      { withinYears: 50, arcsec: 500 },
+      { withinYears: 114, arcsec: 3200 },
+    ],
+    /**
+     * The Jupiter Trojans of belts-0.bin (3711): the circular mean of each swarm's
+     * heliocentric ecliptic longitude from Jupiter's, against the Lagrange points ±60°,
+     * 1900–2100. At the epoch the swarms sit at +63.5° and −63.4° (tadpole orbits reach
+     * further from Jupiter than towards it); two-body drift moves L4's to 72.6° by 1900.
+     * Measured 12.6° max. A wrong epoch or frame shows here at once: Jupiter moves 30° a
+     * year.
+     */
+    trojanSwarmDeg: 15,
+  },
   eclipses: {
     /**
      * Where the Moon's shadow axis (sim/shadows.ts, light-time corrected) meets the ground

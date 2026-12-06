@@ -8,9 +8,9 @@ on the present moment and shows where everything is, to stated and tested tolera
 > **Status: milestone 2 of 5 (visual fidelity) in progress.** The simulation, the precision
 > renderer and the explorer work. Saturn has its rings, and Earth its sky, clouds, sun
 > glint and city lights. Light is physical and exposed automatically, the Sun has its
-> glare, and every body casts eclipse shadows. Next come the asteroid belts and comet
-> tails, then the daily-use features (Today panel, sky mode, events, offline install). See
-> [ROADMAP.md](ROADMAP.md).
+> glare, and every body casts eclipse shadows. 150,000 minor planets fill the asteroid
+> and Kuiper belts. Next come comet tails, then the daily-use features (Today panel, sky
+> mode, events, offline install). See [ROADMAP.md](ROADMAP.md).
 
 ## What it does today
 
@@ -58,6 +58,12 @@ on the present moment and shows where everything is, to stated and tested tolera
   within 11 km of greatest eclipse for the 264 central solar eclipses of 1901–2100 with
   the Sun at least 20° up. In the browser, Jupiter's shadowed pixels match the exact model
   to within 1 of 255 levels.
+- **The asteroid and Kuiper belts:** 150,000 real minor planets from Lowell Observatory's
+  astorb catalogue, each moved along its own orbit on the GPU. The structure Jupiter
+  carves shows: the Kirkwood gaps, and the Trojans in two swarms 60° ahead of and behind
+  it. Dots are tinted by orbit class: main belt, near-Earth, Hilda, Trojan, Centaur or
+  trans-Neptunian. A test photographs them: every isolated dot is drawn within 0.05 px of
+  where the float64 computation puts it.
 - **Runs on WebGPU or WebGL 2**, and recovers by itself if the graphics driver resets.
 
 |                                                                    |                                                               |
@@ -74,23 +80,29 @@ on the present moment and shows where everything is, to stated and tested tolera
 | ![The Moon's shadow on Mexico at greatest eclipse, 8 April 2024](docs/images/eclipse-2024.jpg)    | ![Io's and Europa's shadows on Jupiter](docs/images/jupiter-shadows.jpg) |
 | The total solar eclipse of 8 April 2024 at greatest eclipse, from 7000 km: the umbra over Durango | Io's and Europa's shadows on Jupiter at once, on 22 December 2026        |
 
+|                                                                                                    |                                                                             |
+| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ![The asteroid belt and Jupiter's Trojans from 12 AU above the Sun](docs/images/belts.jpg)         | ![The Kuiper belt beyond Neptune, from 107 AU](docs/images/kuiper-belt.jpg) |
+| The asteroid belt from 12 AU above the Sun, with Jupiter's Trojans in green, 60° either side of it | The Kuiper belt beyond Neptune's orbit, from 107 AU                         |
+
 ## How accurate
 
 Measured against JPL's DE440 ephemeris, JPL Horizons and ERFA (the IAU's SOFA library).
 These are the largest errors found; every bound and its justification is in
 [tests/accuracy/tolerances.ts](tests/accuracy/tolerances.ts).
 
-| What                                         | Largest error measured (1900–2100)                                                                                                          |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Time scales (UTC, TAI, TT, TDB) vs ERFA      | 10⁻¹⁶ day; TDB − TT 8 µs                                                                                                                    |
-| Sidereal time vs ERFA (same IAU 2000B model) | 4 µas                                                                                                                                       |
-| Planets, as seen from Earth                  | 2″ (Sun) to 21.5″ (Saturn)                                                                                                                  |
-| The Moon, from Earth's centre                | 15 km                                                                                                                                       |
-| Galilean moons                               | 210–670 km                                                                                                                                  |
-| Moons of Saturn, Uranus and Mars             | the published theories (TASS 1.7, GUST86, Lainey 2007), ported to within 1 mm of their original code; not yet checked against Horizons here |
-| Asteroids and comets (two-body orbits)       | 49″ (main belt) to 83″ (Bennu) within a year of the elements' epoch; grows after                                                            |
-| Stars (HYG v4.1, to magnitude 8)             | within 0.5″ of their J2000 places for the fast movers checked, after correcting HYG's right ascensions (up to 15″ off)                      |
-| Eclipses vs NASA's catalogues                | the Moon's shadow axis within 10.9 km of greatest eclipse (264 central solar eclipses); type and magnitude as catalogued                    |
+| What                                           | Largest error measured (1900–2100)                                                                                                                  |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time scales (UTC, TAI, TT, TDB) vs ERFA        | 10⁻¹⁶ day; TDB − TT 8 µs                                                                                                                            |
+| Sidereal time vs ERFA (same IAU 2000B model)   | 4 µas                                                                                                                                               |
+| Planets, as seen from Earth                    | 2″ (Sun) to 21.5″ (Saturn)                                                                                                                          |
+| The Moon, from Earth's centre                  | 15 km                                                                                                                                               |
+| Galilean moons                                 | 210–670 km                                                                                                                                          |
+| Moons of Saturn, Uranus and Mars               | the published theories (TASS 1.7, GUST86, Lainey 2007), ported to within 1 mm of their original code; not yet checked against Horizons here         |
+| Asteroids and comets (two-body orbits)         | 49″ (main belt) to 83″ (Bennu) within a year of the elements' epoch; grows after                                                                    |
+| Belt dots (two-body orbits from 2013 elements) | 1.4° (main belt) within 13 years of 2013, 2.5° within 27; Pluto's dot 146″ within 10 years. The GPU draws each within 0.05 px of the float64 result |
+| Stars (HYG v4.1, to magnitude 8)               | within 0.5″ of their J2000 places for the fast movers checked, after correcting HYG's right ascensions (up to 15″ off)                              |
+| Eclipses vs NASA's catalogues                  | the Moon's shadow axis within 10.9 km of greatest eclipse (264 central solar eclipses); type and magnitude as catalogued                            |
 
 A precision tier built from DE440 itself (≤ 1 m for planets and the Moon) is milestone 5.
 

@@ -4,16 +4,17 @@ Each ADR records one decision: context, options, decision, consequences.
 Status is one of _Proposed_, _Accepted_, _Superseded by NNNN_.
 To change a decision, write a new ADR that supersedes the old one — never rewrite history.
 
-| ADR                             | Title                                                                 | Status   |
-| ------------------------------- | --------------------------------------------------------------------- | -------- |
-| [0001](0001-renderer.md)        | Renderer: three.js r187 WebGPURenderer + TSL                          | Accepted |
-| [0002](0002-precision.md)       | Precision: float64 CPU, camera-relative rendering, reversed-Z         | Accepted |
-| [0003](0003-ephemeris-tiers.md) | Tiered ephemeris providers behind one interface                       | Accepted |
-| [0004](0004-toolchain.md)       | Toolchain: TypeScript 6.0, Vite 8, Vitest 5, ESLint 10, pnpm          | Accepted |
-| [0005](0005-state-and-ui.md)    | State in vanilla stores; render loop outside React                    | Accepted |
-| [0006](0006-time-scales.md)     | Own time-scale implementation verified against ERFA                   | Accepted |
-| [0007](0007-reference-data.md)  | Reference data: verified mirrors now, primary sources via pipeline    | Accepted |
-| [0008](0008-readable-scale.md)  | Readable scale = distance-adaptive system magnification               | Accepted |
-| [0009](0009-atmospheres.md)     | Atmospheres: per-pixel single scattering, tested against a twin       | Accepted |
-| [0010](0010-exposure.md)        | Exposure: physical light, half-float scene, subject-keyed meter       | Accepted |
-| [0011](0011-eclipse-shadows.md) | Eclipse shadows: two disks, a table of the exact fraction, light time | Accepted |
+| ADR                             | Title                                                                         | Status   |
+| ------------------------------- | ----------------------------------------------------------------------------- | -------- |
+| [0001](0001-renderer.md)        | Renderer: three.js r187 WebGPURenderer + TSL                                  | Accepted |
+| [0002](0002-precision.md)       | Precision: float64 CPU, camera-relative rendering, reversed-Z                 | Accepted |
+| [0003](0003-ephemeris-tiers.md) | Tiered ephemeris providers behind one interface                               | Accepted |
+| [0004](0004-toolchain.md)       | Toolchain: TypeScript 6.0, Vite 8, Vitest 5, ESLint 10, pnpm                  | Accepted |
+| [0005](0005-state-and-ui.md)    | State in vanilla stores; render loop outside React                            | Accepted |
+| [0006](0006-time-scales.md)     | Own time-scale implementation verified against ERFA                           | Accepted |
+| [0007](0007-reference-data.md)  | Reference data: verified mirrors now, primary sources via pipeline            | Accepted |
+| [0008](0008-readable-scale.md)  | Readable scale = distance-adaptive system magnification                       | Accepted |
+| [0009](0009-atmospheres.md)     | Atmospheres: per-pixel single scattering, tested against a twin               | Accepted |
+| [0010](0010-exposure.md)        | Exposure: physical light, half-float scene, subject-keyed meter               | Accepted |
+| [0011](0011-eclipse-shadows.md) | Eclipse shadows: two disks, a table of the exact fraction, light time         | Accepted |
+| [0012](0012-belts.md)           | Minor-planet belts: real orbits moved on the GPU, a bounded float32 exception | Accepted |

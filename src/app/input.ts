@@ -27,7 +27,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: 'N', action: 'Back to now (real time)' },
   { keys: '1 2 3', action: 'Camera: orbit · track · lock' },
   { keys: 'S', action: 'True ↔ readable scale' },
-  { keys: 'O · L', action: 'Orbits · labels' },
+  { keys: 'O · L · B', action: 'Orbits · labels · asteroid and Kuiper belts' },
   { keys: 'I', action: 'Info panel' },
   { keys: 'Home · F', action: 'Re-frame the focused body' },
   { keys: '?', action: 'This help' },
@@ -161,6 +161,10 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
         case 'l':
         case 'L':
           actions.updateSettings(store, { showLabels: !store.getState().settings.showLabels });
+          return true;
+        case 'b':
+        case 'B':
+          actions.updateSettings(store, { showBelts: !store.getState().settings.showBelts });
           return true;
         case 'i':
         case 'I':

@@ -127,6 +127,7 @@
     {
       "id": "pluto",
       "name": "Pluto",
+      "designation": "(134340) Pluto",
       "kind": "dwarf-planet",
       "parent": "sun",
       "naifId": 999,

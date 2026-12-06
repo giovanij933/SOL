@@ -31,8 +31,7 @@ Exit: reviewed screenshots of every hero view.
   what the albedo calibration matches (ADR-0010). Calibrated mosaics (USGS, from Voyager,
   Cassini, MESSENGER, LRO) would make every view right.
 - Milky Way and constellation lines; star colours and twinkle-free point spread.
-- Asteroid belt and Kuiper belt (instanced, from Lowell's astorb), comet tails (dust and
-  ion, pointing away from the Sun).
+- Comet tails (dust and ion, pointing away from the Sun).
 - KTX2-compressed textures with mip levels; higher resolutions on demand.
 - Label decluttering by depth (a distant body's label no longer sits among a near
   system's moons).
@@ -78,6 +77,11 @@ Exit: P-tier tests within 1 m of DE440.
 - **Two-body orbits drift**: asteroid and comet positions are good to about 1′ within a
   year of their elements' epoch and degrade to degrees over decades (planetary
   perturbations). M5 fixes this for named bodies; the refresh Action keeps epochs current.
+- **Belt dots are two-body from 2013 elements** (ADR-0012). A main-belt dot is degrees off
+  a decade or more from 2013. The Trojans do not librate, so their swarms' centres drift up
+  to 12.6° from L4 and L5 by 1900. The catalogue holds the 623,669 orbits known in 2013;
+  about 1.4 million are known now. A fresh astorb or MPCORB, fetched where the network
+  allows, plus secular perturbations would fix both.
 - **3I/ATLAS elements are provisional** (recalled, not read from JPL's SBDB, which was
   unreachable); a test checks them against its reported approaches to Mars, Earth and
   Jupiter.
