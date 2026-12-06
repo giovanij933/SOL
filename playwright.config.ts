@@ -2,7 +2,11 @@
  * End-to-end tests against the production build (`vite build` + `vite preview`).
  *
  * CI machines have no GPU, so Chromium renders with SwiftShader:
- * - `webgl2`: SwiftShader GL through ANGLE. Every functional and precision test runs here.
+ * - `webgl2`: WebGL on SwiftShader, Chromium's software fallback, with the page itself
+ *   composited on the CPU. Every functional and precision test runs here. Not
+ *   `--use-angle=swiftshader`: that moves all drawing, compositing and screenshots included,
+ *   onto SwiftShader, several times slower. On CI's first run with it, screenshots and
+ *   exposure waits timed out.
  * - `webgpu`: Dawn on SwiftShader Vulkan, with ANGLE on Vulkan too (with ANGLE on GL, Chrome
  *   cannot present a WebGPU canvas and destroys the device after the first frame). Slow
  *   (about a frame a second), so only tests tagged @webgpu run here.
@@ -19,7 +23,8 @@ export default defineConfig({
   // Software rendering is CPU-bound: two browsers at a time at most.
   workers: 2,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  // On CI, `list` too: each test's result and duration in the job's log.
+  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
     reducedMotion: 'reduce',
@@ -32,11 +37,7 @@ export default defineConfig({
       use: {
         browserName: 'chromium',
         launchOptions: {
-          args: [
-            '--use-angle=swiftshader',
-            '--enable-unsafe-swiftshader',
-            '--ignore-gpu-blocklist',
-          ],
+          args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
         },
       },
     },

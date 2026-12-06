@@ -63,7 +63,7 @@ jobs:
   e2e:
     name: End-to-end (Playwright on SwiftShader)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -77,7 +77,8 @@ jobs:
       - name: Playwright (precision, placement, controls, device loss; WebGPU smoke tests)
         run: pnpm test:e2e
       - name: Keep the report and screenshots
-        if: ${{ !cancelled() }}
+        # Also when the job times out: that is when the report is wanted most.
+        if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report

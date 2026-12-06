@@ -8,7 +8,7 @@
 
 import { expect, type Page, test } from '@playwright/test';
 import { ellipsoidShadow } from '../../src/core/optics/rings';
-import { clearScreen, decode, expectNoProblems, openApp, waitFrames } from './helpers';
+import { clearScreen, decode, expectNoProblems, openApp, settleExposure } from './helpers';
 
 const VIEW = { width: 1200, height: 800 };
 test.use({ viewport: VIEW, deviceScaleFactor: 1 });
@@ -40,7 +40,9 @@ async function shadowEdges(page: Page, backend: 'webgl2' | 'webgpu'): Promise<vo
     a.camera.frameSunlit(150, 60);
     a.camera.setView({ altitudeKm: 3.2e5 });
   });
-  await waitFrames(page, 8);
+  // The brightness thresholds below assume the automatic exposure has settled on this view:
+  // where frames are slow it can take more than a few frames to read the scene.
+  await settleExposure(page);
   const png = await page.screenshot({ path: test.info().outputPath('view.png') });
 
   const g = await page.evaluate(() => {

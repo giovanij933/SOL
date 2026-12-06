@@ -262,8 +262,14 @@ Order of work (see ROADMAP.md for the full list):
   against independent sources (DE440s reproduces Horizons DE441 to < 4 m for the Moon,
   0 km for planets; HYG positions checked against Yale BSC5). `scripts/fetch-assets
 --force` refetches from primaries where the network allows.
-- Headless Chromium: WebGL 2 runs on SwiftShader through ANGLE; WebGPU needs ANGLE on
-  Vulkan too (`--use-angle=vulkan --use-vulkan=swiftshader`), else Chrome destroys the
-  device after the first frame. Both are set per project in `playwright.config.ts`.
+- Headless Chromium: WebGL 2 runs on SwiftShader, Chromium's software fallback; WebGPU
+  needs ANGLE on Vulkan too (`--use-angle=vulkan --use-vulkan=swiftshader`), else Chrome
+  destroys the device after the first frame. Both are set per project in
+  `playwright.config.ts`.
+- The build sandbox wraps headless Chromium and drops `--use-angle=swiftshader` from its
+  command line, so the suite was only ever run here without it. Stock Chromium on CI
+  honoured it, moved all drawing onto SwiftShader, and CI's first e2e run timed out. The
+  switch is gone from the config; `CHROMIUM_KEEP_GL_SWITCHES=1` keeps such switches here,
+  to reproduce CI.
 - Vite 8 refuses a second `vite preview` for the same project while one is running; stop
   stray preview servers before `pnpm test:e2e`.

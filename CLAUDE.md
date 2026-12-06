@@ -97,6 +97,12 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   off by 1.9 × 10⁻⁴, and WGSL allows 4.9 × 10⁻⁴. A shader whose output a test compares with
   a float64 twin at sub-pixel level uses `sinCos` from `render/tslMath.ts` (a polynomial
   good to 8 × 10⁻⁸), whose float32 twin is `core/math/sinCos32.ts`.
+- In the cloud sandbox this project is built in, headless Chromium is wrapped and drops
+  `--use-angle=swiftshader` and `--use-gl=…` from its command line: tests there run WebGL on
+  SwiftShader with the page composited on the CPU. Stock Chromium on CI honours the switch,
+  which moves all drawing onto SwiftShader, several times slower (CI's first e2e run timed
+  out). Keep it out of `playwright.config.ts`; `CHROMIUM_KEEP_GL_SWITCHES=1` keeps such
+  switches in the sandbox, to reproduce CI exactly.
 - e2e tests that measure pixels hide the interface (`hideInterface`): the bars' translucent
   panels blur what lies beneath them. `clearScreen` hides the belts unless asked: from afar
   their dots crowd any body being measured.
