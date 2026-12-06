@@ -9,16 +9,18 @@ recorded at the bottom of this file.
 
 Exit: reviewed screenshots of every hero view.
 
-- The Sun's glare and bloom (an analytic point-spread function, its visible fraction
-  shared with eclipses), and the corona. HDR, automatic exposure, stars hidden by a bright
-  sky and dithering are done (ADR-0010, PROGRESS.md).
+- The corona, and bloom of other overexposed highlights such as the sun glint on the sea
+  (only the Sun has a glare). Rings as occulters of the Sun's glare: they do not dim it
+  yet. HDR, automatic exposure, the Sun's glare, stars hidden by a bright sky and
+  dithering are done (ADR-0010, PROGRESS.md).
 - Atmospheres for Venus, Mars, Titan and the giants (Earth's is done: PROGRESS.md).
   Multiple scattering for twilight (ADR-0009).
 - Faint rings for Jupiter, Uranus and Neptune (narrow and dark; each needs its own radial
   profile). Saturn's rings are done (PROGRESS.md); still to add there: the opposition
   surge, planetshine on the rings and ringshine on the planet's night side.
 - Eclipse and transit shadows (umbra and penumbra) on bodies. The visible fraction of the
-  Sun's disk, limb-darkened, is in `core/optics/eclipse.ts` already (the glare uses it).
+  Sun's disk, limb-darkened, past an ellipsoid and through air, is in
+  `core/optics/eclipse.ts` already (the glare uses it).
 - Photometric shading for airless bodies (Lommel–Seeliger or lunar-Lambert with an
   opposition surge). Disks are Lambert spheres now, which matches the point photometry for
   the planets but not the H, G phase curves of the Moon-like bodies: at a 10° phase angle

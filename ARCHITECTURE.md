@@ -34,7 +34,7 @@ or `ui/`, so they run unchanged in a Web Worker and in Node tests. No file under
 | `src/core/time`   | Two-part Julian dates, calendar, UTC ↔ TAI ↔ TT ↔ TDB, ΔT, `Instant`                                                                                                                   |
 | `src/core/frames` | Precession–nutation (IAU 2006/2000B), sidereal time, ecliptic, topocentric, aberration, IAU rotation models                                                                            |
 | `src/core/math`   | `vec3`, row-major `mat3` (SOFA conventions), angles, root finding, Chebyshev                                                                                                           |
-| `src/core/optics` | Plain-math twins of shaders, tested in Node: rings (`rings.ts`), atmospheric scattering (`atmosphere.ts`), sun glint (`ocean.ts`)                                                      |
+| `src/core/optics` | Plain-math twins of shaders, tested in Node: rings (`rings.ts`), atmospheric scattering (`atmosphere.ts`), sun glint (`ocean.ts`), the Sun seen past bodies and air (`eclipse.ts`)     |
 | `src/ephemeris`   | `EphemerisProvider` interface, providers (tiers B, M, K), composite router, frames                                                                                                     |
 | `src/catalog`     | `data/*.json` bodies with sources, zod `schema.ts`, `createEphemeris(catalog)`                                                                                                         |
 | `src/sim`         | `clock`, `world` (float64 state of every body), `camera`, `scale` (readable scale), `orbits` (path sampling, in a worker), `store` (zustand)                                           |
@@ -62,7 +62,8 @@ or `ui/`, so they run unchanged in a Web Worker and in Node tests. No file under
    the point sources are drawn), then places everything relative to the camera, in
    float64, rounding to float32 once: point sprites, ray-traced bodies, orbit lines,
    labels. The near plane follows the nearest displayed surface; then it draws into the
-   HDR scene pass, tone-maps it, and every fourth frame meters it (ADR-0010).
+   HDR scene pass, meters it every fourth frame, adds the Sun's glare and tone-maps it
+   (ADR-0010).
 6. **Telemetry** writes HUD and clock values straight into DOM nodes marked `data-tm`,
    throttled; React components only subscribe to slow-changing store state.
 
@@ -169,12 +170,20 @@ via Stellarium, with epoch and provenance).
     units.
   - **Scene pass.** Half float, 4× MSAA. Its alpha channel marks physical pixels for the
     meter. Overlays (orbit lines, markers) write display values and clear that mask
-    (`overlayBlending`).
-  - **Output pass.** ACES, sRGB, a fixed ±1-level dither; it writes alpha 1, which the
-    WebGL 2 canvas needs because it is always transparent.
+    (`overlayBlending`, `overlayAlpha`): they write a large negative alpha, so their
+    antialiased fringes read as non-physical too.
+  - **Output pass.** Adds the Sun's glare, then ACES, sRGB and a fixed ±1-level dither;
+    it writes alpha 1, which the WebGL 2 canvas needs because it is always transparent.
+  - **The Sun's glare** (`glare.ts`, logic in `sim/glare.ts`): a Moffat profile about the
+    Sun's disk whose compressed energy follows the Sun's brightness at the frame's
+    exposure, so a distant Sun swells smoothly from a star into a glare. It is added after
+    metering, so it never moves the exposure, and dimmed by what hides the Sun: the
+    visible fraction of the limb-darkened disk behind every ellipsoid and the
+    transmittance of the air over the part seen (`core/optics/eclipse.ts`).
   - **Meter.** A 128 × 64 block meter, read back asynchronously, keys the exposure on the
-    largest lit object in view. It ignores scatters of small disks and small Suns, and
-    rests at the dark-sky exposure where stars are physical.
+    largest lit object in view. It ignores scatters of small disks and small Suns, weighs
+    bodies magnified by readable scale by 1/S² (their real share of the light), and rests
+    at the dark-sky exposure where stars are physical.
   - **Point sources.** They dim linearly as the exposure drops below the dark-sky value,
     so daylight and sunlit planets hide the stars.
 - **Rings** (`rings.ts`, `ringMaterial.ts`, `ringOptics.ts`): each fragment of a flat proxy

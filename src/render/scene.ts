@@ -12,6 +12,7 @@ import type { OrbitSampler } from '@/sim/orbits';
 import type { ScaleModel } from '@/sim/scale';
 import type { Settings } from '@/sim/store';
 import type { World } from '@/sim/world';
+import type { Vec3 } from '@/core/math/vec3';
 import type { Instant } from '@/core/time';
 import { darkExposure, pointMagnitudeShift } from '@/sim/exposure';
 import { AtmosphereLayer } from './atmosphere';
@@ -23,6 +24,8 @@ import { LabelLayer } from './labels';
 import { OrbitLayer } from './orbits';
 import { RingLayer } from './rings';
 import { decodeStars, StarLayer } from './stars';
+import { GlareLayer } from './glare';
+import { MAX_MAGNIFIED, type MagnifiedDisk } from './postprocess';
 import { TextureStore } from './textures';
 
 export interface SceneDeps {
@@ -37,6 +40,8 @@ export interface SceneDeps {
 
 /** Closest the near plane may be (km): 1 mm. */
 const NEAR_MIN_KM = 1e-6;
+/** Bodies magnified more than this are weighed down by the meter (postprocess.ts). */
+const METER_MAGNIFIED_MIN = 1.1;
 
 export class SceneRenderer {
   readonly bodies: BodyLayer;
@@ -46,10 +51,12 @@ export class SceneRenderer {
   readonly orbits: OrbitLayer;
   readonly stars: StarLayer;
   readonly labels: LabelLayer;
+  readonly glare: GlareLayer;
   readonly textures: TextureStore;
   private cssHeight = 1;
   private readonly sunView = new Vector3();
   private readonly inverseView = new Quaternion();
+  private readonly magnifiedDirs = Array.from({ length: MAX_MAGNIFIED }, () => new Vector3());
 
   private constructor(
     private readonly d: SceneDeps,
@@ -64,6 +71,7 @@ export class SceneRenderer {
     this.orbits = new OrbitLayer(d.sampler, d.scale);
     this.stars = new StarLayer(45_000, depth);
     this.labels = new LabelLayer(d.labelContainer, d.world, d.scale, d.onPick);
+    this.glare = new GlareLayer(d.world, d.scale);
     const scene = d.engine.scene;
     scene.add(
       this.stars.batch.mesh,
@@ -73,6 +81,7 @@ export class SceneRenderer {
       this.orbits.group,
       this.points.batch.mesh,
     );
+    d.engine.hdr.setOverlay(this.glare.node);
   }
 
   static async create(d: SceneDeps): Promise<SceneRenderer> {
@@ -99,6 +108,7 @@ export class SceneRenderer {
     this.d.engine.setSize(cssWidth, cssHeight, dpr);
     this.points.batch.setViewport(cssWidth, cssHeight);
     this.stars.batch.setViewport(cssWidth, cssHeight);
+    this.glare.setViewport(cssWidth, cssHeight);
     this.labels.setViewport(cssWidth, cssHeight);
   }
 
@@ -109,6 +119,8 @@ export class SceneRenderer {
     const shift = pointMagnitudeShift(engine.hdr.beginFrame(eDark), eDark);
     this.stars.magnitudeShift = shift;
     this.points.update(pose, this.cssHeight, shift);
+    const sun = world.has('sun') ? world.get('sun') : null;
+    this.glare.update(pose, sun ? this.points.magnitude[sun.index]! : NaN, shift);
     this.bodies.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
     this.rings.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
     this.atmospheres.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
@@ -144,7 +156,52 @@ export class SceneRenderer {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     this.placeSun(pose);
+    this.placeMagnified(pose, focusId);
     engine.render();
+  }
+
+  /**
+   * Bodies drawn magnified (readable scale), other than the one in focus, for the meter: in
+   * view, and not wholly behind a nearer body. The largest first.
+   */
+  private placeMagnified(pose: CameraPose, focusId: string): void {
+    const { engine, world, scale } = this.d;
+    const disp = scale.displayPos;
+    const c = pose.position;
+    const f = pose.forward;
+    // Every displayed body: direction, distance, angular radius.
+    const seen: { i: number; u: Vec3; dist: number; a: number }[] = [];
+    for (const b of world.bodies) {
+      if (!b.available || !b.renderable) continue;
+      const o = 3 * b.index;
+      const rel: Vec3 = [disp[o]! - c[0], disp[o + 1]! - c[1], disp[o + 2]! - c[2]];
+      const dist = Math.hypot(...rel);
+      const R = scale.displayRadius(b.index);
+      if (!(dist > R)) continue;
+      const u: Vec3 = [rel[0] / dist, rel[1] / dist, rel[2] / dist];
+      seen.push({ i: b.index, u, dist, a: Math.asin(R / dist) });
+    }
+    const half = Math.hypot(1, engine.camera.aspect) * Math.tan(pose.fovY / 2);
+    const candidates = seen.filter(({ i, u, a }) => {
+      const b = world.bodies[i]!;
+      if (b.id === focusId || b.body.kind === 'star') return false;
+      if (!(scale.radiusScale[i]! > METER_MAGNIFIED_MIN)) return false;
+      // In front of the camera and near enough the view (a cone about the frame's corners).
+      const ahead = u[0] * f[0] + u[1] * f[1] + u[2] * f[2];
+      return ahead > 0 && Math.acos(Math.min(ahead, 1)) < Math.atan(half) + a;
+    });
+    const angle = (p: Vec3, q: Vec3) =>
+      Math.acos(Math.min(Math.max(p[0] * q[0] + p[1] * q[1] + p[2] * q[2], -1), 1));
+    const shown = candidates
+      .filter((m) => !seen.some((o) => o.dist < m.dist && angle(m.u, o.u) + m.a < o.a))
+      .sort((p, q) => q.a - p.a)
+      .slice(0, MAX_MAGNIFIED);
+    this.inverseView.copy(engine.camera.quaternion).invert();
+    const disks: MagnifiedDisk[] = shown.map((m, k) => {
+      const dir = icrfToRender(m.u, this.magnifiedDirs[k]!).applyQuaternion(this.inverseView);
+      return { dir, angularRadius: m.a, weight: 1 / scale.radiusScale[m.i]! ** 2 };
+    });
+    engine.hdr.setMagnified(disks);
   }
 
   /** The Sun's displayed disk in view space, for the meter (postprocess.ts). */
@@ -190,6 +247,7 @@ export class SceneRenderer {
       this.orbits.group,
       this.points.batch.mesh,
     );
+    this.d.engine.hdr.setOverlay(null);
     this.labels.dispose();
     this.textures.dispose();
   }

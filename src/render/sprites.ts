@@ -49,7 +49,7 @@ import {
 } from 'three/tsl';
 import { POINT_REFERENCE_MAG, POINT_STYLE, PSF_SHARPNESS } from '@/sim/exposure';
 import type { DepthMode } from './bodyMaterial';
-import { overlayBlending } from './hdr';
+import { overlayAlpha, overlayBlending } from './hdr';
 
 /** Quad half-size in core radii: the Gaussian is < 1 % beyond this. */
 const EXTENT = 3;
@@ -147,7 +147,7 @@ export class SpriteBatch {
       const psf = exp(r.mul(r).mul(-0.5).mul(float(PSF_SHARPNESS)));
       // The quad's corners: nothing to add, and no square hole in the meter's mask.
       Discard(psf.lessThan(PSF_CUT));
-      return vec4(iStyle.xyz.mul(vGain).mul(psf), 1);
+      return vec4(iStyle.xyz.mul(vGain).mul(psf), overlayAlpha(opts.mask));
     })();
     if (depth === 'logarithmic') {
       m.depthNode = sky ? float(1) : viewZToLogarithmicDepth(vViewZ, cameraNear, cameraFar);

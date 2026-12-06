@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { Vec3 } from '@/core/math/vec3';
+import { makeAtmosphere, opticalDepthToSpace } from './atmosphere';
 import {
   circleOverlap,
   coveredHalfAngle,
+  ellipsoidVisibleFraction,
   SUN_LIMB_DARKENING,
+  sunPastAtmosphere,
   sunVisibleFraction,
   uniformVisibleFraction,
 } from './eclipse';
@@ -149,5 +153,237 @@ describe('the visible fraction of the Sun', () => {
     expect(coveredHalfAngle(0.5, 2, 1)).toBe(Math.PI); // the ring is inside it
     // A unit ring and a unit occulter at distance 1 cross at ±60°.
     expect(coveredHalfAngle(1, 1, 1)).toBeCloseTo(Math.PI / 3, 12);
+  });
+});
+
+/** Whether the ray from `o` along `dir` meets the ellipsoid with semi-axes `radii`, ahead. */
+function hits(o: Vec3, dir: Vec3, radii: Vec3): boolean {
+  const p = [o[0] / radii[0], o[1] / radii[1], o[2] / radii[2]];
+  const q = [dir[0] / radii[0], dir[1] / radii[1], dir[2] / radii[2]];
+  const qq = q[0]! ** 2 + q[1]! ** 2 + q[2]! ** 2;
+  const pq = p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
+  const pp = p[0]! ** 2 + p[1]! ** 2 + p[2]! ** 2;
+  const disc = pq * pq - qq * (pp - 1);
+  return disc >= 0 && -pq - Math.sqrt(disc) > 0;
+}
+
+const unit = (v: number[]): Vec3 => {
+  const n = Math.hypot(v[0]!, v[1]!, v[2]!);
+  return [v[0]! / n, v[1]! / n, v[2]! / n];
+};
+
+/** Brute force: rays through an n × n grid over the limb-darkened Sun, tested one by one. */
+function rayCastVisibleFraction(o: Vec3, sun: Vec3, a: number, radii: Vec3, n = 400): number {
+  // Two directions across the Sun's disk.
+  const e1 = unit(Math.abs(sun[2]) < 0.9 ? [-sun[1], sun[0], 0] : [0, -sun[2], sun[1]]);
+  const e2: Vec3 = [
+    sun[1] * e1[2] - sun[2] * e1[1],
+    sun[2] * e1[0] - sun[0] * e1[2],
+    sun[0] * e1[1] - sun[1] * e1[0],
+  ];
+  let total = 0;
+  let seen = 0;
+  for (let j = 0; j < n; j++) {
+    const y = a * ((2 * (j + 0.5)) / n - 1);
+    for (let i = 0; i < n; i++) {
+      const x = a * ((2 * (i + 0.5)) / n - 1);
+      const w = brightness(Math.hypot(x, y), a);
+      if (w <= 0) continue;
+      total += w;
+      const dir = unit([0, 1, 2].map((k) => sun[k]! + x * e1[k]! + y * e2[k]!));
+      if (!hits(o, dir, radii)) seen += w;
+    }
+  }
+  return seen / total;
+}
+
+describe('the visible fraction behind an ellipsoid', () => {
+  it('is the flat-circle result for a sphere', () => {
+    const a = 0.00465;
+    const R = 6371;
+    const o: Vec3 = [0, 0, 10 * R];
+    for (const deg of [0, 5.6, 5.74, 5.8, 6, 30]) {
+      const t = (deg * Math.PI) / 180;
+      const sun: Vec3 = [Math.sin(t), 0, -Math.cos(t)];
+      const want = sunVisibleFraction(a, Math.asin(0.1), t);
+      expect(ellipsoidVisibleFraction(o, sun, a, [R, R, R]), `${deg}°`).toBeCloseTo(want, 12);
+    }
+  });
+
+  it('matches ray casting at a flattened limb', () => {
+    // A camera 2000 km above the equator, the Sun setting behind the pole (the axis ratio
+    // stretches angles most there) and behind the equator. Measured: ≤ 6·10⁻⁴, the ray
+    // casting's own grid error; without the stretch of the Sun's radius, 0.027 for Saturn.
+    const a = 0.004;
+    for (const radii of [
+      [6378, 6378, 6357], // Earth: f = 0.0034
+      [60268, 60268, 54364], // Saturn: f = 0.098
+    ] as const) {
+      const o: Vec3 = [radii[0] + 2000, 0, 0];
+      const r = o[0];
+      for (const plane of ['polar', 'equatorial'] as const) {
+        // The limb's angle from the nadir in that plane: the tangent to the ellipse with
+        // semi-axes radii[0] (towards the camera) and c.
+        const c = plane === 'polar' ? radii[2] : radii[1];
+        const limb = Math.atan2(c * Math.sqrt(1 - (radii[0] / r) ** 2), r - radii[0] ** 2 / r);
+        for (const off of [-0.7, -0.3, 0, 0.4, 0.8]) {
+          // The Sun near the limb: `off` Sun radii from it (+ above), in that plane.
+          const t = limb + off * a;
+          const sun: Vec3 =
+            plane === 'polar' ? [-Math.cos(t), 0, Math.sin(t)] : [-Math.cos(t), Math.sin(t), 0];
+          const got = ellipsoidVisibleFraction(o, sun, a, radii);
+          const want = rayCastVisibleFraction(o, sun, a, radii);
+          expect(Math.abs(got - want), `f ${radii[2] / radii[0]}, ${plane}, ${off}`).toBeLessThan(
+            1e-3,
+          );
+        }
+      }
+    }
+  });
+
+  it('decides exactly whether the Sun’s centre is hidden', () => {
+    const rnd = random(11);
+    const radii: Vec3 = [60268, 60268, 54364];
+    let checked = 0;
+    for (let k = 0; k < 4000; k++) {
+      const o = unit([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]).map(
+        (x) => x * 60268 * (1.001 + 3 * rnd()),
+      ) as unknown as Vec3;
+      const sun = unit([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]);
+      // A Sun far smaller than the distance to the limb: hidden or not, nothing between.
+      const v = ellipsoidVisibleFraction(o, sun, 1e-9, radii);
+      expect(v === 0 || v === 1).toBe(true);
+      expect(v === 0, `case ${k}`).toBe(hits(o, sun, radii));
+      checked++;
+    }
+    expect(checked).toBe(4000);
+  });
+
+  it('hides everything from inside', () => {
+    expect(ellipsoidVisibleFraction([10, 0, 0], [1, 0, 0], 0.004, [6378, 6378, 6357])).toBe(0);
+  });
+});
+
+describe('the Sun past an atmosphere', () => {
+  // The Earth-like atmosphere of atmosphere.test.ts.
+  const AIR = makeAtmosphere({
+    rayleighOpticalDepth: [0.0411, 0.0973, 0.2428],
+    rayleighScaleHeightKm: 8,
+    mie: {
+      opticalDepth: [0.0507, 0.064, 0.0818],
+      singleScatteringAlbedo: 0.9,
+      asymmetry: 0.8,
+      scaleHeightKm: 1.2,
+    },
+  });
+  const R = 6371;
+  const A = 0.00465;
+  const DEG = Math.PI / 180;
+
+  /**
+   * Brute force: the disk on an n × n grid of flat angles (the planet's centre at the origin,
+   * the Sun's at (d, 0)); a point's ray is blocked inside asin(R/r), else dimmed by its own
+   * transmittance. Returns the light that arrives per channel and the visible fraction.
+   */
+  function bruteForce(r: number, a: number, d: number, n = 900) {
+    const b = Math.asin(R / r);
+    let total = 0;
+    let seen = 0;
+    const light = [0, 0, 0];
+    for (let j = 0; j < n; j++) {
+      const y = (((j + 0.5) / n) * 2 - 1) * a;
+      for (let i = 0; i < n; i++) {
+        const x = (((i + 0.5) / n) * 2 - 1) * a;
+        const w = brightness(Math.hypot(x, y), a);
+        if (w === 0) continue;
+        total += w;
+        const theta = Math.hypot(d + x, y);
+        if (theta < b) continue;
+        seen += w;
+        const tau = opticalDepthToSpace(AIR, r, -Math.cos(theta), R);
+        for (let c = 0; c < 3; c++) light[c] = light[c]! + w * Math.exp(-tau[c]!);
+      }
+    }
+    return { visible: seen / total, light: light.map((l) => l / total) };
+  }
+
+  // Observer's height above the ground (km) and the Sun's centre above the limb (in units
+  // of its radius; negative: below it).
+  const cases: [string, number, number][] = [
+    ['from low orbit, half set', 400, 0],
+    ['from low orbit, a third set', 400, 0.3],
+    ['from low orbit, just above the limb', 400, 1.3],
+    ['from low orbit, mostly set', 400, -0.6],
+    ['from 30 000 km, half set', 30_000, 0],
+    ['from 30 000 km, mostly set', 30_000, -0.7],
+    ['from the Moon, half set', 378_000, 0],
+    ['from the ground, on the horizon', 0.002, 0],
+    ['from the ground, a diameter up', 0.002, 2],
+  ];
+  for (const [name, heightKm, above] of cases) {
+    it(`matches a brute-force sum over the disk: ${name}`, () => {
+      const r = R + heightKm;
+      const d = Math.asin(R / r) + above * A;
+      const got = sunPastAtmosphere(AIR, r, R, A, d);
+      const want = bruteForce(r, A, d);
+      expect(got.visible).toBeCloseTo(sunVisibleFraction(A, Math.asin(R / r), d), 12);
+      for (let c = 0; c < 3; c++) {
+        // The grid's own error at the planet's edge is about 10⁻³.
+        expect(Math.abs(got.visible * got.transmittance[c]! - want.light[c]!)).toBeLessThan(2e-3);
+      }
+    });
+  }
+
+  it('a Sun half set behind the limb from orbit is half seen through clear air', () => {
+    // The ray to its centre grazes the ground: through the whole atmosphere, nearly black.
+    const r = R + 30_000;
+    const d = Math.asin(R / r);
+    const centre = opticalDepthToSpace(AIR, r, -Math.cos(d + 1e-9), R);
+    expect(Math.exp(-centre[0])).toBeLessThan(1e-3);
+    const got = sunPastAtmosphere(AIR, r, R, A, d);
+    expect(got.visible).toBeCloseTo(0.5, 2);
+    // The disk spans 170 km of height above the limb; the lowest ~40 km are dimmed.
+    for (const t of got.transmittance) {
+      expect(t).toBeGreaterThan(0.6);
+      expect(t).toBeLessThan(0.95);
+    }
+    // Redder than it is blue.
+    expect(got.transmittance[0]).toBeGreaterThan(got.transmittance[2]);
+  });
+
+  it('fades steadily as the Sun sets, and is clear once above the air', () => {
+    const r = R + 400;
+    const b = Math.asin(R / r);
+    let last = -1;
+    for (let k = -12; k <= 12; k++) {
+      const got = sunPastAtmosphere(AIR, r, R, A, b + (k / 10) * A);
+      const g = got.visible * got.transmittance[1];
+      expect(g).toBeGreaterThanOrEqual(last);
+      last = g;
+    }
+    // From the ISS the air's top (80 km) is 3.4° above the limb.
+    const clear = sunPastAtmosphere(AIR, r, R, A, b + 4 * DEG);
+    expect(clear.visible).toBe(1);
+    expect(clear.transmittance).toEqual([1, 1, 1]);
+  });
+
+  it('without air there is only the planet', () => {
+    const thin = makeAtmosphere({
+      rayleighOpticalDepth: [1e-12, 1e-12, 1e-12],
+      rayleighScaleHeightKm: 8,
+    });
+    const r = R + 2000;
+    const d = Math.asin(R / r) + 0.2 * A;
+    const got = sunPastAtmosphere(thin, r, R, A, d);
+    expect(got.visible).toBeCloseTo(sunVisibleFraction(A, Math.asin(R / r), d), 12);
+    for (const t of got.transmittance) expect(t).toBeCloseTo(1, 9);
+  });
+
+  it('hides the Sun behind the planet and from inside it', () => {
+    const r = R + 400;
+    const hidden = sunPastAtmosphere(AIR, r, R, A, Math.asin(R / r) - 2 * A);
+    expect(hidden.visible).toBe(0);
+    expect(hidden.transmittance[1]).toBeLessThan(1e-3);
+    expect(sunPastAtmosphere(AIR, R - 1, R, A, 1).visible).toBe(0);
   });
 });

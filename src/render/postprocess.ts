@@ -13,10 +13,18 @@
  * pixels), are counted apart as its coverage; taps on non-physical pixels (alpha 0: empty
  * sky, stars, orbit lines, markers) count as dark. sim/exposure.ts turns blocks and Sun
  * coverage into a target exposure, which the exposure follows with the eye's asymmetric
- * time constants. A fourth channel counts Sun-bright taps the direction test missed: zero
+ * time constants. Bodies drawn magnified for readability (ADR-0008), other than the one in
+ * focus, are found by direction too and weigh 1/S² (S their magnification): their disks
+ * show true surface brightness over S² times their true area, and the inner planets,
+ * magnified a thousandfold beside the thin crescent of an outer planet, would otherwise
+ * set the exposure. A fourth channel counts Sun-bright taps the direction test missed: zero
  * unless the geometry is wrong (checked by the e2e tests). It can only tell while the Sun is
  * exposed below the half-float clamp; at the exposure of a dark sky every sunlit planet
  * reaches the clamp too, and the count is reported as unknown (NaN).
+ *
+ * Overlays added after metering: the output pass adds `overlay` (display values, before
+ * tone mapping), which the meter never sees. The Sun's glare is drawn there (glare.ts): its
+ * energy is compressed, not physical, and metered it would set the exposure that sets it.
  */
 
 import {
@@ -30,14 +38,23 @@ import {
   type ToneMapping,
   Vector2,
   Vector3,
+  Vector4,
 } from 'three';
-import { NodeMaterial, QuadMesh, RenderPipeline, type WebGPURenderer } from 'three/webgpu';
+import {
+  type Node,
+  NodeMaterial,
+  QuadMesh,
+  RenderPipeline,
+  type WebGPURenderer,
+} from 'three/webgpu';
 import {
   clamp,
   dot,
   float,
   Fn,
   hash,
+  Loop,
+  min,
   normalize,
   pass,
   renderOutput,
@@ -45,6 +62,7 @@ import {
   step,
   texture,
   uniform,
+  uniformArray,
   uv,
   vec2,
   vec3,
@@ -65,6 +83,15 @@ const SUN_TAP_MIN = 1e3;
 const SUN_MARGIN_PX = 2;
 /** Rec. 709 luminance weights (linear sRGB). */
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
+/** Magnified bodies the meter weighs down, at most (the largest on screen first). */
+export const MAX_MAGNIFIED = 16;
+
+/** A magnified body for the meter: view-space unit direction, angular radius, weight. */
+export interface MagnifiedDisk {
+  readonly dir: Vector3;
+  readonly angularRadius: number;
+  readonly weight: number;
+}
 
 export interface ExposureState {
   /** Exposure of the frame last drawn. */
@@ -113,6 +140,16 @@ export class HdrOutput {
   private readonly sunCos = uniform(2);
   private readonly tanHalf = uniform(new Vector2(1, 1));
   private readonly ditherAmount = uniform(1);
+  /** Magnified disks: xyz the direction, w the cosine of the radius (2: unused). */
+  private readonly magnifiedDisks = uniformArray(
+    Array.from({ length: MAX_MAGNIFIED }, () => new Vector4(0, 0, -1, 2)),
+    'vec4',
+  );
+  private readonly magnifiedWeights = uniformArray(
+    new Array<number>(MAX_MAGNIFIED).fill(1),
+    'float',
+  );
+  private overlay: Node<'vec3'> | null = null;
   private toneMapping: ToneMapping = ACESFilmicToneMapping;
   private pending = false;
   private frames = 0;
@@ -149,7 +186,15 @@ export class HdrOutput {
           const dir = normalize(vec3(ndc.mul(this.tanHalf), -1));
           const onSun = step(this.sunCos, dot(dir, this.sunView));
           const y = dot(c.rgb, LUMA);
-          const physical = clamp(c.a.mul(10), 0, 1);
+          const weight = float(1).toVar();
+          Loop(MAX_MAGNIFIED, ({ i }) => {
+            // (The typings leave array elements untyped.)
+            const m = this.magnifiedDisks.element(i) as unknown as Node<'vec4'>;
+            const w = this.magnifiedWeights.element(i) as unknown as Node<'float'>;
+            const inside = step(m.w, dot(dir, m.xyz));
+            weight.assign(min(weight, inside.mul(w).add(float(1).sub(inside))));
+          });
+          const physical = clamp(c.a.mul(10), 0, 1).mul(weight);
           lum.addAssign(y.mul(physical).mul(float(1).sub(onSun)));
           sun.addAssign(onSun);
           missed.addAssign(step(bright, y).mul(physical).mul(float(1).sub(onSun)));
@@ -212,6 +257,34 @@ export class HdrOutput {
     this.sunCos.value = Math.cos(Math.min(angularRadius + SUN_MARGIN_PX * pixel, Math.PI));
   }
 
+  /**
+   * Bodies drawn magnified, other than the one in focus, for the meter (at most
+   * MAX_MAGNIFIED; the rest are ignored). Directions in view space.
+   */
+  setMagnified(disks: readonly MagnifiedDisk[]): void {
+    const size = new Vector2();
+    this.renderer.getDrawingBufferSize(size);
+    const pixel = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(size.y, 1);
+    for (let k = 0; k < MAX_MAGNIFIED; k++) {
+      const d = disks[k];
+      const v = this.magnifiedDisks.array[k] as Vector4;
+      if (!d) {
+        v.set(0, 0, -1, 2);
+        this.magnifiedWeights.array[k] = 1;
+        continue;
+      }
+      const r = Math.min(d.angularRadius + SUN_MARGIN_PX * pixel, Math.PI);
+      v.set(d.dir.x, d.dir.y, d.dir.z, Math.cos(r));
+      this.magnifiedWeights.array[k] = d.weight;
+    }
+  }
+
+  /** Display values added in the output pass, after metering (the Sun's glare), or null. */
+  setOverlay(node: Node<'vec3'> | null): void {
+    this.overlay = node;
+    if (!this.disposed) this.buildOutput();
+  }
+
   render(): void {
     this.pipeline.render();
     if (this.fixedExposure === null && !this.pending && ++this.frames % METER_EVERY === 0) {
@@ -229,7 +302,8 @@ export class HdrOutput {
   private buildOutput(): void {
     // Alpha is the meter's mask, not coverage: tone-map the colour alone (renderOutput
     // would otherwise un-premultiply by it, blacking out every overlay on empty sky).
-    const color = vec4(this.scenePass.getTextureNode('output').rgb, 1);
+    const scene = this.scenePass.getTextureNode('output').rgb;
+    const color = vec4(this.overlay ? scene.add(this.overlay) : scene, 1);
     const mapped = renderOutput(color, this.toneMapping, SRGBColorSpace);
     // Triangular noise of ±1 code value, fixed per pixel (a static pattern does not shimmer).
     const px = screenCoordinate.xy.floor();

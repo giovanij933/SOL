@@ -7,6 +7,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added — M2 Visual fidelity (in progress)
 
+- **The Sun's glare.**
+  - The light a camera scatters around an overexposed Sun: a soft halo whose size follows
+    how overexposed it is. It reaches a few hundred pixels in deep space and about a
+    hundred beside a sunlit planet.
+  - Seen from far away, the Sun swells smoothly from a star into a glare.
+  - It fades as a planet or moon covers the Sun, by the part of the limb-darkened disk
+    still in view; oblate planets are exact.
+  - It dims and reddens through the air it crosses: a half-set Sun at Earth's limb from
+    orbit, an orange midnight Sun from the ground.
+  - The glare never changes the exposure.
+  - End-to-end tests photograph it and compare it with the model on WebGL 2 and WebGPU:
+    energy exact, brightness within 0.03 %, centred within 0.002 px, colour within 0.01 %.
 - **Physical light and automatic exposure.**
   - Planets are lit by the sunlight at their own distance: Neptune gets 1/900 of Earth's.
   - The Sun's disk shines at its real brightness, about 46,000 times a sunlit white
@@ -58,6 +70,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Night sides are darker: the faint light standing in for starlight and airglow is now at
+  its real level, 10 times lower. Neptune's night side read as lit.
 - The sky-model comparison test now holds the exposure at 1, turns the dither off and
   includes the sunlight at Earth's distance (it was implicitly 1 au).
 - `render/alphaFill.ts` is removed; the HDR output pass writes the canvas's alpha.
@@ -70,6 +84,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Readable scale keeps Saturn's moons outside its magnified rings, not only its disk.
 - The ring colour strip is cleaned: the source stores pure blue under transparent texels
   and saturated violet in thin regions, which showed as coloured bands near edge-on.
+
+### Fixed — found while building the glare
+
+- A distant planet's exposure was set by the planets magnified beside it in readable
+  scale: Neptune's view was exposed for Jupiter and Saturn drawn many times their size.
+  The meter now counts a magnified body at its real share of the light.
+- The antialiased edges of orbit lines leaked into the exposure meter.
 
 ### Fixed — found while building Earth
 

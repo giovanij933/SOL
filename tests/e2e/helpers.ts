@@ -8,6 +8,7 @@
 
 import { expect, type Page } from '@playwright/test';
 import type { AtmosphereSpec } from '../../src/catalog/schema';
+import type { GlareState } from '../../src/render/glare';
 import type { ExposureState } from '../../src/render/postprocess';
 
 /** What the tests read from `window.__orrery` (a structural subset of OrreryApp). */
@@ -57,12 +58,13 @@ export interface DebugApp {
     get(id: string): {
       index: number;
       state: Float64Array;
+      /** Display colour (CSS). */
+      body: { render: { atmosphere?: AtmosphereSpec; color: string } };
       /** ICRF → body-fixed rotation (row-major), when the body has a rotation model. */
       icrfToBody: number[] | null;
       /** Ellipsoid semi-axes (km). */
       radiiKm: [number, number, number] | null;
       meanRadiusKm: number;
-      body: { render: { atmosphere?: AtmosphereSpec } };
     };
   };
   scale: { displayPos: Float64Array; radiusScale: Float64Array };
@@ -70,6 +72,7 @@ export interface DebugApp {
     /** Per-body apparent magnitude from the camera (sim/photometry.ts), by world index. */
     points: { magnitude: Float64Array };
     textures: { loadedWidth(key: string): number };
+    glare: { enabled: boolean; state: GlareState };
   } | null;
   clock: { pause(): void };
 }

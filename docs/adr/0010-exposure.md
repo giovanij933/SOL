@@ -7,13 +7,13 @@
 The light in the scene spans fourteen orders of magnitude. Take a white surface lit
 face-on by the Sun at 1 au as 1. Then:
 
-| Source                            | Relative brightness |
-| --------------------------------- | ------------------- |
-| The Sun's disk                    | 4.6 × 10⁴           |
-| Sunlit Earth                      | 0.3                 |
-| Neptune                           | 3 × 10⁻⁴            |
-| City lights                       | 2 × 10⁻⁵            |
-| A night side lit by ambient light | 10⁻⁸                |
+| Source                        | Relative brightness |
+| ----------------------------- | ------------------- |
+| The Sun's disk                | 4.6 × 10⁴           |
+| Sunlit Earth                  | 0.3                 |
+| Neptune                       | 3 × 10⁻⁴            |
+| City lights                   | 2 × 10⁻⁵            |
+| A night side lit by starlight | 10⁻⁹                |
 
 Stars are point sources, from magnitude −1.5 to 9.
 
@@ -68,10 +68,12 @@ with unit tests. The GPU side is in `render/postprocess.ts` and `render/hdr.ts`.
     - cleared to 0;
     - bodies write coverage;
     - air sets it to 1 (max blending);
-    - markers and orbit lines clear it under themselves;
+    - markers and orbit lines write −1024 under themselves: a pixel they only partly
+      cover (the multisampled edges of a line across a planet), and any meter tap that
+      touches it, still reads as non-physical instead of as the planet plus the line;
     - stars leave it as it is.
-- **The output pass.** ACES tone mapping, sRGB encoding, a fixed triangular dither of ±1
-  code value (dark gradients band without it), alpha 1.
+- **The output pass.** Adds the Sun's glare (below), then ACES tone mapping, sRGB encoding,
+  a fixed triangular dither of ±1 code value (dark gradients band without it), alpha 1.
 - **The meter.**
   - Every 4 frames, 128 × 64 blocks of 4 × 4 bilinear taps, read back asynchronously.
   - Taps on the Sun's disk are found by direction (its angular radius plus 2 px) and
@@ -82,6 +84,10 @@ with unit tests. The GPU side is in `render/postprocess.ts` and `render/hdr.ts`.
     0.15.
   - That key is weighted by the object's coverage: none below a disk about 20 px across,
     full above about 40 px.
+  - Bodies drawn magnified for readability (ADR-0008), other than the one in focus, are
+    found by direction too and weigh 1/S², S their magnification: they show true surface
+    brightness over S² times their true area. Without this, the inner planets, magnified
+    a thousandfold beside the crescent of an outer planet, set the exposure.
   - Otherwise the exposure rests at **E_dark**, the exposure at which point sources are
     physical.
   - The Sun has its own term, by its coverage:
@@ -104,6 +110,28 @@ with unit tests. The GPU side is in `render/postprocess.ts` and `render/hdr.ts`.
     (0.47, 0.23), whose mean over the disk is 0.805.
   - Its texture's luminance pattern is shown at 25 % contrast about the map's mean, times
     the catalogue colour.
+- **The Sun's glare.** Light scattered in the camera's optics about an overexposed Sun
+  (`sim/glare.ts`, `render/glare.ts`):
+  - Strength x: the Sun's light at the frame's exposure in units of the reference star's
+    sprite, times the fraction of its disk in view and the transmittance of the air in the
+    way. It starts where the night style stops growing a point (x ≈ 5900), so a Sun seen
+    from far away swells continuously from a star into a glare.
+  - Energy Q = 1274 · ((x/x_on)^0.3 − 1) display value × px², compressed like the stars'
+    night style: an aesthetic choice, as linear energy would fill the screen. About 100 px
+    of reach with the exposure set for a sunlit planet at 1 au, a few hundred in the dark.
+  - Profile (1 + (ρ/1.5 px)²)^(−3/2) of the distance ρ from the disk's edge, a Moffat
+    function: the wings of a lens's point-spread function fall about as ρ⁻³.
+  - Added in the output pass, after the meter: compressed, it is not physical light, and
+    metered it would set the exposure that sets it.
+  - Dimmed by the visible fraction of the limb-darkened disk behind every displayed
+    ellipsoid (`ellipsoidVisibleFraction`), and by the air's transmittance averaged over
+    the part of the disk seen (`sunPastAtmosphere`). One ray to the Sun's centre is not
+    enough: from orbit the disk spans many scale heights, and the ray to the centre of a
+    Sun half set crosses the whole atmosphere while the half above it is clear.
+- **Night sides.** Lit by an ambient 10⁻⁸ of 1 au sunlight (starlight and airglow), which
+  shows as a dim disk at the dark-sky exposure. Ten times that, as before, drew the
+  exposure at Neptune, where it nears the sunlight: a thin crescent's blocks were only a
+  few times brighter than its night side, and the night side looked lit.
 - **Albedo.** Bodies are shaded with the Lambert albedo A = 3p/2 of the catalogue's
   geometric albedo p (`lambertAlbedo`). A Lambert sphere with that albedo sends exactly the
   light of the magnitude formula, at every phase.
@@ -136,9 +164,23 @@ with unit tests. The GPU side is in `render/postprocess.ts` and `render/hdr.ts`.
     - a planet's disk against its magnitude, to 1.5 % (measured: Mercury −0.04 %, Neptune
       −0.56 %, its flattening). The test serves flat maps, so the bodies are uniform Lambert
       spheres, and it multiplies the far-field magnitude by `nearFieldFactor`: seen from 5.5
-      radii, a full sphere is 14 % brighter than the far-field formula says.
+      radii, a full sphere is 14 % brighter than the far-field formula says;
+    - the glare, photographed with and without it, against the model's profile and energy
+      from the Sun's magnitude and the exposure: brightness to 1 % per channel, shape to
+      2 % rms, centroid to 0.1 px (measured 3 × 10⁻⁴, 0.5 % and 0.002 px). Beside Earth on
+      both backends; half set behind Earth's limb, reddened; half behind the Moon, its
+      visible fraction against a sphere's and the ellipsoid's; and nothing at all when the
+      Moon hides the Sun.
+  - The visible fraction behind an ellipsoid is checked against ray casting, and the
+    transmittance over the disk against a brute-force sum over it, to 3 × 10⁻⁴.
 - **Limitations.**
-  - No glare or bloom yet (M2c-2): a small Sun is a burnt-out disk.
+  - Only the Sun has a glare; no bloom of other bright sources.
+  - The glare's energy is compressed, not physical. Rings do not dim it, and occulters
+    multiply, which counts twice the part where two overlap in front of the Sun.
+  - A thin crescent is overexposed: the meter's blocks (10 px) average it with the night
+    side around it.
+  - A small Sun in the frame does not move the exposure, so at the dark-sky exposure its
+    glare is a few hundred pixels across.
   - No local tone mapping: a night side beside a day side is black, as in a photograph.
   - The Sun-miss diagnostic works only up to E = 30. At higher exposures sunlit planets
     reach the clamp too, and it reports NaN.

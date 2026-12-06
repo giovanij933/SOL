@@ -124,6 +124,21 @@ describe('Chapman function approximation', () => {
   });
 });
 
+describe('slant columns from space', () => {
+  it.each([400, 36_000])('through the limb from %s km up match brute force', (h) => {
+    // The line of sight to a Sun setting behind the limb, seen from orbit: the column
+    // comes from around the tangent point, ahead of the camera.
+    const H = 8;
+    const r = R + h;
+    for (const ht of [2 * H, 4 * H, 10 * H]) {
+      const mu = -Math.sqrt(1 - ((R + ht) / r) ** 2);
+      expect(relErr(slantColumn(r, mu, R, H), numericColumn(r, mu, H)), `${ht} km`).toBeLessThan(
+        0.015,
+      );
+    }
+  });
+});
+
 describe('phase functions', () => {
   const sphereMean = (p: (c: number) => number) => {
     let s = 0;

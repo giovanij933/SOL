@@ -80,12 +80,16 @@ type V3 = Node<'vec3'>;
 export type DepthMode = 'reversed-z' | 'logarithmic';
 
 /**
- * Light reaching a night side, relative to full sunlight at 1 au: 10⁻⁷ (≈ 0.01 lux, a
- * quarter Moon). Starlight and airglow are about ten times fainter; this much more lets a
- * night side read as a dim disk against the stars at the dark-sky exposure, and vanishes
- * beside anything sunlit. Shared by everything a night side shows: surface, clouds, rings.
+ * Light reaching a night side, relative to full sunlight at 1 au: 10⁻⁸ (≈ 0.001 lux,
+ * starlight and airglow on a moonless night). At the dark-sky exposure (sim/exposure.ts) a
+ * night side reads as a dim disk against the stars, about a tenth of the key value; beside
+ * anything sunlit it vanishes. It is the same everywhere, so far from the Sun it nears the
+ * sunlight: at Neptune a thin crescent's blocks are only a few hundred times brighter
+ * than its night side, and the meter must still tell them apart (ten times more, as this
+ * once was, and the night side drew the exposure and looked lit). Shared by everything a
+ * night side shows: surface, clouds, rings.
  */
-export const AMBIENT_IRRADIANCE = 1e-7;
+export const AMBIENT_IRRADIANCE = 1e-8;
 
 /**
  * Luminance of the night-lights map at value 1, relative units: 2·10⁻⁵ (≈ 1 cd/m², a lit

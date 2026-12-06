@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M2 Visual fidelity in progress (Saturn's rings, Earth, HDR done) · next: the Sun's glare
+## Status: M2 Visual fidelity in progress (Saturn's rings, Earth, HDR, the Sun's glare done) · next: atmospheres for Venus, Mars and Titan
 
 ### M1 exit criteria
 
@@ -17,9 +17,9 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-06)
 
-- Vitest: 254 tests in 20 files (unit + accuracy + optics twins).
+- Vitest: 280 tests in 21 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 30 tests; ruff and mypy --strict clean.
-- Playwright: 29 tests (24 on WebGL 2, 5 on WebGPU), 8.2 minutes on 2 workers; the two
+- Playwright: 32 tests (26 on WebGL 2, 6 on WebGPU), 8.6 minutes on 2 workers; the two
   1 m-above-Earth precision tests take 2.5 minutes each on the software renderer.
 
 ## Done
@@ -103,12 +103,43 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
   - Screenshots reviewed: the boot view of Earth, Saturn, Neptune, the overview from 8 AU
     with stars, the ground at noon, sunset and night, the Sun up close, a backlit Earth.
 
+- **The Sun's glare** (`render/glare.ts`; logic in `sim/glare.ts`; the Sun past bodies and
+  air in `core/optics/eclipse.ts`; ADR-0010).
+  - A Moffat profile about the Sun's disk, added in the output pass after metering, so it
+    never moves the exposure. Its energy is compressed from the Sun's brightness at the
+    frame's exposure and starts where the night style stops growing a star, so a distant
+    Sun swells continuously into a glare.
+  - Dimmed by the visible fraction of the limb-darkened disk behind every displayed
+    ellipsoid (an exact reduction of the ellipsoid to a sphere, with the stretch of the
+    Sun's radius across the limb), and by the transmittance of the air averaged over the
+    part of the disk seen: 32 rings across the disk, spaced in log height above the limb.
+    One ray to the Sun's centre would not do: half set behind the limb, it crosses the
+    whole atmosphere while the upper half is clear.
+  - Unit evidence: 28 tests in `core/optics/eclipse.test.ts` (overlap areas, the
+    limb-darkened fraction against brute force, the ellipsoid against ray casting to
+    6·10⁻⁴ for Saturn's polar limb, the transmittance over the disk against a 900² sum
+    to 3·10⁻⁴); 7 in `sim/glare.test.ts` (onset without a jump, energy, profile
+    normalisation, size).
+  - End-to-end evidence (`tests/e2e/glare.spec.ts`): the glare photographed with and
+    without it and compared with the model: energy equal to the state's, brightness per
+    channel within 3·10⁻⁴, rms 0.5 % (8-bit rounding), centroid within 0.002 px, colour
+    within 10⁻⁴. Beside Earth on WebGL 2 and WebGPU; half set behind Earth's limb from
+    30,000 km (visible 0.501, transmittance 0.889/0.837/0.778); half behind the Moon (the
+    app, the sphere formula and the ellipsoid agree to 10⁻⁶); none at all when hidden.
+  - Found on the way and fixed: magnified planets in readable scale set a distant
+    planet's exposure (the meter now weighs them 1/S²); orbit lines' antialiased fringes
+    leaked into the meter (overlays now write alpha −1024); night sides lit by a starlight
+    ambient ten times too strong.
+  - Screenshots reviewed: the inner system at the dark-sky exposure, Earth backlit at
+    phase 160°, the Sun half set behind Earth's limb, the midnight Sun at 66.9° N, Neptune
+    and Saturn backlit, the Moon half across the Sun.
+
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. The Sun's glare and bloom (analytic point-spread function; the visible fraction of the
-   disk shared with eclipses); atmospheres for Venus, Mars and Titan.
+1. Atmospheres for Venus, Mars and Titan (catalogue optical depths, the same
+   single-scattering shell as Earth's).
 2. Eclipse shadows (umbra and penumbra) with a core twin.
 3. Belts, comet tails, label decluttering; Milky Way and constellation lines.
 4. Screenshot review of every hero view (Earth, Moon, Saturn, Jupiter, Sun, overview,

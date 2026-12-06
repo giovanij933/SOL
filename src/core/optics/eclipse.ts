@@ -1,7 +1,7 @@
 /**
  * How much of the Sun is left when a body stands in front of it: the visible fraction of
- * its light. Used by the Sun's glare (render/glare.ts); eclipse shadows on bodies (M2d)
- * need the same quantity.
+ * its light. Used by the Sun's glare (render/glare.ts) and by eclipse shadows on bodies
+ * (shadow.ts).
  *
  * Both disks are flat circles in angle: a (the Sun), b (the occulter), d (the separation of
  * their centres), in radians. That is exact for small disks; for a small Sun at the edge of
@@ -16,6 +16,8 @@
  */
 
 import { gaussLegendre, integrate } from '@/core/math/quadrature';
+import type { Vec3 } from '@/core/math/vec3';
+import { type Atmosphere, opticalDepthToSpace } from './atmosphere';
 
 /**
  * The Sun's limb darkening, quadratic law with V-band coefficients (after Neckel & Labs
@@ -83,6 +85,171 @@ export function sunVisibleFraction(
   );
   // ∫₀¹ μ·I(μ) dμ = 1/2 − u₁/6 − u₂/12.
   return Math.min(Math.max(seen / (0.5 - u1 / 6 - u2 / 12), 0), 1);
+}
+
+/** The Sun and an occulter as two disks in angle (radians). */
+export interface OcculterDisks {
+  /** The Sun's angular radius, stretched across the occulter's limb. */
+  a: number;
+  /** The occulter's angular radius. */
+  b: number;
+  /** The separation of their centres. */
+  d: number;
+}
+
+/**
+ * The Sun and an ellipsoid with semi-axes `radii` as two disks, seen from `observer`
+ * (relative to its centre, in the frame of its axes, any unit), the Sun in unit direction
+ * `sunDir` with angular radius `a`; null for an observer inside.
+ *
+ * Scaled by 1/radii along its axes the ellipsoid is the unit sphere, and straight lines stay
+ * straight: the occulter is a circle of angular radius asin(1/|o′|) about −o′, and whether
+ * the Sun's centre is hidden is decided exactly. Angles about the Sun are stretched there by
+ * up to the axis ratio (1 + f for flattening f), differently in each direction; the Sun's
+ * radius is stretched by the factor across the limb, towards the occulter's centre, which
+ * leaves an error of second order in the partial phases (against ray casting, below the
+ * 6·10⁻⁴ of the test's own grid, for Saturn's polar limb as for Earth's; 0.027 for Saturn
+ * without the stretch). The separation is 2·asin(|q̂ + ô′|/2), which keeps its precision
+ * in float32 (the shaders use the same form) where an arccosine of a dot product near 1
+ * would not.
+ */
+export function ellipsoidOcculter(
+  observer: Vec3,
+  sunDir: Vec3,
+  a: number,
+  radii: Vec3,
+): OcculterDisks | null {
+  const px = observer[0] / radii[0];
+  const py = observer[1] / radii[1];
+  const pz = observer[2] / radii[2];
+  const qx = sunDir[0] / radii[0];
+  const qy = sunDir[1] / radii[1];
+  const qz = sunDir[2] / radii[2];
+  const pr = Math.hypot(px, py, pz);
+  if (!(pr > 1)) return null;
+  const qr = Math.hypot(qx, qy, qz);
+  // Angle between the Sun's direction and the direction to the centre (−o′).
+  const half = Math.hypot(qx / qr + px / pr, qy / qr + py / pr, qz / qr + pz / pr) / 2;
+  const separation = 2 * Math.asin(Math.min(half, 1));
+  // The stretch across the limb: e, the direction from the Sun towards the occulter's
+  // centre (true space), scaled, without its part along the Sun's scaled direction.
+  const od = observer[0] * sunDir[0] + observer[1] * sunDir[1] + observer[2] * sunDir[2];
+  let ex = -observer[0] + od * sunDir[0];
+  let ey = -observer[1] + od * sunDir[1];
+  let ez = -observer[2] + od * sunDir[2];
+  const en = Math.hypot(ex, ey, ez);
+  let stretch = 1;
+  if (en > 0) {
+    ex /= en * radii[0];
+    ey /= en * radii[1];
+    ez /= en * radii[2];
+    const along = (ex * qx + ey * qy + ez * qz) / (qr * qr);
+    stretch = Math.hypot(ex - along * qx, ey - along * qy, ez - along * qz) / qr;
+  }
+  return { a: a * stretch, b: Math.asin(1 / pr), d: separation };
+}
+
+/**
+ * Fraction of the Sun's light seen past an ellipsoid with semi-axes `radii`, from `observer`
+ * (relative to its centre, in the frame of its axes, any unit), the Sun in unit direction
+ * `sunDir` with angular radius `a` (`ellipsoidOcculter`). An observer inside sees nothing.
+ */
+export function ellipsoidVisibleFraction(
+  observer: Vec3,
+  sunDir: Vec3,
+  a: number,
+  radii: Vec3,
+  ld: readonly [number, number] = SUN_LIMB_DARKENING,
+): number {
+  const disks = ellipsoidOcculter(observer, sunDir, a, radii);
+  return disks ? sunVisibleFraction(disks.a, disks.b, disks.d, ld) : 0;
+}
+
+/** Rings across the part of the Sun's disk that the air dims, in `sunPastAtmosphere`. */
+export const AIR_RINGS = 32;
+
+/** What reaches an observer of the Sun past a planet with an atmosphere. */
+export interface SunPastAtmosphere {
+  /** Fraction of the Sun's light seen past the planet (`sunVisibleFraction`). */
+  visible: number;
+  /**
+   * Mean transmittance of the air over the part of the disk seen, per channel (R, G, B);
+   * that of the lowest ray seen, at the limb, when none of it is.
+   */
+  transmittance: Vec3;
+}
+
+/**
+ * The Sun seen past a planet with an atmosphere: a sphere of radius `R` (km) with the
+ * spherically symmetric atmosphere `air`, from radius `r` (km, outside the planet), the
+ * Sun's centre at angle `d` from the planet's centre, with angular radius `a`.
+ *
+ * Every ray at angle θ from the planet's centre meets the air alike (its cosine of zenith
+ * angle at the observer is −cos θ), and the planet blocks it below θ = asin(R/r). So the disk
+ * is cut into rings about the planet's centre: the light of a ring is a difference of
+ * `sunVisibleFraction` at its two radii (exact, limb darkening included) and is dimmed by
+ * the transmittance of the ring's middle ray. A single ray to the Sun's centre would not do:
+ * from orbit the disk spans many scale heights of the air, and the ray to the centre of a
+ * Sun half set behind the limb crosses the whole atmosphere while the half above it is
+ * clear. The rings run from the limb (or the disk's near edge) to the top of the air (or the
+ * disk's far edge), evenly spaced in log(1 + Δh/H), Δh the height of a ray above that of the
+ * lowest and H the smallest scale height: that resolves the steep rise of the transmittance
+ * above the limb from any distance. (Heights h = r·sin θ − R grow through the observer's own
+ * height at θ = 90° as 2r − R − r·sin θ.)
+ */
+export function sunPastAtmosphere(
+  air: Atmosphere,
+  r: number,
+  R: number,
+  a: number,
+  d: number,
+  ld: readonly [number, number] = SUN_LIMB_DARKENING,
+): SunPastAtmosphere {
+  const transmittance = (theta: number): Vec3 => {
+    const tau = opticalDepthToSpace(air, r, -Math.cos(theta), R);
+    return [Math.exp(-tau[0]), Math.exp(-tau[1]), Math.exp(-tau[2])];
+  };
+  if (!(r > R) || !(a > 0)) return { visible: 0, transmittance: [0, 0, 0] };
+  const b = Math.asin(R / r);
+  const seen = (theta: number) => sunVisibleFraction(a, theta, d, ld);
+  const visible = seen(b);
+  const lo = Math.max(b, d - a);
+  if (!(visible > 0)) return { visible: 0, transmittance: transmittance(lo) };
+  const top = R + air.topKm;
+  // Above the top of the air (seen from outside it) a ray is clear.
+  const hi = Math.min(d + a, r > top ? Math.asin(top / r) : Math.PI);
+  if (!(hi > lo)) return { visible, transmittance: [1, 1, 1] };
+
+  const height = (theta: number) =>
+    theta <= Math.PI / 2 ? r * Math.sin(theta) - R : 2 * r - R - r * Math.sin(theta);
+  const angleAt = (h: number) =>
+    h <= r - R
+      ? Math.asin(Math.min((h + R) / r, 1))
+      : Math.PI - Math.asin(Math.max(Math.min((2 * r - R - h) / r, 1), -1));
+  const H = Math.min(air.rayleigh.scaleHeightKm, air.mie?.scaleHeightKm ?? Infinity);
+  const h0 = height(lo);
+  const sHi = Math.log1p((height(hi) - h0) / H);
+  const angle = (s: number) => angleAt(h0 + H * Math.expm1(s));
+
+  let sumR = 0;
+  let sumG = 0;
+  let sumB = 0;
+  let inner = visible;
+  for (let k = 0; k < AIR_RINGS; k++) {
+    const outerTheta = k === AIR_RINGS - 1 ? hi : angle((sHi * (k + 1)) / AIR_RINGS);
+    const outer = seen(outerTheta);
+    const t = transmittance(angle((sHi * (k + 0.5)) / AIR_RINGS));
+    const light = inner - outer;
+    sumR += light * t[0];
+    sumG += light * t[1];
+    sumB += light * t[2];
+    inner = outer;
+  }
+  // What lies beyond the last ring is above the air (or there is none of it).
+  return {
+    visible,
+    transmittance: [(sumR + inner) / visible, (sumG + inner) / visible, (sumB + inner) / visible],
+  };
 }
 
 const GAUSS = gaussLegendre(VISIBLE_FRACTION_NODES);

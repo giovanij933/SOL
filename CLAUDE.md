@@ -80,8 +80,11 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
 - Typecheck with `pnpm typecheck` (`tsc -b`). The root `tsconfig.json` only holds project
   references, so `tsc --noEmit -p .` checks nothing and reports success.
 - Physical shaders write relative luminance through `expose()` (render/hdr.ts); overlays
-  write display values and must use `overlayBlending` so the meter ignores them
-  (ADR-0010). The scene pass's alpha is the meter's mask, not coverage.
+  write display values, use `overlayBlending` and output `overlayAlpha(mask)` as their
+  alpha so the meter ignores them, fringes included (ADR-0010). The scene pass's alpha is
+  the meter's mask, not coverage. Anything that must not move the exposure and lies over
+  the whole frame (the Sun's glare) goes in the output pass (`HdrOutput.setOverlay`),
+  after metering, not into the scene.
 - Pixel comparisons in e2e tests hold the exposure (`engine.hdr.fixedExposure`) and turn
   the dither off (`engine.hdr.dither = false`). Tests that need the automatic exposure
   wait for it with `settleExposure()` (tests/e2e/helpers.ts): it adapts over about a
