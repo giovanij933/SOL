@@ -63,6 +63,8 @@ export interface DebugApp {
   scene: {
     /** Per-body apparent magnitude from the camera (sim/photometry.ts), by world index. */
     points: { magnitude: Float64Array; batch: { mesh: { visible: boolean } } };
+    /** Screen labels (render/labels.ts): every body's projection, by world index. */
+    labels: { projected: { x: number; y: number; depth: number; onScreen: boolean }[] };
     /** Comets' comae and tails (render/comets.ts). */
     comets: {
       enabled: boolean;

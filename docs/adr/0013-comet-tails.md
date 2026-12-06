@@ -121,6 +121,12 @@ Option 2 (`src/sim/comets.ts`), drawn as physical Gaussian splats (`src/render/s
     naked eye.
   - NEOWISE and Halley (1986) show a short faint fan. Their tails were modest to the eye too;
     the images people remember are long exposures.
+  - **Framing** (`sim/camera.ts`). An active comet, one with tails, opens side-on to the
+    Sun–comet line, from 30 times its head's radius: Hale–Bopp in 1997 from 9 × 10⁷ km, its
+    head and both tails in view; Halley in 1986 from 3 × 10⁶ km, its head and dust fan.
+    Framed like a planet, from 2 × 10⁶ km, the camera sat inside Hale–Bopp's head and the
+    view was white. An inactive comet is framed like any small body, and in readable scale
+    an active comet's nucleus is kept small inside its head (ADR-0008).
 - **Limitations.**
   - **The brightness is an estimate.** It is tied to the measured magnitude law, but rests on
     the assumptions above. It is uncertain by a factor of a few.

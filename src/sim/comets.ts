@@ -101,6 +101,15 @@ export function headRadiusKm(H: number): number {
   return Math.min(Math.max(r, lo), hi);
 }
 
+/**
+ * The head's radius (km) `rKm` from the Sun if the comet is active, bright enough to have
+ * tails (`faintestTailMag`); else null. A fainter head is the fitted law's faint residual.
+ */
+export function activeHeadKm(mag: CometMagnitude, rKm: number): number | null {
+  const H = headMagnitude(mag, rKm);
+  return H <= COMET_MODEL.faintestTailMag ? headRadiusKm(H) : null;
+}
+
 /** The β of each packet of a release, log-spaced, and the share of the dust each carries. */
 export interface BetaGrid {
   readonly beta: Float64Array;

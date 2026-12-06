@@ -15,6 +15,7 @@
  * speed constant across the 10⁻³ … 10¹¹ km range: the camera pulls back, pans and pushes in.
  */
 
+import { activeHeadKm } from './comets';
 import type { CameraMode } from './store';
 import type { BodyRuntime, World } from './world';
 import type { ScaleModel } from './scale';
@@ -38,6 +39,12 @@ export interface CameraPose {
 }
 
 /** 1 m: the closest the camera may approach a surface. */
+/**
+ * Viewing distance for an active comet, in radii of its head: the head spans about 4° and
+ * the near part of its tails runs across the view (Hale–Bopp in 1997 from 9 × 10⁷ km,
+ * Halley in 1986 from 3 × 10⁶ km).
+ */
+export const COMET_FRAMING_HEADS = 30;
 export const MIN_ALTITUDE_KM = 1e-3;
 /** ~670 AU: farthest zoom. */
 export const MAX_DISTANCE_KM = 1e11;
@@ -121,10 +128,12 @@ export class CameraController {
    * Opening view of the target: `phaseDeg` away from the Sun direction (so the disk is mostly
    * lit, with the terminator in view), `elDeg` above the mode frame's equator.
    */
-  frameSunlit(phaseDeg = 50, elDeg = 16): void {
+  frameSunlit(phaseDeg?: number, elDeg = 16): void {
     const b = this._target;
     const sun = this.world.has('sun') ? this.world.get('sun') : null;
     if (!sun || sun === b || !sun.available) return;
+    // An active comet is seen side-on, its tails (pointing away from the Sun) at length.
+    phaseDeg ??= this.activeCometHeadKm(b) !== null ? 90 : 50;
     const F = this.modeFrame(b);
     const toSun = sub(this.targetPos(sun), this.targetPos(b));
     const x = F[0] * toSun[0] + F[1] * toSun[1] + F[2] * toSun[2];
@@ -341,11 +350,26 @@ export class CameraController {
     return S / Math.sqrt((x / a) ** 2 + (y / bb) ** 2 + (z / c) ** 2);
   }
 
-  /** Default viewing distance from a body's centre: its disk spans ~40 % of the view height. */
+  /**
+   * Default viewing distance from a body's centre: its disk spans ~40 % of the view height.
+   * An active comet is framed by its head instead (`COMET_FRAMING_HEADS`).
+   */
   framingDistance(b: BodyRuntime): number {
+    const head = this.activeCometHeadKm(b);
+    if (head !== null) return COMET_FRAMING_HEADS * head;
     const R = this.scaleModel.displayRadius(b.index);
     if (R <= 0) return 2e6;
     return R / Math.sin(0.2 * this.fovY);
+  }
+
+  /** If `b` is a comet active now, with a head and tails, its head's radius (km); else null. */
+  private activeCometHeadKm(b: BodyRuntime): number | null {
+    const law = b.body.magnitude;
+    const sun = this.world.has('sun') ? this.world.get('sun') : null;
+    if (law?.model !== 'comet' || !b.available || !sun?.available) return null;
+    const s = b.state;
+    const u = sun.state;
+    return activeHeadKm(law, Math.hypot(s[0]! - u[0]!, s[1]! - u[1]!, s[2]! - u[2]!));
   }
 
   private maxTilt(): number {
@@ -420,9 +444,15 @@ export class CameraController {
     if (!Number.isFinite(dir[0])) dir = [0, 0, 1];
     if (sun && sun !== target && sun.available) {
       const toSun = normalize(sub(this.targetPos(sun), c));
-      // 35 % of the way to the sunward direction: a gibbous, three-dimensional view.
-      const blended = add(scale(dir, 0.65), scale(toSun, 0.35));
-      if (norm(blended) > 1e-6) dir = normalize(blended);
+      if (this.activeCometHeadKm(target) !== null) {
+        // Side-on to the Sun–comet line: the tails, pointing away from the Sun, at length.
+        const side = sub(dir, scale(toSun, dot(dir, toSun)));
+        dir = norm(side) > 1e-6 ? normalize(side) : perpendicular(toSun);
+      } else {
+        // 35 % of the way to the sunward direction: a gibbous, three-dimensional view.
+        const blended = add(scale(dir, 0.65), scale(toSun, 0.35));
+        if (norm(blended) > 1e-6) dir = normalize(blended);
+      }
     }
     // Lift slightly out of the ecliptic for depth.
     const north = frameToIcrf(ICRF_TO_ECLIPTIC, [0, 0, 1]);

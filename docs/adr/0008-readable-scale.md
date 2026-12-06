@@ -45,3 +45,18 @@ the Sun swallows Mercury, and distances lie.
 - Orbit lines use the same transform (`v = parent_displayed + S_off · rel − camera`), as do
   labels and picking. Eclipse shadows (M2) are not built yet.
 - The HUD's "Size" row shows the focused body's effective magnification, or "true to scale".
+
+## Implementation notes (M2, 2026-12-06)
+
+- **An active comet's nucleus stays inside its head** (ADR-0013). While a comet is bright
+  enough to have tails, its magnification is also capped so its disk is at most 0.05 of
+  its head's radius, which grows with the head's light (`sim/comets.ts`). Without the cap
+  Halley's nucleus, magnified 47,810 times from 0.4 AU in March 1986, was drawn wider than
+  its coma and hid it. Close up the nucleus is still magnified to the readable size wherever
+  that fits, and an inactive comet's nucleus is magnified like any small body's. Only
+  Halley has a nucleus in the catalogue; the other comets are drawn as their light.
+- **Labels of far bodies stay out of the focused system** (`render/labels.ts`). While the
+  camera is outside the focused system, a body more than twice as far away as the system's
+  far side is not labelled where it falls within the system's footprint on screen: the
+  primary's disk and its moons, with a 30 px margin. Halley, 30 AU beyond Jupiter, was
+  labelled between Io's and Europa's orbits in the README's view of Jupiter.

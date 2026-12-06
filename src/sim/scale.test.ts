@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getCatalog } from '@/catalog';
 import { Instant } from '@/core/time';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
+import { activeHeadKm } from './comets';
 import { ScaleModel } from './scale';
 import { World } from './world';
 
@@ -88,5 +89,51 @@ describe('ScaleModel', () => {
     m.beta = 0.5;
     m.update(far);
     expect(m.radiusScale[world.get('jupiter').index]).toBeCloseTo(Math.sqrt(full), 9);
+  });
+  /** Halley at `iso`, its head's radius if it is active, and a scale model of that world. */
+  const halleyAt = (iso: string) => {
+    const w = new World(catalog, createEphemeris(catalog));
+    w.update(Instant.fromIso(iso));
+    const halley = w.get('halley');
+    const sun = w.get('sun');
+    const h = halley.state;
+    const r = Math.hypot(h[0]! - sun.state[0]!, h[1]! - sun.state[1]!, h[2]! - sun.state[2]!);
+    const law = halley.body.magnitude;
+    if (law?.model !== 'comet') throw new Error('Halley has no comet magnitude law');
+    return { halley, h, head: activeHeadKm(law, r), m: new ScaleModel(w) };
+  };
+
+  it('keeps an active comet’s magnified nucleus well inside its head (Halley, March 1986)', () => {
+    const { halley, h, head: active, m } = halleyAt('1986-03-10T00:00:00Z');
+    if (active === null) throw new Error('Halley is not active in March 1986');
+    const head = active;
+    for (const dKm of [6e7, 3e6, 1e5, 1e3]) {
+      m.update([h[0]! + dKm, h[1]!, h[2]!]);
+      const uncapped = Math.max((dKm * m.params.thetaMin) / halley.meanRadiusKm, 1);
+      const shown = m.displayRadius(halley.index);
+      // Within the cap, at least true size, and the readable size wherever that fits.
+      expect(shown).toBeLessThanOrEqual(m.params.nucleusInHead * head * (1 + 1e-12));
+      expect(m.radiusScale[halley.index]).toBeGreaterThanOrEqual(1);
+      expect(shown).toBeCloseTo(
+        Math.min(uncapped, (m.params.nucleusInHead * head) / halley.meanRadiusKm) *
+          halley.meanRadiusKm,
+        6,
+      );
+    }
+    // From 0.4 au the readable size (0.004 rad, 240,000 km) would be wider than the head.
+    expect(6e7 * m.params.thetaMin).toBeGreaterThan(head);
+  });
+
+  it('magnifies an inactive comet’s nucleus like any small body (Halley near aphelion)', () => {
+    const { halley, h, head, m } = halleyAt('2026-12-06T00:00:00Z');
+    expect(head).toBeNull();
+    for (const dKm of [6e7, 2e6, 1e3]) {
+      m.update([h[0]! + dKm, h[1]!, h[2]!]);
+      const readable = (dKm * m.params.thetaMin) / halley.meanRadiusKm;
+      expect(m.radiusScale[halley.index]).toBeCloseTo(
+        Math.min(Math.max(readable, 1), m.params.bodyMax),
+        9,
+      );
+    }
   });
 });

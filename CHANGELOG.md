@@ -132,6 +132,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The ring colour strip is cleaned: the source stores pure blue under transparent texels
   and saturated violet in thin regions, which showed as coloured bands near edge-on.
 
+### Fixed — found in the hero-view review
+
+- In readable scale, Halley's nucleus was magnified until it was wider than its own coma,
+  which it hid (from 0.4 AU in March 1986). While a comet is active its nucleus now stays
+  within a twentieth of its head's radius.
+- Focusing a bright comet put the camera inside its head, and the view was white
+  (Hale–Bopp in 1997, framed from 2 million km inside a head of 3 million). An active
+  comet is now framed side-on to the Sun, from 30 times its head's radius: its head and
+  the near part of its tails across the view.
+- A far body's label could sit among a near system's moons: Halley's Comet, some 30 AU
+  away, was labelled between Io's and Europa's orbits in the view of Jupiter's system. A
+  body far behind the focused system is no longer labelled where it falls within the
+  system on screen.
+
 ### Fixed — found while building the glare
 
 - A distant planet's exposure was set by the planets magnified beside it in readable

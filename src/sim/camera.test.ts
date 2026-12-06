@@ -3,9 +3,10 @@ import { getCatalog } from '@/catalog';
 import { Instant } from '@/core/time';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
 import { norm, sub, dot } from '@/core/math/vec3';
-import { CameraController, MIN_ALTITUDE_KM, vanWijkNuij } from './camera';
+import { CameraController, COMET_FRAMING_HEADS, MIN_ALTITUDE_KM, vanWijkNuij } from './camera';
+import { activeHeadKm } from './comets';
 import { ScaleModel } from './scale';
-import { World } from './world';
+import { World, type BodyRuntime } from './world';
 
 function setup(beta = 0) {
   const catalog = getCatalog();
@@ -133,5 +134,68 @@ describe('CameraController', () => {
     expect(cam.target.id).toBe('neptune');
     // At some point the camera was at least ~1 AU from Neptune's centre: it zoomed out.
     expect(maxDist).toBeGreaterThan(1e8);
+  });
+});
+
+describe('CameraController on comets', () => {
+  /** A world at `iso`, opened on `id` as the app opens on it (`?focus=`). */
+  function open(iso: string, id: string) {
+    const catalog = getCatalog();
+    const world = new World(catalog, createEphemeris(catalog));
+    world.update(Instant.fromIso(iso));
+    const scale = new ScaleModel(world);
+    const b = world.get(id);
+    scale.update([b.state[0]! + 1e9, b.state[1]!, b.state[2]!]);
+    const cam = new CameraController(world, scale, b);
+    cam.smoothing = 0;
+    return { world, scale, cam, b };
+  }
+  const at = (b: BodyRuntime) => [b.state[0]!, b.state[1]!, b.state[2]!] as const;
+  /** The Sun–body–camera angle (degrees). */
+  const phaseDeg = (world: World, b: BodyRuntime, camera: readonly number[]) => {
+    const toSun = sub([...at(world.get('sun'))], [...at(b)]);
+    const toCam = sub([camera[0]!, camera[1]!, camera[2]!], [...at(b)]);
+    return (Math.acos(dot(toSun, toCam) / (norm(toSun) * norm(toCam))) * 180) / Math.PI;
+  };
+
+  it('opens on an active comet side-on, from far outside its head (Hale–Bopp, 1997)', () => {
+    const { world, scale, cam, b } = open('1997-04-01T00:00:00Z', 'hale-bopp');
+    const sun = world.get('sun');
+    const law = b.body.magnitude;
+    if (law?.model !== 'comet') throw new Error('Hale–Bopp has no comet magnitude law');
+    const head = activeHeadKm(law, norm(sub([...at(b)], [...at(sun)])));
+    if (head === null) throw new Error('Hale–Bopp is not active at perihelion');
+    // Its head is the largest the model draws: from 2 million km the view was all coma.
+    expect(head).toBeGreaterThan(1e6);
+    expect(cam.framingDistance(b)).toBe(COMET_FRAMING_HEADS * head);
+    const pose = run(cam, scale, 0.1);
+    expect(pose.targetDistanceKm / (COMET_FRAMING_HEADS * head)).toBeCloseTo(1, 6);
+    // Side-on to the Sun–comet line, to within the opening view's 16° elevation.
+    expect(Math.abs(phaseDeg(world, b, pose.position) - 90)).toBeLessThan(16.5);
+  });
+
+  it('flies to an active comet and arrives side-on (Hale–Bopp from Earth)', () => {
+    const { world, scale, cam, b } = open('1997-04-01T00:00:00Z', 'hale-bopp');
+    cam.retarget(world.get('earth'));
+    cam.resetView();
+    run(cam, scale, 0.1);
+    cam.flyTo(b);
+    const pose = run(cam, scale, 10);
+    expect(cam.flying).toBe(false);
+    expect(pose.targetDistanceKm / cam.framingDistance(b)).toBeCloseTo(1, 3);
+    // Square to the Sun–comet line, then lifted 0.25 towards ecliptic north: at most 14°.
+    expect(Math.abs(phaseDeg(world, b, pose.position) - 90)).toBeLessThan(14.1);
+  });
+
+  it('frames an inactive comet like any small body (Halley near aphelion)', () => {
+    const { world, scale, cam, b } = open('2026-12-06T00:00:00Z', 'halley');
+    const law = b.body.magnitude;
+    if (law?.model !== 'comet') throw new Error('Halley has no comet magnitude law');
+    expect(activeHeadKm(law, norm(sub([...at(b)], [...at(world.get('sun'))])))).toBeNull();
+    // The rule for any body: its displayed disk spans ~40 % of the view.
+    expect(cam.framingDistance(b)).toBeCloseTo(
+      scale.displayRadius(b.index) / Math.sin(0.2 * cam.fovY),
+      9,
+    );
   });
 });

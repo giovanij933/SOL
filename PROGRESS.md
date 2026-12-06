@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M2 Visual fidelity in progress (Saturn's rings, Earth, HDR, the Sun's glare, eclipse shadows, belts, comets done) · next: comets in readable scale, label decluttering, then the hero-view review
+## Status: M2 Visual fidelity in progress (Saturn's rings, Earth, HDR, the Sun's glare, eclipse shadows, belts, comets done; hero-view review under way) · next: the rest of the hero-view review, then M3
 
 ### M1 exit criteria
 
@@ -13,13 +13,14 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | `pnpm test` green with documented tolerances        | 147 unit and accuracy tests pass (`pnpm check`, which also runs typecheck, lint and format). Every tolerance has its measured maximum and reason in `tests/accuracy/tolerances.ts`.                                                                                                                                                                                                                                                            |
 | The app shows every v1 body at its correct position | Ephemeris accuracy tests per tier; `tests/e2e/placement.spec.ts`: planets drawn within 0.1 px of their float64 projected positions.                                                                                                                                                                                                                                                                                                            |
 | No jitter at 1 m and at 100 AU                      | `tests/e2e/precision.spec.ts`, both depth modes: the horizon reading 1 m above Earth varies by 0.0002 px over 4 frames with time running, 0.0000 px above Eris (96 AU), 0.0000 px on WebGPU; at 100 AU < 0.05 % of pixels change. Resolution (re-measured 2026-12-06): about ⅓ px, since 4× MSAA antialiases a level edge in quarter steps; each run tilts the camera by 0.64 px and checks the reading follows (0.63 px Earth, 0.82 px Eris). |
-| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). Checked locally; not yet run on GitHub (no remote).                                                                                                                                                                                                                                                                                                                          |
+| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). Remote: github.com/giovanij933/SOL, default branch `claude/orrery`. The Pages deploy runs from the default branch once the web checks pass, and needs Pages set to deploy from GitHub Actions.                                                                                                                                                                               |
 
 ### Test counts (2026-12-06)
 
-- Vitest: 335 tests in 28 files (unit + accuracy + optics twins).
+- Vitest: 340 tests in 28 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 48 tests; ruff and mypy --strict clean.
-- Playwright: 42 tests (33 on WebGL 2, 9 on WebGPU), 16.0 minutes on 2 workers; the two
+- Playwright: 43 tests (34 on WebGL 2, 9 on WebGPU). The last full run, of 42, took
+  16.0 minutes on 2 workers; the label test added since takes 6 s. The two
   1 m-above-Earth precision tests take about 3 minutes each on the software renderer.
 
 ## Done
@@ -227,16 +228,29 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
     - With the splats' Gaussian cut off with a step at 3.5σ, the worst cell was 1.04 %
       out. Windowed to meet zero there and renormalised, it is 0.51 %.
     - Readable scale magnifies a nucleus like any small body: Halley's, ×47,810 from
-      0.4 AU, is drawn wider than its coma and hides it. Next to fix.
+      0.4 AU, is drawn wider than its coma and hides it. Fixed in the hero-view review.
+- **Hero-view review, first fixes (M2e-3, in progress).** Found by loading the app as a
+  visitor would, from a production build under the Pages sub-path (`/SOL/`).
+  - An active comet's nucleus stays within 0.05 of its head's radius in readable scale
+    (`sim/scale.ts`); an inactive one is magnified like any small body. Unit tests: Halley
+    in March 1986 from 6 × 10⁷ km to 1,000 km, and near aphelion in 2026.
+  - Focusing an active comet frames it side-on to the Sun, from 30 head radii
+    (`sim/camera.ts`). Framed like a planet from 2 × 10⁶ km, the camera sat inside
+    Hale–Bopp's 3 × 10⁶ km head and the view was white. Unit tests: the opening view and a
+    flight from Earth arrive at 30 head radii and 90° ± 16° from the Sun. Screenshots:
+    Hale–Bopp in 1997 (head and both tails), Halley in 1986 (head and dust fan).
+  - Labels of bodies far behind the focused system are hidden where they fall within its
+    footprint on screen (`render/labels.ts`): Halley, 30 AU beyond Jupiter, was labelled
+    between Io's and Europa's orbits. `tests/e2e/labels.spec.ts`.
 
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Comets in readable scale (keep the magnified nucleus inside its coma), label
-   decluttering.
-2. Screenshot review of every hero view (Earth, Moon, Saturn, Jupiter, Sun, overview,
-   a comet at perihelion, 1 m above a surface): the M2 exit.
+1. The rest of the screenshot review of every hero view (Earth, Moon, Saturn, Jupiter,
+   Sun, overview, a comet at perihelion, 1 m above a surface): the M2 exit.
+2. Close-up framing of small bodies: an inactive comet (Halley in 2026) opens 2,700 km
+   away, where its nucleus is a dot a few pixels across.
 3. Then M3: the Today panel, the events engine, sky mode, location, and the USNO and
    2024-eclipse-path tests.
 

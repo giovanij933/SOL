@@ -35,8 +35,6 @@ Exit: reviewed screenshots of every hero view.
   times), and a user exposure control, a long exposure that shows faint tails. Comae and
   tails are done (ADR-0013, PROGRESS.md).
 - KTX2-compressed textures with mip levels; higher resolutions on demand.
-- Label decluttering by depth (a distant body's label no longer sits among a near
-  system's moons).
 
 ## M3 Daily use
 
@@ -130,10 +128,6 @@ Exit: P-tier tests within 1 m of DE440.
   (β > 1). 3I/ATLAS has no magnitude law in the catalogue, so it has no head or tail;
   ʻOumuamua showed none. At the eye's exposure, NEOWISE's and Halley's tails are faint, as
   they were to the eye.
-- **A comet in readable scale**: the nucleus is magnified like any small body, and can be
-  drawn larger than its own coma, which it then hides. Halley from 0.4 AU in March 1986:
-  magnified 47,810 times, the disk is wider than the head. True scale shows the head as it
-  is. To fix in the hero-view review.
 - **Sky cost**: the light pass ray-marches 20 steps per pixel. On the software renderer
   CI uses, a view filled with sky doubles the frame time (2.4 s against 1.2 s at
   1200 × 800); on phones a full-screen sky may need half resolution (M4, measured on

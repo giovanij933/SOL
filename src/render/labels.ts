@@ -3,8 +3,9 @@
  *
  * Each frame every body is projected in float64. Labels are placed greedily in priority order
  * (focus, then its family, then catalogue importance), skipping any that would overlap one
- * already placed, that sit behind a nearer body's disk, or (for moons) that crowd their
- * primary. Positions are written straight to `style.transform`: no React in the frame loop.
+ * already placed, that sit behind a nearer body's disk, that (for moons) crowd their
+ * primary, or that belong to a body far behind the focused system and fall within it on
+ * screen. Positions are written straight to `style.transform`: no React in the frame loop.
  * Visibility changes fade through CSS.
  */
 
@@ -32,12 +33,29 @@ interface LabelEl {
 
 const LABEL_HEIGHT = 18;
 const GAP = 6;
+/** Margin around the focused system's footprint on screen (CSS px). */
+const FOOTPRINT_MARGIN = 30;
+
+/**
+ * The focused system on screen: its primary (the focus, or the planet a focused moon
+ * orbits), a circle holding the primary's disk and its moons, and the depth beyond which a
+ * body counts as far behind it.
+ */
+interface Footprint {
+  readonly primary: BodyRuntime;
+  readonly x: number;
+  readonly y: number;
+  readonly r: number;
+  readonly farDepth: number;
+}
 
 export class LabelLayer {
   readonly projected: Projected[];
   private readonly labels: LabelEl[] = [];
   private width = 1;
   private height = 1;
+  /** The camera's position at the last `project` (SSB ICRF km). */
+  private readonly camera = new Float64Array(3);
 
   constructor(
     private readonly container: HTMLElement,
@@ -85,6 +103,7 @@ export class LabelLayer {
     ];
     const k = this.height / 2 / Math.tan(pose.fovY / 2);
     const disp = this.scale.displayPos;
+    this.camera.set(c);
     for (const b of this.world.bodies) {
       const p = this.projected[b.index]!;
       if (!b.available || !b.renderable) {
@@ -124,10 +143,15 @@ export class LabelLayer {
     const order = [...this.labels].sort(
       (a, b) => this.priority(b.body, focus) - this.priority(a.body, focus),
     );
+    const footprint = this.footprint(focus);
     for (const lab of order) {
       const p = this.projected[lab.body.index]!;
       let show =
-        visible && p.onScreen && !this.occluded(lab.body) && !this.crowded(lab.body, focus);
+        visible &&
+        p.onScreen &&
+        !this.occluded(lab.body) &&
+        !this.crowded(lab.body, focus) &&
+        !this.behind(lab.body, footprint);
       let x = 0;
       let y = 0;
       if (show) {
@@ -206,6 +230,44 @@ export class LabelLayer {
       if (Math.hypot(q.x - p.x, q.y - p.y) < q.diskPx) return true;
     }
     return false;
+  }
+
+  /**
+   * Where the focused system lies on screen, while the camera is outside it (inside, as on a
+   * surface, the system surrounds the view and labels of the planets in the sky stay). Null
+   * for the Sun, whose system is everything.
+   */
+  private footprint(focus: BodyRuntime | null): Footprint | null {
+    if (!focus || focus.body.kind === 'star') return null;
+    const primary = focus.parent && focus.parent.body.kind !== 'star' ? focus.parent : focus;
+    const p = this.projected[primary.index]!;
+    if (!primary.available || p.depth <= 0) return null;
+    const disp = this.scale.displayPos;
+    const o = 3 * primary.index;
+    let rKm = 0;
+    let rPx = p.diskPx;
+    for (const b of this.world.bodies) {
+      if (b.parent !== primary || !b.available || !b.renderable) continue;
+      const i = 3 * b.index;
+      rKm = Math.max(
+        rKm,
+        Math.hypot(disp[i]! - disp[o]!, disp[i + 1]! - disp[o + 1]!, disp[i + 2]! - disp[o + 2]!),
+      );
+      const q = this.projected[b.index]!;
+      if (q.depth > 0) rPx = Math.max(rPx, Math.hypot(q.x - p.x, q.y - p.y));
+    }
+    const c = this.camera;
+    if (Math.hypot(disp[o]! - c[0]!, disp[o + 1]! - c[1]!, disp[o + 2]! - c[2]!) <= rKm) {
+      return null;
+    }
+    return { primary, x: p.x, y: p.y, r: rPx + FOOTPRINT_MARGIN, farDepth: 2 * (p.depth + rKm) };
+  }
+
+  /** A body far behind the focused system whose place on screen falls within it. */
+  private behind(b: BodyRuntime, f: Footprint | null): boolean {
+    if (!f || b === f.primary || b.parent === f.primary) return false;
+    const p = this.projected[b.index]!;
+    return p.depth > f.farDepth && Math.hypot(p.x - f.x, p.y - f.y) < f.r;
   }
 
   /**

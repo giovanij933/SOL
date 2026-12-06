@@ -10,7 +10,8 @@
  * so the innermost moon stays k times outside the magnified primary, and k_r times outside
  * its magnified rings (R_ring = 0 without rings). A moon's own magnification is capped so
  * its disk fills at most a quarter of the gap between the magnified primary (or rings) and
- * the innermost (scaled) orbit.
+ * the innermost (scaled) orbit. A comet's nucleus is capped at a small share of its head's
+ * radius (sim/comets.ts): the coma is what shows, and a nucleus drawn larger would hide it.
  *
  * Positions of planets and of the Sun are never moved; only satellite offsets scale, about
  * their primary's centre. A blend β ∈ [0, 1] animates between true (0) and readable (1):
@@ -19,6 +20,7 @@
  * Pure: arrays are indexed like `World.bodies`.
  */
 
+import { activeHeadKm } from './comets';
 import type { World } from './world';
 
 export interface ScaleParams {
@@ -32,6 +34,8 @@ export interface ScaleParams {
   moonClearance: number;
   /** …and this many magnified ring radii (Mimas orbits at 1.36 A-ring radii). */
   ringClearance: number;
+  /** A comet's magnified nucleus stays within this share of its head's radius. */
+  nucleusInHead: number;
 }
 
 export const DEFAULT_SCALE_PARAMS: ScaleParams = {
@@ -40,6 +44,7 @@ export const DEFAULT_SCALE_PARAMS: ScaleParams = {
   bodyMax: 1e6,
   moonClearance: 1.8,
   ringClearance: 1.25,
+  nucleusInHead: 0.05,
 };
 
 export class ScaleModel {
@@ -90,6 +95,7 @@ export class ScaleModel {
     const { world, params } = this;
     const beta = Math.min(Math.max(this.beta, 0), 1);
     const bodies = world.bodies;
+    const sun = world.has('sun') ? world.get('sun') : null;
     // 1. Raw magnification from the camera distance.
     for (const b of bodies) {
       const s = b.state;
@@ -97,7 +103,14 @@ export class ScaleModel {
       const R = b.meanRadiusKm;
       let S = 1;
       if (R > 0 && b.available) {
-        const cap = b.body.kind === 'star' ? params.sunMax : params.bodyMax;
+        let cap = b.body.kind === 'star' ? params.sunMax : params.bodyMax;
+        const law = b.body.magnitude;
+        if (law?.model === 'comet' && sun?.available) {
+          const u = sun.state;
+          const r = Math.hypot(s[0]! - u[0]!, s[1]! - u[1]!, s[2]! - u[2]!);
+          const head = activeHeadKm(law, r);
+          if (head !== null) cap = Math.min(cap, Math.max(1, (params.nucleusInHead * head) / R));
+        }
         S = Math.min(Math.max((d * params.thetaMin) / R, 1), cap);
       }
       this.rawScale[b.index] = S;
