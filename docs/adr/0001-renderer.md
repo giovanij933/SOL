@@ -63,3 +63,18 @@ Option 1. Import from `three/webgpu` and `three/tsl` only. Renderer is created w
   the mip level from the strip's zero-length axis and produces moiré.
 - Premultiplied blending (One, OneMinusSrcAlpha) lets a translucent layer attenuate what
   is behind it and add its own scattered light in one pass, in the HDR target.
+
+## Implementation notes (M2, 2026-12-06: Earth)
+
+- **The WebGL 2 backend always creates its canvas with `alpha: true`**, whatever the
+  renderer options say, so the page composites the canvas using the frame's alpha. Any
+  pixel whose alpha ends below 1 is darkened against the page: alpha-to-coverage on a
+  body's antialiased limb left a dashed dark line along Earth's horizon. A last
+  full-screen pass (`render/alphaFill.ts`, render order 10⁶) writes alpha = 1 everywhere
+  and leaves colour untouched. WebGPU honours `alpha: false`, which is also set.
+- **TSL shares one binding between texture nodes made from the same `Texture`.** Two empty
+  map slots that both start as the same 1 × 1 placeholder become one sampler, and filling
+  one fills both (the night side showed the cloud map). Each slot gets its own placeholder.
+- Atmospheres (ADR-0009) are drawn as two transparent passes over a ray-traced shell:
+  render order −2 multiplies by the transmittance, −1 adds the scattered light. Order:
+  stars (−10), atmosphere (−2, −1), rings (0), orbits (1), points (5), alpha fill (10⁶).

@@ -9,9 +9,10 @@ recorded at the bottom of this file.
 
 Exit: reviewed screenshots of every hero view.
 
-- HDR rendering with auto-exposure and bloom; the Sun's corona and glare.
-- Earth: day/night terminator with city lights, clouds, ocean glint, atmospheric
-  scattering. Atmospheres for Venus, Mars, Titan and the giants.
+- HDR rendering with auto-exposure and bloom; the Sun's corona and glare. With it: stars
+  hidden by a bright sky, ground views exposed for daylight, dithering of dark gradients.
+- Atmospheres for Venus, Mars, Titan and the giants (Earth's is done: PROGRESS.md).
+  Multiple scattering for twilight (ADR-0009).
 - Faint rings for Jupiter, Uranus and Neptune (narrow and dark; each needs its own radial
   profile). Saturn's rings are done (PROGRESS.md); still to add there: the opposition
   surge, planetshine on the rings and ringshine on the planet's night side.
@@ -84,6 +85,23 @@ Exit: P-tier tests within 1 m of DE440.
   Geometry (radii, plane, shadows) is exact and tested.
 - **Ring radii** come from the NSSDCA fact sheets as tabulated by planetmapper (NSSDCA was
   unreachable from the build sandbox); marked provisional until checked at the source.
+
+- **Earth's sky is single scattering** (ADR-0009): twilight and the night side of the
+  terminator are too dark, and the sky just above the horizon darkens slightly where real
+  skies stay bright. No ozone (the twilight sky's deep blue) and no refraction yet (sky
+  mode in M3 needs it).
+- **Exposure is fixed** until the HDR work: stars show through the daytime sky, and views
+  from the ground are dim. Dark gradients band in 8 bits (no dithering yet).
+- **Clouds are one deck at 5 km** with an illustrative albedo (0.7, provisional); the
+  map's coverage scales it. No cloud thickness, no cloud tops in sunrise light.
+- **The sea reflects only the Sun**, not the sky: at grazing angles it stays dark where a
+  real ocean turns bright with the reflected sky.
+- **City lights use a display gain**, not a calibrated radiance; the night map is a
+  composite image, not a radiometric product.
+- **Sky cost**: the light pass ray-marches 20 steps per pixel. On the software renderer
+  CI uses, a view filled with sky doubles the frame time (2.4 s against 1.2 s at
+  1200 × 800); on phones a full-screen sky may need half resolution (M4, measured on
+  devices first).
 
 ## Later (out of scope for v1)
 

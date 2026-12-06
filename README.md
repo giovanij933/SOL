@@ -6,9 +6,10 @@ on the present moment and shows where everything is, to stated and tested tolera
 ![Earth at 13:00 UTC on 5 December 2026, with the info panel open](docs/images/earth.jpg)
 
 > **Status: milestone 2 of 5 (visual fidelity) in progress.** The simulation, the precision
-> renderer and the explorer work, and Saturn has its rings. Atmospheres, Earth's night
-> lights and clouds, and eclipse shadows come next, then the daily-use features (Today
-> panel, sky mode, events, offline install). See [ROADMAP.md](ROADMAP.md).
+> renderer and the explorer work; Saturn has its rings, and Earth its sky, clouds, sun
+> glint and city lights. HDR exposure, the other atmospheres and eclipse shadows come next,
+> then the daily-use features (Today panel, sky mode, events, offline install). See
+> [ROADMAP.md](ROADMAP.md).
 
 ## What it does today
 
@@ -18,8 +19,9 @@ on the present moment and shows where everything is, to stated and tested tolera
   it is outside the tested range. Every physical number in the catalogue cites its source.
 - **Fly anywhere without jitter:** from a metre above Earth's surface to 100 AU out, with
   float64 positions, a floating origin and ray-traced planet shapes. Automated tests
-  measure it: 1 m above the ground, the horizon moves 0.001 px over four frames while Earth
-  carries the camera along at 30 km/s.
+  measure it: 1 m above the ground, while Earth carries the camera along at 30 km/s, the
+  horizon does not move between frames, to the test's resolution of a third of a pixel
+  (each run checks that resolution by tilting the camera 0.64 px).
 - **True scale or readable scale:** in readable mode bodies and moon systems are magnified
   just enough to be seen, never so much that a moon lands inside its planet. Close up,
   everything is true to scale; the HUD shows the magnification in use.
@@ -31,6 +33,11 @@ on the present moment and shows where everything is, to stated and tested tolera
 - **Saturn's rings**, ray-traced, with the planet's shadow across them and theirs on the
   planet. The shadow's edges are tested to land within a fraction of a pixel of where the
   geometry puts them; the rings' radial scale is fitted to published ring edges.
+- **Earth's sky**, computed per pixel from how air scatters sunlight (molecules and
+  aerosols, single scattering, over the oblate Earth): the blue limb from orbit, haze at
+  the horizon, a reddened terminator, clouds lit through the air and shadowing the ground,
+  the Sun's glint on the sea and city lights at night. A test compares the rendered sky
+  with the float64 model, pixel by pixel: within 1 of 255 levels.
 - **Runs on WebGPU or WebGL 2**, and recovers by itself if the graphics driver resets.
 
 |                                                                    |                                                               |
@@ -39,6 +46,8 @@ on the present moment and shows where everything is, to stated and tested tolera
 | Jupiter and the Galilean moons, true to scale, from 3.2 million km | The inner solar system in readable scale, from 3.7 AU         |
 
 ![Saturn at its northern summer solstice in May 2017, with its shadow across the rings](docs/images/saturn.jpg)
+
+![Earth's limb from 400 km over the South Atlantic, clouds below and the blue band of the atmosphere against space](docs/images/earth-limb.jpg)
 
 ## How accurate
 

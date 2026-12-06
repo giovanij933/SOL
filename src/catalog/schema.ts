@@ -150,6 +150,35 @@ export const RingSpec = z.object({
 });
 export type RingSpec = z.infer<typeof RingSpec>;
 
+/** A vector quantity: one value per colour channel (red, green, blue). */
+export const ChannelQuantity = z.object({
+  value: z.tuple([z.number(), z.number(), z.number()]),
+  source: z.string().min(1),
+  provisional: z.boolean().optional(),
+  note: z.string().optional(),
+});
+export type ChannelQuantity = z.infer<typeof ChannelQuantity>;
+
+/**
+ * An atmosphere for rendering (model and units: core/optics/atmosphere.ts): exponential
+ * molecular and aerosol layers, each given by its vertical optical depth per colour channel
+ * (at 680, 550 and 440 nm) and its scale height.
+ */
+export const AtmosphereSpec = z.object({
+  rayleigh: z.object({ opticalDepth: ChannelQuantity, scaleHeightKm: Quantity }),
+  mie: z
+    .object({
+      /** Extinction optical depth. */
+      opticalDepth: ChannelQuantity,
+      singleScatteringAlbedo: Quantity,
+      /** Asymmetry g of the Cornette–Shanks phase function. */
+      asymmetry: Quantity,
+      scaleHeightKm: Quantity,
+    })
+    .optional(),
+});
+export type AtmosphereSpec = z.infer<typeof AtmosphereSpec>;
+
 export const RenderSpec = z.object({
   /** Base colour (sRGB hex) used when no texture is loaded and for labels/orbits. */
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -162,7 +191,13 @@ export const RenderSpec = z.object({
     .enum(['sun', 'earth', 'gas-giant', 'ice-giant', 'rocky', 'icy', 'hazy', 'comet'])
     .optional(),
   rings: RingSpec.optional(),
-  atmosphere: z.string().optional(),
+  atmosphere: AtmosphereSpec.optional(),
+  /** Texture of the light the night side emits (city lights), sRGB. */
+  night: z.string().optional(),
+  /** A cloud layer: coverage texture (linear, 0–1) drawn as a shell at `altitudeKm`. */
+  clouds: z.object({ texture: z.string(), altitudeKm: Quantity, albedo: Quantity }).optional(),
+  /** Specular water: mask texture (1 = water) and its mean-square wave slope. */
+  ocean: z.object({ mask: z.string(), slopeVariance: Quantity }).optional(),
 });
 export type RenderSpec = z.infer<typeof RenderSpec>;
 

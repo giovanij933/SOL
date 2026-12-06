@@ -82,8 +82,7 @@
         "color": "#e8d9b0",
         "albedo": 0.689,
         "material": "hazy",
-        "texture": "venus-atmosphere",
-        "atmosphere": "venus"
+        "texture": "venus-atmosphere"
       },
       "summary": "Rotates backwards beneath a 92-bar carbon-dioxide atmosphere hot enough to melt lead."
     }

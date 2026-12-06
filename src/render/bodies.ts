@@ -11,8 +11,11 @@ import { IDENTITY, type Mat3 } from '@/core/math/mat3';
 import type { CameraPose } from '@/sim/camera';
 import type { ScaleModel } from '@/sim/scale';
 import type { BodyRuntime, World } from '@/sim/world';
+import { atmosphereOf, ScaledAtmosphere } from './atmosphere';
+import { setAtmosphere } from './atmosphereOptics';
 import { createBodyMaterial, type BodyMaterial, type DepthMode } from './bodyMaterial';
 import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
+import { sunFromBody } from './sunlight';
 import type { TextureStore } from './textures';
 
 interface BodyItem {
@@ -24,6 +27,12 @@ interface BodyItem {
   readonly textureKey: string | null;
   /** Ring strip radii (km), if the body has rings that shadow it. */
   readonly ringRadiiKm: readonly [number, number] | null;
+  /** The air its sunlight crosses, if it has an atmosphere. */
+  readonly atmosphere: ScaledAtmosphere | null;
+  /** Further maps (night lights, water mask, clouds), loaded with the surface map. */
+  readonly extraKeys: readonly string[];
+  /** Height of the cloud deck (km), if it has one. */
+  readonly cloudAltitudeKm: number | null;
 }
 
 /** Bodies smaller than this (disk radius, device px) are drawn without a texture. */
@@ -59,14 +68,53 @@ export class BodyLayer {
       const render = rt.body.render;
       const emissive = rt.body.kind === 'star';
       const ringRadiiKm = render.rings ? textures.radiiKm(render.rings.texture) : null;
-      const mat = createBodyMaterial({ depth, emissive, rings: !!ringRadiiKm });
+      const has = (k: string | undefined): k is string => !!k && textures.has(k);
+      const night = has(render.night) ? render.night : null;
+      const ocean = render.ocean && has(render.ocean.mask) ? render.ocean : null;
+      const clouds = render.clouds && has(render.clouds.texture) ? render.clouds : null;
+      const mat = createBodyMaterial({
+        depth,
+        emissive,
+        rings: !!ringRadiiKm,
+        atmosphere: !!render.atmosphere,
+        night: !!night,
+        ocean: !!ocean,
+        clouds: !!clouds,
+      });
       mat.uniforms.color.value = new Color(render.color);
       const mesh = new Mesh(box, mat.material);
       mesh.name = rt.id;
       mesh.matrixAutoUpdate = true;
       this.group.add(mesh);
       const key = render.texture && textures.has(render.texture) ? render.texture : null;
-      this.items.push({ rt, mesh, mat, radii: rt.radiiKm, textureKey: key, ringRadiiKm });
+      const extraKeys: string[] = [];
+      if (night) {
+        textures.subscribe(night, (t) => mat.setNightMap(t));
+        extraKeys.push(night);
+      }
+      if (ocean) {
+        mat.uniforms.oceanSlopeVariance.value = ocean.slopeVariance.value;
+        textures.subscribe(ocean.mask, (t) => mat.setOceanMask(t));
+        extraKeys.push(ocean.mask);
+      }
+      if (clouds) {
+        mat.uniforms.cloudAlbedo.value = clouds.albedo.value;
+        textures.subscribe(clouds.texture, (t) => mat.setCloudMap(t));
+        extraKeys.push(clouds.texture);
+      }
+      this.items.push({
+        rt,
+        mesh,
+        mat,
+        radii: rt.radiiKm,
+        textureKey: key,
+        ringRadiiKm,
+        atmosphere: render.atmosphere
+          ? new ScaledAtmosphere(atmosphereOf(render.atmosphere))
+          : null,
+        extraKeys,
+        cloudAltitudeKm: clouds ? clouds.altitudeKm.value : null,
+      });
       if (ringRadiiKm && render.rings) {
         textures.subscribe(render.rings.texture, (t) => mat.setRingMap(t));
       }
@@ -106,7 +154,10 @@ export class BodyLayer {
         const rPx = diskPx[i]! * pixelRatio;
         // One texel per pixel at the disk centre: the visible half-circumference (π r) maps
         // to half the texture width.
-        if (rPx >= MIN_TEXTURED_RADIUS_PX) this.textures.want(item.textureKey, 2 * Math.PI * rPx);
+        if (rPx >= MIN_TEXTURED_RADIUS_PX) {
+          this.textures.want(item.textureKey, 2 * Math.PI * rPx);
+          for (const k of item.extraKeys) this.textures.want(k, 2 * Math.PI * rPx);
+        }
       }
       const S = this.scale.radiusScale[i]!;
       const ra = item.radii[0] * S;
@@ -140,19 +191,15 @@ export class BodyLayer {
         u.ringInner.value = item.ringRadiiKm[0] * S;
         u.ringOuter.value = item.ringRadiiKm[1] * S;
       }
-      if (sun && sun !== rt && sun.available) {
-        // Lighting uses true (unscaled) positions: phase angles are physical.
-        const s = rt.state;
-        const ss = sun.state;
-        const lx = ss[0]! - s[0]!;
-        const ly = ss[1]! - s[1]!;
-        const lz = ss[2]! - s[2]!;
-        const n = Math.hypot(lx, ly, lz);
-        u.sunDir.value.set(
-          (R[0] * lx + R[1] * ly + R[2] * lz) / n,
-          (R[3] * lx + R[4] * ly + R[5] * lz) / n,
-          (R[6] * lx + R[7] * ly + R[8] * lz) / n,
-        );
+      // Lighting uses true (unscaled) positions: phase angles are physical.
+      const sunRadius = sunFromBody(rt, sun, R, u.sunDir.value);
+      if (item.atmosphere) {
+        setAtmosphere(u.atmosphere, item.atmosphere.at(S));
+        if (sunRadius >= 0) u.atmosphere.sunAngularRadius.value = sunRadius;
+      }
+      if (item.cloudAltitudeKm !== null) {
+        const h = item.cloudAltitudeKm * S;
+        u.invCloudRadii.value.set(1 / (ra + h), 1 / (rb + h), 1 / (rc + h));
       }
     }
   }

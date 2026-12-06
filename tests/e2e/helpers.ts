@@ -7,11 +7,12 @@
  */
 
 import { expect, type Page } from '@playwright/test';
+import type { AtmosphereSpec } from '../../src/catalog/schema';
 
 /** What the tests read from `window.__orrery` (a structural subset of OrreryApp). */
 export interface DebugApp {
   frames: number;
-  engine: { lost: boolean } | null;
+  engine: { lost: boolean; toneMapped: boolean } | null;
   store: {
     getState(): {
       focus: string;
@@ -47,9 +48,11 @@ export interface DebugApp {
       icrfToBody: number[] | null;
       /** Ellipsoid semi-axes (km). */
       radiiKm: [number, number, number] | null;
+      meanRadiusKm: number;
+      body: { render: { atmosphere?: AtmosphereSpec } };
     };
   };
-  scale: { displayPos: Float64Array };
+  scale: { displayPos: Float64Array; radiusScale: Float64Array };
   clock: { pause(): void };
 }
 
@@ -94,19 +97,26 @@ export async function waitFrames(page: Page, n: number, timeout = 60_000): Promi
 /** Hide every panel and the labels, so only the scene is on screen. */
 export async function clearScreen(
   page: Page,
-  opts: { labels?: boolean; orbits?: boolean } = {},
+  opts: { labels?: boolean; orbits?: boolean; stars?: boolean } = {},
 ): Promise<void> {
   await page.evaluate(
-    ({ labels, orbits }) => {
+    ({ labels, orbits, stars }) => {
       const a = window.__orrery!;
       const s = a.store.getState();
       a.store.setState({
         panels: { info: false, search: false, help: false },
-        settings: { ...s.settings, showLabels: labels, showOrbits: orbits },
+        settings: { ...s.settings, showLabels: labels, showOrbits: orbits, showStars: stars },
       });
     },
-    { labels: opts.labels ?? false, orbits: opts.orbits ?? true },
+    { labels: opts.labels ?? false, orbits: opts.orbits ?? true, stars: opts.stars ?? true },
   );
+}
+
+/** Hide the whole interface (bars, readouts, labels): only the canvas stays visible. */
+export async function hideInterface(page: Page): Promise<void> {
+  await page.addStyleTag({
+    content: 'body * { visibility: hidden !important } canvas { visibility: visible !important }',
+  });
 }
 
 export interface Gray {
@@ -145,9 +155,11 @@ export async function decode(
 }
 
 /**
- * Sub-pixel row of a horizon (sky above, lit ground below) in each sampled column of `img`,
- * averaged. The first row whose next 9 pixels all match the ground colour is the horizon;
- * the pixel above it carries the antialiased coverage, which gives the fraction.
+ * Sub-pixel row of a horizon (sky above, ground below) in each sampled column of `img`,
+ * averaged. The first row whose next 9 pixels all match the ground colour is the horizon. The
+ * pixel above it mixes ground and sky in proportion to its antialiased coverage, which gives
+ * the fraction: its colour is projected onto the line from the sky (measured a few rows
+ * higher, since with an atmosphere it is not black) to the ground.
  */
 export function horizonRow(img: Gray, groundRow: number): { mean: number; columns: number } {
   const { width, height, rgb } = img;
@@ -157,17 +169,25 @@ export function horizonRow(img: Gray, groundRow: number): { mean: number; column
     rgb[3 * (y * width + x) + 2]!,
   ];
   const close = (a: number[], b: number[]) => a.every((v, k) => Math.abs(v - b[k]!) <= 18);
+  /** Rows between the boundary pixel and the sky reference above it. */
+  const SKY_GAP = 3;
   const rows: number[] = [];
   for (let x = 0; x < width; x += 3) {
     const ground = px(x, groundRow);
-    for (let y = 1; y < height - 9; y++) {
+    for (let y = SKY_GAP + 1; y < height - 9; y++) {
       let all = true;
       for (let j = 0; j < 9 && all; j++) all = close(px(x, y + j), ground);
       if (!all) continue;
       const above = px(x, y - 1);
-      const coverage = close(above, ground)
-        ? 1
-        : Math.min(Math.max(above[2]! / Math.max(ground[2]!, 1), 0), 1);
+      const sky = px(x, y - 1 - SKY_GAP);
+      let along = 0;
+      let span = 0;
+      for (let k = 0; k < 3; k++) {
+        const g = ground[k]! - sky[k]!;
+        along += (above[k]! - sky[k]!) * g;
+        span += g * g;
+      }
+      const coverage = span > 0 ? Math.min(Math.max(along / span, 0), 1) : 1;
       rows.push(y - coverage);
       break;
     }

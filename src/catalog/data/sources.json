@@ -110,5 +110,18 @@
   "nssdc-ring-radii": {
     "title": "NASA NSSDCA planetary fact sheets, ring radii as tabulated in planetmapper 1.14.1 (data/rings.json); NSSDCA itself was unreachable from the build sandbox",
     "url": "https://nssdc.gsfc.nasa.gov/planetary/planetfact.html"
+  },
+  "hansen-travis-1974": {
+    "title": "Hansen & Travis (1974), Light scattering in planetary atmospheres, Space Sci. Rev. 16:527 (Rayleigh optical thickness of the Earth’s atmosphere)"
+  },
+  "bruneton-2017": {
+    "title": "Bruneton (2017), Precomputed Atmospheric Scattering: a New Implementation (constants of its Earth model)",
+    "url": "https://ebruneton.github.io/precomputed_atmospheric_scattering/"
+  },
+  "opac-1998": {
+    "title": "Hess, Koepke & Schult (1998), Optical Properties of Aerosols and Clouds: the software package OPAC, Bull. Am. Meteorol. Soc. 79:831"
+  },
+  "cox-munk-1954": {
+    "title": "Cox & Munk (1954), Measurement of the roughness of the sea surface from photographs of the Sun’s glitter, J. Opt. Soc. Am. 44:838"
   }
 }

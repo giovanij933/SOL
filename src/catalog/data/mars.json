@@ -62,8 +62,7 @@
         "color": "#c1440e",
         "albedo": 0.17,
         "material": "rocky",
-        "texture": "mars",
-        "atmosphere": "mars"
+        "texture": "mars"
       },
       "summary": "Home of Olympus Mons and Valles Marineris; thin CO₂ atmosphere with seasonal dust storms."
     },

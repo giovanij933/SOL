@@ -39,7 +39,55 @@
         "albedo": 0.434,
         "material": "earth",
         "texture": "earth",
-        "atmosphere": "earth"
+        "night": "earth-night",
+        "clouds": {
+          "texture": "earth-clouds",
+          "altitudeKm": {
+            "value": 5,
+            "source": "illustrative",
+            "provisional": true,
+            "note": "One layer stands for all clouds; real cloud tops range from under 1 km to about 15 km"
+          },
+          "albedo": {
+            "value": 0.7,
+            "source": "illustrative",
+            "provisional": true,
+            "note": "Lambertian albedo of a fully covered deck seen from above; real decks range from about 0.3 (thin) to 0.9 (deep convective), and the map's coverage scales it"
+          }
+        },
+        "ocean": {
+          "mask": "earth-specular",
+          "slopeVariance": {
+            "value": 0.0388,
+            "source": "cox-munk-1954",
+            "note": "σ² = 0.003 + 0.00512·U for a wind speed U of 7 m/s"
+          }
+        },
+        "atmosphere": {
+          "rayleigh": {
+            "opticalDepth": {
+              "value": [0.0411, 0.0973, 0.2428],
+              "source": "hansen-travis-1974",
+              "note": "τ = 0.008569·λ⁻⁴·(1 + 0.0113·λ⁻² + 0.00013·λ⁻⁴), λ in µm, at 680, 550 and 440 nm and 1013.25 hPa"
+            },
+            "scaleHeightKm": {
+              "value": 8,
+              "source": "bruneton-2017",
+              "note": "Exponential fit; the density scale height at the surface is 8.4 km (288 K) and smaller above"
+            }
+          },
+          "mie": {
+            "opticalDepth": {
+              "value": [0.0507, 0.064, 0.0818],
+              "source": "opac-1998",
+              "provisional": true,
+              "note": "Clean continental aerosol, τ(550 nm) = 0.064 with an Ångström exponent of 1.1; real aerosol loading varies from about 0.02 to over 1"
+            },
+            "singleScatteringAlbedo": { "value": 0.9, "source": "bruneton-2017" },
+            "asymmetry": { "value": 0.8, "source": "bruneton-2017" },
+            "scaleHeightKm": { "value": 1.2, "source": "bruneton-2017" }
+          }
+        }
       },
       "summary": "The only world known to harbour life; liquid water covers 71% of its surface."
     },

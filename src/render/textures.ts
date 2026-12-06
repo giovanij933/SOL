@@ -10,7 +10,13 @@
  * catalogue colour.
  */
 
-import { LinearMipmapLinearFilter, SRGBColorSpace, TextureLoader, type Texture } from 'three';
+import {
+  LinearMipmapLinearFilter,
+  NoColorSpace,
+  SRGBColorSpace,
+  TextureLoader,
+  type Texture,
+} from 'three';
 
 interface ManifestFile {
   readonly file: string;
@@ -24,6 +30,8 @@ interface ManifestEntry {
   readonly license: string;
   /** Radial strips (rings): the radii (km) at the strip's inner and outer ends. */
   readonly radiiKm?: readonly [number, number];
+  /** Values are data (a mask, a coverage), sampled without sRGB decoding. */
+  readonly data?: boolean;
 }
 
 export interface TextureManifest {
@@ -42,6 +50,8 @@ interface Slot {
   loadingWidth: number;
   /** A radial strip (ring texture), filtered isotropically. */
   readonly strip: boolean;
+  /** Not a colour: no sRGB decoding. */
+  readonly data: boolean;
   readonly listeners: Set<Listener>;
 }
 
@@ -108,7 +118,7 @@ export class TextureStore {
           t.dispose();
           return;
         }
-        t.colorSpace = SRGBColorSpace;
+        t.colorSpace = slot.data ? NoColorSpace : SRGBColorSpace;
         // A radial strip is one texel tall: anisotropic filtering would take its mip level
         // from that zero-length axis and never blur along the strip (moiré on the rings).
         t.anisotropy = slot.strip ? 1 : this.maxAnisotropy;
@@ -160,6 +170,7 @@ export class TextureStore {
       currentWidth: 0,
       loadingWidth: 0,
       strip: !!entry.radiiKm,
+      data: entry.data === true,
       listeners: new Set(),
     };
     this.slots.set(key, slot);

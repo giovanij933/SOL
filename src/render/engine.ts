@@ -151,6 +151,9 @@ async function makeRenderer(
   container.prepend(canvas);
   const renderer = new WebGPURenderer({
     canvas,
+    // Opaque where the backend honours it (WebGPU); WebGL 2 always makes a transparent
+    // canvas, so the frame's alpha is also filled with 1 at the end (alphaFill.ts).
+    alpha: false,
     antialias: true,
     forceWebGL: o.forceWebGL,
     reversedDepthBuffer: o.reversed,

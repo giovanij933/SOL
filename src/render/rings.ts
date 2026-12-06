@@ -20,6 +20,7 @@ import { PROXY_DISTANCE_KM } from './bodies';
 import type { DepthMode } from './bodyMaterial';
 import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
 import { createRingMaterial, type RingMaterial } from './ringMaterial';
+import { sunFromBody } from './sunlight';
 import type { TextureStore } from './textures';
 
 interface RingItem {
@@ -36,8 +37,6 @@ const BOX_THICKNESS = 0.02;
 const BOX_MARGIN = 1.01;
 /** Rings smaller than this (outer radius, device px) are not drawn. */
 const MIN_RADIUS_PX = 0.75;
-/** Radius of the solar photosphere (km), for the penumbra of the planet's shadow. */
-const SUN_RADIUS_KM = 695_700;
 
 export class RingLayer {
   readonly group = new Group();
@@ -120,21 +119,9 @@ export class RingLayer {
       u.planetInvRadii.value.set(1 / (radii[0] * S), 1 / (radii[1] * S), 1 / (radii[2] * S));
       this.nearestKm = Math.min(this.nearestKm, distanceToAnnulus(camBody, inner, outer));
 
-      if (sun && sun !== rt && sun.available) {
-        // True (unscaled) positions: the Sun's direction and size are physical.
-        const s = rt.state;
-        const ss = sun.state;
-        const lx = ss[0]! - s[0]!;
-        const ly = ss[1]! - s[1]!;
-        const lz = ss[2]! - s[2]!;
-        const n = Math.hypot(lx, ly, lz);
-        u.sunDir.value.set(
-          (R[0] * lx + R[1] * ly + R[2] * lz) / n,
-          (R[3] * lx + R[4] * ly + R[5] * lz) / n,
-          (R[6] * lx + R[7] * ly + R[8] * lz) / n,
-        );
-        u.sunAngularRadius.value = Math.asin(Math.min(SUN_RADIUS_KM / n, 1));
-      }
+      // True (unscaled) positions: the Sun's direction and size are physical.
+      const sunRadius = sunFromBody(rt, sun, R, u.sunDir.value);
+      if (sunRadius >= 0) u.sunAngularRadius.value = sunRadius;
     }
   }
 }

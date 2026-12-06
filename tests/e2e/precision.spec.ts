@@ -24,17 +24,23 @@ const T = 't=2026-12-05T13:00:00Z';
 
 test.use({ viewport: VIEW, deviceScaleFactor: 1 });
 
-/** Horizon row (CSS px from the top) in 4 frames, with time running. */
+const REGION = { x: 300, y: 330, w: 600, h: 160 };
+
+/** Horizon row (CSS px from the top) in the next frame. */
+async function horizonNow(page: Page, attach = false): Promise<number> {
+  const png = await page.screenshot();
+  if (attach) await test.info().attach('view', { body: png, contentType: 'image/png' });
+  const h = horizonRow(await decode(page, png, REGION), 130);
+  expect(h.columns, 'horizon found in most sampled columns').toBeGreaterThan(150);
+  return REGION.y + h.mean;
+}
+
+/** Horizon row in 4 frames, with time running. */
 async function horizonOverFrames(page: Page): Promise<number[]> {
-  const region = { x: 300, y: 330, w: 600, h: 160 };
   const rows: number[] = [];
   for (let i = 0; i < 4; i++) {
     await waitFrames(page, 3);
-    const png = await page.screenshot();
-    if (i === 0) await test.info().attach('view', { body: png, contentType: 'image/png' });
-    const h = horizonRow(await decode(page, png, region), 130);
-    expect(h.columns, 'horizon found in most sampled columns').toBeGreaterThan(150);
-    rows.push(region.y + h.mean);
+    rows.push(await horizonNow(page, i === 0));
   }
   test.info().annotations.push({
     type: 'horizon rows (px)',
@@ -43,11 +49,33 @@ async function horizonOverFrames(page: Page): Promise<number[]> {
   return rows;
 }
 
+/**
+ * Positive control: the measurement must see a sub-pixel move, or "holds still" means
+ * nothing. Tilting the view 0.04° further down raises the horizon by 0.64 px (50° over
+ * 800 px). A level horizon is antialiased in quarter-pixel steps (4× MSAA), so the reading
+ * resolves about a third of a pixel. Measured: 0.04° reads 0.63 px above Earth (the sky's
+ * own antialiasing is continuous) and 0.82 px above Eris (airless: quarter steps only);
+ * 0.02° (0.32 px) reads 0.15 px above Earth.
+ */
+async function expectSeesSubpixelMove(page: Page, still: number): Promise<void> {
+  await page.evaluate(() => window.__orrery!.camera.setView({ tiltDeg: 89.96 }));
+  await waitFrames(page, 3);
+  const moved = still - (await horizonNow(page));
+  test
+    .info()
+    .annotations.push({ type: 'control: 0.64 px move reads (px)', description: moved.toFixed(4) });
+  expect(moved).toBeGreaterThan(0.3);
+  expect(moved).toBeLessThan(1);
+}
+
 for (const depth of ['reversed-z', 'logarithmic'] as const) {
   const depthQuery = depth === 'logarithmic' ? '&depth=log' : '';
 
   test.describe(`precision, ${depth} depth`, () => {
     test('1 m above Earth: the horizon holds still while Earth moves 30 km/s', async ({ page }) => {
+      // The sky fills the view and is ray-marched per pixel: about 2.4 s a frame on the
+      // software renderer CI uses (about 1.2 s without it), so this test gets the slow budget.
+      test.slow();
       const app = await openApp(page, `?gl=1&${T}&focus=earth${depthQuery}`);
       expect(await page.evaluate(() => window.__orrery!.store.getState().renderer?.depth)).toBe(
         depth,
@@ -61,6 +89,7 @@ for (const depth of ['reversed-z', 'logarithmic'] as const) {
       // At 1 m the horizon dips 0.03° below level (≈ 0.5 px); the geocentric "up" of the
       // camera differs from the geodetic normal by up to 0.19°. Either way: near the centre.
       expect(Math.abs(rows[0]! - VIEW.height / 2)).toBeLessThan(4);
+      await expectSeesSubpixelMove(page, rows[3]!);
       expectNoProblems(app);
     });
 
@@ -73,6 +102,7 @@ for (const depth of ['reversed-z', 'logarithmic'] as const) {
       const spread = Math.max(...rows) - Math.min(...rows);
       expect(spread, `horizon rows ${rows.map((r) => r.toFixed(3)).join(', ')}`).toBeLessThan(0.1);
       expect(Math.abs(rows[0]! - VIEW.height / 2)).toBeLessThan(4);
+      await expectSeesSubpixelMove(page, rows[3]!);
       expectNoProblems(app);
     });
 

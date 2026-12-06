@@ -119,7 +119,9 @@
       "sourceSize": [
         8192,
         4096
-      ]
+      ],
+      "note": "cloud coverage",
+      "data": true
     },
     "earth-night": {
       "files": [
@@ -155,7 +157,8 @@
         8192,
         4096
       ],
-      "note": "single channel: ocean mask"
+      "note": "single channel: ocean mask",
+      "data": true
     },
     "enceladus": {
       "files": [

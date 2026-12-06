@@ -220,8 +220,7 @@
         "color": "#d9a54a",
         "albedo": 0.22,
         "material": "hazy",
-        "texture": "titan",
-        "atmosphere": "titan"
+        "texture": "titan"
       },
       "summary": "A 1.5-bar nitrogen atmosphere and lakes of liquid methane and ethane."
     },

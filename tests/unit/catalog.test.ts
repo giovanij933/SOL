@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { getCatalog, RAW_BODY_FILES, RAW_ELEMENTS, RAW_SOURCES } from '@/catalog';
 import { BodyFile, ElementsFile, Sources } from '@/catalog/schema';
+import { CHANNEL_WAVELENGTHS_NM } from '@/core/optics/atmosphere';
 
 describe('catalogue', () => {
   it.each(Object.entries(RAW_BODY_FILES))('%s matches the schema', (_name, raw) => {
@@ -95,8 +96,33 @@ describe('catalogue', () => {
 
   it('flags every value from the "illustrative" source as provisional', () => {
     const c = getCatalog();
-    for (const b of c.bodies) {
-      if (b.rotation?.source === 'illustrative') expect(b.rotation.provisional, b.id).toBe(true);
-    }
+    const walk = (v: unknown, path: string): void => {
+      if (!v || typeof v !== 'object') return;
+      const o = v as Record<string, unknown>;
+      if (o.source === 'illustrative') expect(o.provisional, path).toBe(true);
+      for (const [k, x] of Object.entries(o)) walk(x, `${path}.${k}`);
+    };
+    for (const b of c.bodies) walk(b, b.id);
+  });
+});
+
+describe('atmosphere data', () => {
+  const earth = getCatalog().get('earth').render.atmosphere!;
+
+  it('Earth’s Rayleigh optical depths follow Hansen & Travis (1974) at the channel wavelengths', () => {
+    const tau = (nm: number) => {
+      const l = nm / 1000;
+      return 0.008569 * l ** -4 * (1 + 0.0113 * l ** -2 + 0.00013 * l ** -4);
+    };
+    CHANNEL_WAVELENGTHS_NM.forEach((nm, k) => {
+      expect(earth.rayleigh.opticalDepth.value[k]).toBeCloseTo(tau(nm), 4);
+    });
+  });
+
+  it('Earth’s aerosol optical depths follow the stated Ångström law (exponent 1.1)', () => {
+    const t = earth.mie!.opticalDepth.value;
+    CHANNEL_WAVELENGTHS_NM.forEach((nm, k) => {
+      expect(t[k]).toBeCloseTo(0.064 * (nm / 550) ** -1.1, 4);
+    });
   });
 });

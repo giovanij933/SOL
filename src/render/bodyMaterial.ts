@@ -18,42 +18,76 @@
  *
  * Silhouettes are antialiased analytically: the discriminant's screen-space gradient gives
  * a coverage value used with alpha-to-coverage under MSAA.
+ *
+ * Shading, in I/F (π·L/E☉) times the light uniform: a Lambertian surface lit by the direct
+ * Sun plus a small display fill (AMBIENT_FILL, not physical). The direct sunlight is dimmed,
+ * where the body has them, by the ring shadow (core/optics/rings.ts), by the air it crossed
+ * (sunTransmittance, the shader half of core/optics/atmosphere.ts) and by the shadow of the
+ * cloud deck (1 − albedo·coverage where the ray to the Sun leaves the deck). Water adds a
+ * Cook–Torrance sun glint (core/optics/ocean.ts); the night side adds city lights faded in
+ * across the terminator. The air between the surface and the camera, and the clouds
+ * themselves, are drawn on top by the atmosphere passes (atmosphereMaterial.ts).
  */
 
 import { BackSide, Color, DataTexture, Matrix3, type Texture, Vector3 } from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
+import type { Node } from 'three/webgpu';
 import {
   abs,
-  atan,
   cameraFar,
   cameraNear,
   clamp,
-  dFdx,
-  dFdy,
-  Discard,
   dot,
+  Discard,
   exp,
   float,
   Fn,
-  fract,
   fwidth,
   length,
   max,
+  min,
   normalize,
   positionView,
+  pow,
   select,
+  smoothstep,
   sqrt,
   texture,
   uniform,
   vec2,
+  vec3,
   vec4,
   viewZToLogarithmicDepth,
   viewZToReversedPerspectiveDepth,
 } from 'three/tsl';
+import { WATER_F0 } from '@/core/optics/ocean';
 import { MU_MIN } from '@/core/optics/rings';
+import {
+  type AtmosphereUniforms,
+  createAtmosphereUniforms,
+  sunTransmittance,
+} from './atmosphereOptics';
+import { equirectUv, sampleEquirect } from './equirect';
 import { muClamp, ringTau } from './ringOptics';
 
+type V3 = Node<'vec3'>;
+
 export type DepthMode = 'reversed-z' | 'logarithmic';
+
+/**
+ * Constant fill light (I/F) so night sides are not pure black: a display choice, not
+ * physics (earthshine, airglow and starlight are orders of magnitude fainter). Shared by
+ * everything a body's night side shows: its surface and its clouds.
+ */
+export const AMBIENT_FILL = 0.02;
+
+/**
+ * Night lights are drawn as a night exposure shows them: the map's values with gain 1. At
+ * the exposure the day side is drawn with they would be about 10⁻⁵ as bright, and invisible.
+ * The map's dark-blue base (sRGB ≈ 7, 9, 23) is not light: this much is taken off (linear).
+ */
+const NIGHT_GAIN = 1;
+const NIGHT_FLOOR = [0.003, 0.004, 0.014] as const;
 
 export interface BodyMaterialUniforms {
   /** view → body-fixed rotation. */
@@ -76,6 +110,13 @@ export interface BodyMaterialUniforms {
   /** Ring strip radii (displayed km), for the rings' shadow; unused without rings. */
   readonly ringInner: { value: number };
   readonly ringOuter: { value: number };
+  /** The air sunlight crosses to reach the surface (bodies created with `atmosphere`). */
+  readonly atmosphere: AtmosphereUniforms;
+  /** Mean-square slope of the water's facets (bodies created with `ocean`). */
+  readonly oceanSlopeVariance: { value: number };
+  /** 1 / the cloud deck's displayed semi-axes, and its albedo (bodies created with `clouds`). */
+  readonly invCloudRadii: { value: Vector3 };
+  readonly cloudAlbedo: { value: number };
 }
 
 export interface BodyMaterial {
@@ -84,6 +125,12 @@ export interface BodyMaterial {
   setMap(map: Texture | null): void;
   /** The ring strip whose opacity shadows the surface (bodies created with `rings`). */
   setRingMap(map: Texture | null): void;
+  /** Night-side emission, sRGB (bodies created with `night`). */
+  setNightMap(map: Texture | null): void;
+  /** Water mask, 1 = water (bodies created with `ocean`). */
+  setOceanMask(map: Texture | null): void;
+  /** Cloud coverage, for the clouds' shadows (bodies created with `clouds`). */
+  setCloudMap(map: Texture | null): void;
 }
 
 export interface BodyMaterialOptions {
@@ -93,6 +140,14 @@ export interface BodyMaterialOptions {
   readonly map?: Texture | null;
   /** The body has rings in its equatorial plane that shadow it. */
   readonly rings?: boolean;
+  /** Sunlight reaches the surface through an atmosphere (reddened, dimmed near the terminator). */
+  readonly atmosphere?: boolean;
+  /** The night side has lights (a map of emission). */
+  readonly night?: boolean;
+  /** Water reflects the Sun specularly where the mask says so. */
+  readonly ocean?: boolean;
+  /** A cloud deck shadows the surface. */
+  readonly clouds?: boolean;
 }
 
 const WHITE = /* @__PURE__ */ (() => {
@@ -101,14 +156,40 @@ const WHITE = /* @__PURE__ */ (() => {
   return t;
 })();
 
-/** A ring strip that casts no shadow, until the real one loads. */
-const CLEAR = /* @__PURE__ */ (() => {
+/**
+ * An empty map: a ring strip that casts no shadow, a night with no lights, no water, no
+ * clouds, until the real one loads. Each slot needs its own: texture nodes made from the same
+ * texture share one binding, so setting one slot's map would set them all.
+ */
+function clear(): DataTexture {
   const t = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
   t.needsUpdate = true;
   return t;
-})();
+}
+
+/** Sun glint (I/F) off water facets (twin: `glint` in core/optics/ocean.ts). */
+function glint(n: V3, v: V3, l: V3, m2: Node<'float'>): Node<'float'> {
+  const h = normalize(l.add(v));
+  const nl = dot(n, l);
+  const nv = dot(n, v);
+  const nh = max(dot(n, h), 1e-3);
+  const vh = max(dot(v, h), 1e-6);
+  const c2 = nh.mul(nh);
+  const D = exp(c2.sub(1).div(m2.mul(c2))).div(m2.mul(c2).mul(c2).mul(Math.PI));
+  const F = float(1 - WATER_F0)
+    .mul(pow(float(1).sub(vh), 5))
+    .add(WATER_F0);
+  const G = min(float(1), min(nh.mul(nv).mul(2).div(vh), nh.mul(nl).mul(2).div(vh)));
+  const visible = select(nl.greaterThan(0).and(nv.greaterThan(0)), float(1), float(0));
+  return D.mul(F)
+    .mul(G)
+    .mul(Math.PI / 4)
+    .div(max(nv, 1e-4))
+    .mul(visible);
+}
 
 export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
+  const atm = createAtmosphereUniforms();
   const u = {
     viewToBody: uniform(new Matrix3()),
     camUnit: uniform(new Vector3(0, 0, 3)),
@@ -118,12 +199,19 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
     sunDir: uniform(new Vector3(1, 0, 0)),
     color: uniform(new Color(1, 1, 1)),
     light: uniform(1),
-    ambient: uniform(0.02),
+    ambient: uniform(AMBIENT_FILL),
     ringInner: uniform(1),
     ringOuter: uniform(2),
+    oceanSlopeVariance: uniform(0.04),
+    invCloudRadii: uniform(new Vector3(1, 1, 1)),
+    cloudAlbedo: uniform(0.7),
   };
   const mapNode = texture(opts.map ?? WHITE);
-  const ringMapNode = texture(CLEAR);
+  const empty = { ring: clear(), night: clear(), ocean: clear(), cloud: clear() };
+  const ringMapNode = texture(empty.ring);
+  const nightMapNode = texture(empty.night);
+  const oceanMaskNode = texture(empty.ocean);
+  const cloudMapNode = texture(empty.cloud);
 
   const material = new MeshBasicNodeMaterial();
   material.side = BackSide;
@@ -152,22 +240,8 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
 
     const nBody = normalize(pUnit.mul(u.invRadii));
     const pBody = pUnit.mul(u.radii);
-    // Planetocentric longitude/latitude → equirectangular UV (left edge 180°W).
-    const lon = atan(pBody.y, pBody.x);
-    const lat = atan(pBody.z, length(pBody.xy));
-    const uA = lon.div(2 * Math.PI).add(0.5);
-    // Tarini's seam fix: take UV derivatives from whichever parametrisation has no seam here.
-    const uB = fract(lon.div(2 * Math.PI)).sub(0.5);
-    const dUa = vec2(dFdx(uA), dFdy(uA));
-    const dUb = vec2(dFdx(uB), dFdy(uB));
-    const useB = abs(dUa.x)
-      .add(abs(dUa.y))
-      .greaterThan(abs(dUb.x).add(abs(dUb.y)));
-    const dU = select(useB, dUb, dUa);
-    const v = lat.div(Math.PI).add(0.5);
-    const dV = vec2(dFdx(v), dFdy(v));
-    const uv = vec2(uA, v);
-    const albedo = mapNode.sample(uv).grad(vec2(dU.x, dV.x), vec2(dU.y, dV.y)).rgb.mul(u.color);
+    const uv = equirectUv(pBody);
+    const albedo = sampleEquirect(mapNode, uv).rgb.mul(u.color);
 
     let rgb;
     if (opts.emissive) {
@@ -177,8 +251,9 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
       const ld = float(1).sub(oneMinus.mul(0.47)).sub(oneMinus.mul(oneMinus).mul(0.23));
       rgb = albedo.mul(ld).mul(u.light);
     } else {
-      const ndl = max(dot(nBody, u.sunDir), 0);
-      let sunlight = ndl.mul(u.light);
+      const ndl = dot(nBody, u.sunDir);
+      // Direct sunlight arriving at the surface, per channel, before the cosine factor.
+      let direct: V3 = vec3(u.light);
       if (opts.rings) {
         // Rings' shadow (twin: ringShadowTransmittance): where the ray to the Sun crosses
         // the ring plane, sunlight is dimmed by e^(−τ/μ₀) for the strip's τ at that radius.
@@ -192,9 +267,44 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
           .and(rPlane.greaterThanEqual(u.ringInner))
           .and(rPlane.lessThanEqual(u.ringOuter))
           .and(abs(sz).greaterThan(MU_MIN));
-        sunlight = sunlight.mul(select(crosses, exp(tau.negate().div(muClamp(sz))), float(1)));
+        direct = direct.mul(select(crosses, exp(tau.negate().div(muClamp(sz))), float(1)));
       }
-      rgb = albedo.mul(sunlight.add(u.ambient));
+      if (opts.atmosphere) {
+        // Through the air above this point: reddened and dimmed towards the terminator, gone
+        // once the Sun has set (twin: sunTransmittance; μ from the surface normal).
+        const R = length(pBody);
+        direct = direct.mul(sunTransmittance(atm.nodes, R, ndl, R));
+      }
+      if (opts.clouds) {
+        // Clouds' shadows: the deck's coverage where the ray to the Sun leaves it. A covered
+        // fraction c passes 1 − A of the light it intercepts, diffusely (as the deck is lit in
+        // atmosphereMaterial.ts), so sunlight is scaled by 1 − A·c.
+        const pc = pBody.mul(u.invCloudRadii);
+        const sc = u.sunDir.mul(u.invCloudRadii);
+        const qa = dot(sc, sc);
+        const qb = dot(pc, sc);
+        const qc = dot(pc, pc).sub(1);
+        const tOut = qb
+          .negate()
+          .add(sqrt(max(qb.mul(qb).sub(qa.mul(qc)), 0)))
+          .div(qa);
+        const cover = sampleEquirect(cloudMapNode, equirectUv(pBody.add(u.sunDir.mul(tOut)))).r;
+        direct = direct.mul(float(1).sub(u.cloudAlbedo.mul(cover)));
+      }
+      rgb = albedo.mul(direct.mul(max(ndl, 0)).add(u.ambient));
+      if (opts.ocean) {
+        const water = sampleEquirect(oceanMaskNode, uv).r;
+        const sheen = glint(nBody, dBody.negate(), u.sunDir, u.oceanSlopeVariance);
+        rgb = rgb.add(direct.mul(sheen.mul(water)));
+      }
+      if (opts.night) {
+        // City lights fade in as the Sun sets: none with it 3° up (n·l = 0.05), full once
+        // it is 9° down (−0.15, nautical twilight).
+        const map = sampleEquirect(nightMapNode, uv).rgb;
+        const lights = max(map.sub(vec3(...NIGHT_FLOOR)), vec3(0));
+        const dark = float(1).sub(smoothstep(-0.15, 0.05, ndl));
+        rgb = rgb.add(lights.mul(NIGHT_GAIN).mul(dark));
+      }
     }
     return vec4(rgb, coverage);
   })();
@@ -206,12 +316,21 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
 
   return {
     material,
-    uniforms: u,
+    uniforms: { ...u, atmosphere: atm.uniforms },
     setMap(map) {
       mapNode.value = map ?? WHITE;
     },
     setRingMap(map) {
-      ringMapNode.value = map ?? CLEAR;
+      ringMapNode.value = map ?? empty.ring;
+    },
+    setNightMap(map) {
+      nightMapNode.value = map ?? empty.night;
+    },
+    setOceanMask(map) {
+      oceanMaskNode.value = map ?? empty.ocean;
+    },
+    setCloudMap(map) {
+      cloudMapNode.value = map ?? empty.cloud;
     },
   };
 }

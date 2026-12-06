@@ -2,7 +2,8 @@
 
 Writes ``public/textures/<key>-<width>.jpg`` and ``public/textures/manifest.json``. The
 manifest is what the app reads: for every key, the available widths (low → high, so the app
-can stream), the source and its licence. Formats are detected from content, not file names
+can stream), the source and its licence, and ``data: true`` for textures whose values are not
+colours (masks, coverage), which the app samples without sRGB decoding. Formats are detected from content, not file names
 (some mirror files are mislabelled, e.g. ``8k_earth_specular_map.tif`` is a JPEG).
 
 KTX2/Basis compression is added on top of these in M2 (see ROADMAP.md).
@@ -34,13 +35,19 @@ class TextureSpec:
     source: str
     license: str
     note: str = ""
+    #: Values are data (a mask, a coverage), not sRGB colours.
+    data: bool = False
 
 
 def _sss(
-    key: str, file: str, widths: tuple[int, ...] = (1024, 2048), note: str = ""
+    key: str,
+    file: str,
+    widths: tuple[int, ...] = (1024, 2048),
+    note: str = "",
+    data: bool = False,
 ) -> TextureSpec:
     return TextureSpec(
-        key, SSS / file, widths, f"solarsystemscope.com/textures ({file})", SSS_LICENSE, note
+        key, SSS / file, widths, f"solarsystemscope.com/textures ({file})", SSS_LICENSE, note, data
     )
 
 
@@ -55,8 +62,14 @@ SPECS: tuple[TextureSpec, ...] = (
     _sss("venus-surface", "8k_venus_surface.jpg", (1024,)),
     _sss("earth", "8k_earth_daymap.jpg", (1024, 2048, 4096)),
     _sss("earth-night", "8k_earth_nightmap.jpg", (1024, 2048)),
-    _sss("earth-clouds", "8k_earth_clouds.jpg", (1024, 2048)),
-    _sss("earth-specular", "8k_earth_specular_map.tif", (1024,), "single channel: ocean mask"),
+    _sss("earth-clouds", "8k_earth_clouds.jpg", (1024, 2048), "cloud coverage", data=True),
+    _sss(
+        "earth-specular",
+        "8k_earth_specular_map.tif",
+        (1024,),
+        "single channel: ocean mask",
+        data=True,
+    ),
     _sss("moon", "8k_moon.jpg", (1024, 2048)),
     _sss("mars", "8k_mars.jpg"),
     _sss("jupiter", "8k_jupiter.jpg"),
@@ -112,6 +125,8 @@ def build(spec: TextureSpec) -> dict[str, object]:
     }
     if spec.note:
         entry["note"] = spec.note
+    if spec.data:
+        entry["data"] = True
     return entry
 
 

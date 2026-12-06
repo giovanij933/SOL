@@ -14,3 +14,4 @@ To change a decision, write a new ADR that supersedes the old one — never rewr
 | [0006](0006-time-scales.md)     | Own time-scale implementation verified against ERFA                | Accepted |
 | [0007](0007-reference-data.md)  | Reference data: verified mirrors now, primary sources via pipeline | Accepted |
 | [0008](0008-readable-scale.md)  | Readable scale = distance-adaptive system magnification            | Accepted |
+| [0009](0009-atmospheres.md)     | Atmospheres: per-pixel single scattering, tested against a twin    | Accepted |

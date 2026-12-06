@@ -14,7 +14,8 @@ Dependencies point downward only. ESLint enforces the rules marked ✱.
  app/            OrreryApp: wires everything, owns the frame loop, input, telemetry
    │
  ui/             React components (toolbar, info panel, search, time bar, help)
- render/         three.js: engine, ray-traced bodies and rings, sprites, orbits, stars, labels
+ render/         three.js: engine, ray-traced bodies, rings and atmospheres, sprites, orbits,
+                 stars, labels
    │
  sim/            clock, world state, camera, readable scale, orbit sampling, store
    │
@@ -33,16 +34,16 @@ or `ui/`, so they run unchanged in a Web Worker and in Node tests. No file under
 | `src/core/time`   | Two-part Julian dates, calendar, UTC ↔ TAI ↔ TT ↔ TDB, ΔT, `Instant`                                                                         |
 | `src/core/frames` | Precession–nutation (IAU 2006/2000B), sidereal time, ecliptic, topocentric, aberration, IAU rotation models                                  |
 | `src/core/math`   | `vec3`, row-major `mat3` (SOFA conventions), angles, root finding, Chebyshev                                                                 |
-| `src/core/optics` | Plain-math twins of shaders, tested in Node: ring optical depth, scattering, shadows (`rings.ts`)                                            |
+| `src/core/optics` | Plain-math twins of shaders, tested in Node: rings (`rings.ts`), atmospheric scattering (`atmosphere.ts`), sun glint (`ocean.ts`)            |
 | `src/ephemeris`   | `EphemerisProvider` interface, providers (tiers B, M, K), composite router, frames                                                           |
 | `src/catalog`     | `data/*.json` bodies with sources, zod `schema.ts`, `createEphemeris(catalog)`                                                               |
 | `src/sim`         | `clock`, `world` (float64 state of every body), `camera`, `scale` (readable scale), `orbits` (path sampling, in a worker), `store` (zustand) |
-| `src/render`      | `engine` (renderer bootstrap, device loss), `scene` (one frame), body layers, `rings`, `orbits`, `stars`, `labels`, `textures`               |
+| `src/render`      | `engine` (renderer bootstrap, device loss), `scene` (one frame), body layers, `rings`, `atmosphere`, `orbits`, `stars`, `labels`, `textures` |
 | `src/app`         | `OrreryApp` (frame loop, recovery), `input` (pointer, keys), `telemetry` (DOM writes)                                                        |
 | `src/ui`          | React UI; never re-renders per frame                                                                                                         |
 | `pipeline/`       | Python (uv): fetches raw data, writes tables, fixtures and static data                                                                       |
 | `tests/accuracy`  | Accuracy tests against fixtures, with `tolerances.ts`                                                                                        |
-| `tests/e2e`       | Playwright: precision, placement, controls, device loss, WebGPU                                                                              |
+| `tests/e2e`       | Playwright: precision, placement, controls, device loss, rings and sky against their twins, WebGPU                                           |
 
 ## One frame
 
@@ -138,9 +139,24 @@ via Stellarium, with epoch and provenance).
   brightness follows its apparent magnitude from the camera; it fades out once the disk is
   a few pixels wide. In explore mode a floor keeps every body findable.
 - **Bodies** (`bodies.ts`, `bodyMaterial.ts`): ray-traced ellipsoids with textures and
-  Lambert shading; the Sun is emissive with quadratic limb darkening. A ringed planet's
-  sunlight is dimmed by e^(−τ/μ₀) where the ray to the Sun crosses its rings. Atmospheres,
-  night lights and eclipse shadows are M2.
+  Lambert shading in I/F; the Sun is emissive with quadratic limb darkening. Direct
+  sunlight is dimmed where the ray to the Sun crosses rings (e^(−τ/μ₀)), air
+  (`sunTransmittance`) or the cloud deck (its shadow). Water adds a Cook–Torrance sun
+  glint (`core/optics/ocean.ts`); the night side adds city lights. Texture lookups share
+  `equirect.ts` (seam-free mip selection); the Sun's direction and size come from
+  `sunlight.ts`, from true positions whatever the display scale. Eclipse shadows are M2.
+- **Atmospheres** (`atmosphere.ts`, `atmosphereMaterial.ts`, `atmosphereOptics.ts`; twin
+  `core/optics/atmosphere.ts`; ADR-0009): a ray-traced shell per body with a catalogue
+  atmosphere, drawn in two transparent passes after the opaque bodies: the first
+  multiplies what is behind (ground or stars) by the transmittance along the view ray,
+  the second adds the light scattered towards the camera. Single scattering by two
+  exponential species, 20 steps per ray, the path to the Sun in closed form. One
+  integration also returns the values at the cloud deck and at the limb's tangent point:
+  the clouds are composited exactly between the air in front of them and the air behind,
+  and a limb pixel mixes its ground and sky parts by the ground's analytic coverage.
+- **Alpha fill** (`alphaFill.ts`): the last pass sets the frame's alpha to 1. The WebGL 2
+  backend's canvas is always transparent, and antialiased edge pixels would otherwise be
+  darkened by the page (ADR-0001 notes).
 - **Rings** (`rings.ts`, `ringMaterial.ts`, `ringOptics.ts`): each fragment of a flat proxy
   box intersects its view ray with the planet's equatorial plane in kilometres (camera
   offset from float64, rounded once), samples the radial strip at that radius and writes

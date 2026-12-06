@@ -86,6 +86,22 @@ ERFA notice (for the IAU 2000B nutation series in `src/core/frames/generated/nut
 > [ERFA's LICENSE](https://github.com/liberfa/erfa/blob/master/LICENSE)). SOFA is not
 > responsible for any errors in this version.
 
+### Light and atmosphere models
+
+Published results the shaders and their twins (`src/core/optics/`) are built from; the
+catalogue cites the numbers' sources per value (`src/catalog/data/sources.json`).
+
+| What                                                              | From                                                                                                                                                     |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rayleigh optical depth of Earth's atmosphere                      | J. E. Hansen & L. D. Travis (1974), Space Sci. Rev. 16:527                                                                                               |
+| Scale heights, aerosol single-scattering albedo and asymmetry     | E. Bruneton (2017), [Precomputed Atmospheric Scattering](https://ebruneton.github.io/precomputed_atmospheric_scattering/) (constants only; no code used) |
+| Aerosol optical depth (clean continental)                         | M. Hess, P. Koepke & I. Schult (1998), OPAC, Bull. Am. Meteorol. Soc. 79:831                                                                             |
+| Aerosol phase function                                            | W. M. Cornette & J. G. Shanks (1992), Appl. Opt. 31:3152                                                                                                 |
+| Energy-conserving in-step scattering                              | S. Hillaire (2015), Physically based and unified volumetric rendering in Frostbite (SIGGRAPH course)                                                     |
+| Sea-surface slope statistics                                      | C. Cox & W. Munk (1954), J. Opt. Soc. Am. 44:838                                                                                                         |
+| Microfacet reflection (Beckmann distribution, shadowing, Fresnel) | R. L. Cook & K. E. Torrance (1982), ACM Trans. Graph. 1:7; C. Schlick (1994), Comput. Graph. Forum 13:233                                                |
+| Seam-free mip selection on equirectangular maps                   | M. Tarini (2012), Cylindrical and toroidal parameterizations without vertex seams, J. Graph. Tools 16:144                                                |
+
 ### Software
 
 | Package                                                  | Licence |
