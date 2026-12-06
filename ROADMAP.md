@@ -9,14 +9,24 @@ recorded at the bottom of this file.
 
 Exit: reviewed screenshots of every hero view.
 
-- HDR rendering with auto-exposure and bloom; the Sun's corona and glare. With it: stars
-  hidden by a bright sky, ground views exposed for daylight, dithering of dark gradients.
+- The Sun's glare and bloom (an analytic point-spread function, its visible fraction
+  shared with eclipses), and the corona. HDR, automatic exposure, stars hidden by a bright
+  sky and dithering are done (ADR-0010, PROGRESS.md).
 - Atmospheres for Venus, Mars, Titan and the giants (Earth's is done: PROGRESS.md).
   Multiple scattering for twilight (ADR-0009).
 - Faint rings for Jupiter, Uranus and Neptune (narrow and dark; each needs its own radial
   profile). Saturn's rings are done (PROGRESS.md); still to add there: the opposition
   surge, planetshine on the rings and ringshine on the planet's night side.
-- Eclipse and transit shadows (umbra and penumbra) on bodies.
+- Eclipse and transit shadows (umbra and penumbra) on bodies. The visible fraction of the
+  Sun's disk, limb-darkened, is in `core/optics/eclipse.ts` already (the glare uses it).
+- Photometric shading for airless bodies (Lommel–Seeliger or lunar-Lambert with an
+  opposition surge). Disks are Lambert spheres now, which matches the point photometry for
+  the planets but not the H, G phase curves of the Moon-like bodies: at a 10° phase angle
+  such a disk is about 1.8 times brighter than its point, at 90° about 6 times.
+- Photometrically calibrated maps. Most maps are artists' composites whose contrast is not
+  photometry: a single view can be 40 % brighter or darker than the map's mean, which is
+  what the albedo calibration matches (ADR-0010). Calibrated mosaics (USGS, from Voyager,
+  Cassini, MESSENGER, LRO) would make every view right.
 - Milky Way and constellation lines; star colours and twinkle-free point spread.
 - Asteroid belt and Kuiper belt (instanced, from Lowell's astorb), comet tails (dust and
   ion, pointing away from the Sun).

@@ -49,7 +49,8 @@ import {
   viewZToReversedPerspectiveDepth,
 } from 'three/tsl';
 import { ALBEDO_SCALE, LUMA } from '@/core/optics/rings';
-import type { DepthMode } from './bodyMaterial';
+import { AMBIENT_IRRADIANCE, type DepthMode } from './bodyMaterial';
+import { expose } from './hdr';
 import {
   ellipsoidShadow,
   muClamp,
@@ -101,7 +102,7 @@ export function createRingMaterial(opts: { readonly depth: DepthMode }): RingMat
     sunDir: uniform(new Vector3(1, 0, 0)),
     sunAngularRadius: uniform(0),
     light: uniform(1),
-    ambient: uniform(0.02),
+    ambient: uniform(AMBIENT_IRRADIANCE),
   };
   const mapNode = texture(CLEAR);
 
@@ -143,7 +144,7 @@ export function createRingMaterial(opts: { readonly depth: DepthMode }): RingMat
     // Twin: ringAlbedo. Hue of the strip, luminance compressed to √L.
     const albedo = s.rgb.mul(ALBEDO_SCALE).div(sqrt(max(dot(s.rgb, vec3(...LUMA)), 1e-6)));
     const direct = phase.mul(0.25).mul(geom).mul(shadow).mul(u.light);
-    return vec4(albedo.mul(direct.add(u.ambient.mul(opacity))), opacity);
+    return vec4(expose(albedo.mul(direct.add(u.ambient.mul(opacity)))), opacity);
   })();
 
   material.depthNode =

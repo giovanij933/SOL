@@ -20,7 +20,7 @@ import { PROXY_DISTANCE_KM } from './bodies';
 import type { DepthMode } from './bodyMaterial';
 import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
 import { createRingMaterial, type RingMaterial } from './ringMaterial';
-import { sunFromBody } from './sunlight';
+import { sunFromBody, sunlightOn } from './sunlight';
 import type { TextureStore } from './textures';
 
 interface RingItem {
@@ -122,6 +122,7 @@ export class RingLayer {
       // True (unscaled) positions: the Sun's direction and size are physical.
       const sunRadius = sunFromBody(rt, sun, R, u.sunDir.value);
       if (sunRadius >= 0) u.sunAngularRadius.value = sunRadius;
+      u.light.value = sunlightOn(rt, sun);
     }
   }
 }

@@ -7,10 +7,9 @@
 
 import type { Vector3 } from 'three';
 import type { Mat3 } from '@/core/math/mat3';
+import { SUN_RADIUS_KM } from '@/core/units/constants';
+import { sunlightAt } from '@/sim/exposure';
 import type { BodyRuntime } from '@/sim/world';
-
-/** Radius of the solar photosphere (km; IAU 2015 nominal), if the catalogue gives none. */
-export const SUN_RADIUS_KM = 695_700;
 
 /**
  * Write the unit vector from `rt` towards `sun`, in the frame `R` rotates ICRF into, to
@@ -37,4 +36,15 @@ export function sunFromBody(
   );
   const radius = sun.meanRadiusKm > 0 ? sun.meanRadiusKm : SUN_RADIUS_KM;
   return Math.asin(Math.min(radius / n, 1));
+}
+
+/**
+ * Sunlight at `rt` relative to 1 au (true distance), or 1 when there is no usable Sun (the
+ * Sun itself; a catalogue without one).
+ */
+export function sunlightOn(rt: BodyRuntime, sun: BodyRuntime | null): number {
+  if (!sun || sun === rt || !sun.available) return 1;
+  const s = rt.state;
+  const ss = sun.state;
+  return sunlightAt(Math.hypot(ss[0]! - s[0]!, ss[1]! - s[1]!, ss[2]! - s[2]!));
 }

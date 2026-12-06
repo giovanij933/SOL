@@ -1,9 +1,10 @@
 /**
  * The sky shader against its plain-math twin (src/core/optics/atmosphere.ts).
  *
- * With tone mapping off, a pixel of clear sky in front of black space is the light the air
- * scatters towards the camera along that pixel's ray, in I/F, encoded as 8-bit sRGB. The
- * test traces the same ray in float64 through the twin (same Sun, same planet, same
+ * With tone mapping and dither off and the exposure held at 1, a pixel of clear sky in front
+ * of black space is the light the air scatters towards the camera along that pixel's ray: in
+ * I/F, times the sunlight at Earth's distance from the Sun ((1 au / r)², sim/exposure.ts),
+ * encoded as 8-bit sRGB. The test traces the same ray in float64 through the twin (same Sun, same planet, same
  * atmosphere from the catalogue) and compares, pixel by pixel. Only rays that stay well above
  * the ground and the cloud deck are compared: what the ground and clouds add is checked by
  * the twin's own unit tests and by eye, not here. Stars, orbits and the interface are hidden.
@@ -17,6 +18,7 @@ import {
   makeAtmosphere,
   rayEllipsoid,
 } from '../../src/core/optics/atmosphere';
+import { sunlightAt } from '../../src/sim/exposure';
 import {
   clearScreen,
   decode,
@@ -64,6 +66,8 @@ interface Probe {
   fovY: number;
   sunDir: V3;
   sunAngularRadius: number;
+  /** Earth's distance from the Sun (km). */
+  sunDistKm: number;
   radii: V3;
   scale: number;
   atmosphere: AtmosphereSpec;
@@ -93,6 +97,7 @@ async function probe(page: Page): Promise<Probe> {
       fovY: pose.fovY,
       sunDir: [sun[0] / n, sun[1] / n, sun[2] / n],
       sunAngularRadius: Math.asin((s.meanRadiusKm > 0 ? s.meanRadiusKm : 695_700) / n),
+      sunDistKm: n,
       radii: e.radiiKm!,
       scale: a.scale.radiusScale[i]!,
       atmosphere: e.body.render.atmosphere!,
@@ -118,6 +123,8 @@ async function overSubsolarPoint(page: Page, altitudeKm: number, tiltDeg: number
       const lat = (Math.asin(l[2]! / Math.hypot(l[0]!, l[1]!, l[2]!)) * 180) / Math.PI;
       a.camera.setView({ altitudeKm, azDeg: lon, elDeg: lat, tiltDeg });
       a.engine!.toneMapped = false;
+      a.engine!.hdr.fixedExposure = 1;
+      a.engine!.hdr.dither = false;
     },
     { altitudeKm, tiltDeg },
   );
@@ -153,6 +160,8 @@ async function compareSky(page: Page) {
     }),
   });
   const img = await decode(page, png, { x: 0, y: 0, w: VIEW.width, h: VIEW.height });
+  // Display value per unit I/F: the sunlight at Earth times the exposure (held at 1).
+  const light = sunlightAt(p.sunDistKm);
   const k = VIEW.height / 2 / Math.tan(p.fovY / 2);
   const f = norm(p.forward);
   const r = norm(cross(f, p.up));
@@ -188,7 +197,7 @@ async function compareSky(page: Page) {
         seg.t0,
         seg.t1,
       ).inScatter;
-      const want = L.map((v) => srgb(Math.min(v, 1)));
+      const want = L.map((v) => srgb(Math.min(v * light, 1)));
       const at = 3 * (y * VIEW.width + x);
       const got = [img.rgb[at]!, img.rgb[at + 1]!, img.rgb[at + 2]!];
       const err = Math.max(...want.map((w, c) => Math.abs(w - got[c]!)));

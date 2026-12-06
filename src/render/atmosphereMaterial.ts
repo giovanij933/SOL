@@ -36,6 +36,7 @@ import {
   BackSide,
   CustomBlending,
   DataTexture,
+  MaxEquation,
   Matrix3,
   OneFactor,
   SrcColorFactor,
@@ -76,8 +77,9 @@ import {
   localRadius,
   sunTransmittance,
 } from './atmosphereOptics';
-import { AMBIENT_FILL, type DepthMode } from './bodyMaterial';
+import { AMBIENT_IRRADIANCE, type DepthMode } from './bodyMaterial';
 import { equirectUv, sampleEquirect } from './equirect';
+import { expose } from './hdr';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -157,7 +159,7 @@ export function createAtmosphereMaterials(opts: {
     invCloudRadii: uniform(new Vector3(1, 1, 1)),
     cloudAlbedo: uniform(0.7),
     light: uniform(1),
-    ambient: uniform(AMBIENT_FILL),
+    ambient: uniform(AMBIENT_IRRADIANCE),
   };
   const cloudMap = texture(CLEAR);
 
@@ -232,9 +234,10 @@ export function createAtmosphereMaterials(opts: {
     m.blendEquation = AddEquation;
     m.blendSrc = light ? OneFactor : ZeroFactor;
     m.blendDst = light ? OneFactor : SrcColorFactor;
-    // Leave the target's alpha alone.
-    m.blendEquationAlpha = AddEquation;
-    m.blendSrcAlpha = ZeroFactor;
+    // Alpha marks physical pixels for the meter (hdr.ts): the light pass sets it wherever a
+    // ray crosses the air (max with what is there), the transmittance pass leaves it alone.
+    m.blendEquationAlpha = light ? MaxEquation : AddEquation;
+    m.blendSrcAlpha = light ? OneFactor : ZeroFactor;
     m.blendDstAlpha = OneFactor;
     m.colorNode = Fn(() => {
       Discard(valid.not());
@@ -280,7 +283,7 @@ export function createAtmosphereMaterials(opts: {
       const Lc = atCloud.inScatter;
       const withCloud = (L: V3, cover: F): V3 => L.add(Tc.mul(C).sub(L.sub(Lc)).mul(cover));
       const L = mix(withCloud(Lm, cloudM), withCloud(Lg, cloudG), coverage);
-      return vec4(L.mul(u.light), 0);
+      return vec4(expose(L.mul(u.light)), 1);
     })();
     m.depthNode = depthNode;
     return m;

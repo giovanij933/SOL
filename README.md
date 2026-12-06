@@ -6,10 +6,10 @@ on the present moment and shows where everything is, to stated and tested tolera
 ![Earth at 13:00 UTC on 5 December 2026, with the info panel open](docs/images/earth.jpg)
 
 > **Status: milestone 2 of 5 (visual fidelity) in progress.** The simulation, the precision
-> renderer and the explorer work; Saturn has its rings, and Earth its sky, clouds, sun
-> glint and city lights. HDR exposure, the other atmospheres and eclipse shadows come next,
-> then the daily-use features (Today panel, sky mode, events, offline install). See
-> [ROADMAP.md](ROADMAP.md).
+> renderer and the explorer work. Saturn has its rings, and Earth its sky, clouds, sun
+> glint and city lights. Light is physical and exposed automatically. Next come the Sun's
+> glare, the other atmospheres and eclipse shadows, then the daily-use features (Today
+> panel, sky mode, events, offline install). See [ROADMAP.md](ROADMAP.md).
 
 ## What it does today
 
@@ -38,6 +38,14 @@ on the present moment and shows where everything is, to stated and tested tolera
   the horizon, a reddened terminator, clouds lit through the air and shadowing the ground,
   the Sun's glint on the sea and city lights at night. A test compares the rendered sky
   with the float64 model, pixel by pixel: within 1 of 255 levels.
+- **Physical light, exposed like a camera:**
+  - Planets are lit by the sunlight at their distance, and the Sun shines at its real
+    brightness.
+  - The frame is rendered in HDR and exposed automatically for what you are looking at.
+    Neptune gets 900 times Earth's exposure, so it reads as bright, as in Voyager's
+    pictures.
+  - Stars vanish beside a sunlit planet and in the daytime sky, and fill the night.
+  - Tests check the metering against the geometry, and check that no star shows by day.
 - **Runs on WebGPU or WebGL 2**, and recovers by itself if the graphics driver resets.
 
 |                                                                    |                                                               |

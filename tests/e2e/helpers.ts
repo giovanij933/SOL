@@ -8,11 +8,22 @@
 
 import { expect, type Page } from '@playwright/test';
 import type { AtmosphereSpec } from '../../src/catalog/schema';
+import type { ExposureState } from '../../src/render/postprocess';
 
 /** What the tests read from `window.__orrery` (a structural subset of OrreryApp). */
 export interface DebugApp {
   frames: number;
-  engine: { lost: boolean; toneMapped: boolean } | null;
+  engine: {
+    lost: boolean;
+    toneMapped: boolean;
+    hdr: {
+      /** Exposure held fixed, or null for automatic. */
+      fixedExposure: number | null;
+      /** Write-only: dither the output. */
+      dither: boolean;
+      state: ExposureState;
+    };
+  } | null;
   store: {
     getState(): {
       focus: string;
@@ -40,6 +51,8 @@ export interface DebugApp {
     modeFrame(b: unknown): number[];
   };
   setCameraMode(mode: 'orbit' | 'track' | 'lock'): void;
+  /** Focus a body (instantly: the tests run with reduced motion). */
+  flyTo(id: string): void;
   world: {
     get(id: string): {
       index: number;
@@ -53,6 +66,11 @@ export interface DebugApp {
     };
   };
   scale: { displayPos: Float64Array; radiusScale: Float64Array };
+  scene: {
+    /** Per-body apparent magnitude from the camera (sim/photometry.ts), by world index. */
+    points: { magnitude: Float64Array };
+    textures: { loadedWidth(key: string): number };
+  } | null;
   clock: { pause(): void };
 }
 
@@ -91,6 +109,32 @@ export async function waitFrames(page: Page, n: number, timeout = 60_000): Promi
   const f0 = await page.evaluate(() => window.__orrery?.frames ?? 0);
   await page.waitForFunction((target) => (window.__orrery?.frames ?? 0) >= target, f0 + n, {
     timeout,
+  });
+}
+
+/**
+ * Wait until the automatic exposure has settled on the current view: `readings` new meter
+ * readings, and the exposure within 1 % of what they ask for. Returns the state (blocks left
+ * out).
+ */
+export async function settleExposure(
+  page: Page,
+  readings = 3,
+  timeout = 90_000,
+): Promise<Omit<ExposureState, 'blocks'>> {
+  const m0 = await page.evaluate(() => window.__orrery!.engine!.hdr.state.meterings);
+  await page.waitForFunction(
+    (target) => {
+      const s = window.__orrery!.engine!.hdr.state;
+      const goal = Math.min(s.target, s.eDark);
+      return s.meterings >= target && Math.abs(Math.log(s.exposure / goal)) < 0.01;
+    },
+    m0 + readings,
+    { timeout },
+  );
+  return page.evaluate(() => {
+    const { blocks: _, ...rest } = window.__orrery!.engine!.hdr.state;
+    return rest;
   });
 }
 
@@ -219,9 +263,17 @@ export async function projectBody(
   );
 }
 
-/** Lock the camera 1 m above `id`, 20° west of the subsolar point and 5° north, looking at the horizon. */
-export async function standOnSurface(page: Page, id: string): Promise<void> {
-  await page.evaluate((id) => {
+/**
+ * Lock the camera 1 m above `id`, looking at the horizon: by default 20° west of the
+ * subsolar point and 5° north (the Sun high); `at` moves it (degrees from the subsolar point).
+ */
+export async function standOnSurface(
+  page: Page,
+  id: string,
+  at: { lonDeg?: number; latDeg?: number } = {},
+): Promise<void> {
+  const where = { id, dLon: at.lonDeg ?? -20, dLat: at.latDeg ?? 5 };
+  await page.evaluate(({ id, dLon, dLat }) => {
     const a = window.__orrery!;
     a.setCameraMode('lock');
     const body = a.world.get(id);
@@ -237,8 +289,8 @@ export async function standOnSurface(page: Page, id: string): Promise<void> {
     const n = Math.hypot(l[0]!, l[1]!, l[2]!);
     const lon = (Math.atan2(l[1]!, l[0]!) * 180) / Math.PI;
     const lat = (Math.asin(l[2]! / n) * 180) / Math.PI;
-    a.camera.setView({ altitudeKm: 0.001, azDeg: lon - 20, elDeg: lat + 5, tiltDeg: 90 });
-  }, id);
+    a.camera.setView({ altitudeKm: 0.001, azDeg: lon + dLon, elDeg: lat + dLat, tiltDeg: 90 });
+  }, where);
 }
 
 /** Fail with the collected console problems, if any. */

@@ -19,14 +19,16 @@
  * Silhouettes are antialiased analytically: the discriminant's screen-space gradient gives
  * a coverage value used with alpha-to-coverage under MSAA.
  *
- * Shading, in I/F (π·L/E☉) times the light uniform: a Lambertian surface lit by the direct
- * Sun plus a small display fill (AMBIENT_FILL, not physical). The direct sunlight is dimmed,
+ * Shading, in luminance relative to a white surface lit face-on at 1 au (sim/exposure.ts):
+ * I/F times the light uniform (sunlight at the body's distance), for a Lambertian surface lit
+ * by the direct Sun plus a faint ambient (AMBIENT_IRRADIANCE). The direct sunlight is dimmed,
  * where the body has them, by the ring shadow (core/optics/rings.ts), by the air it crossed
  * (sunTransmittance, the shader half of core/optics/atmosphere.ts) and by the shadow of the
  * cloud deck (1 − albedo·coverage where the ray to the Sun leaves the deck). Water adds a
  * Cook–Torrance sun glint (core/optics/ocean.ts); the night side adds city lights faded in
  * across the terminator. The air between the surface and the camera, and the clouds
- * themselves, are drawn on top by the atmosphere passes (atmosphereMaterial.ts).
+ * themselves, are drawn on top by the atmosphere passes (atmosphereMaterial.ts). The result
+ * is multiplied by the frame's exposure (hdr.ts); alpha is the edge coverage.
  */
 
 import { BackSide, Color, DataTexture, Matrix3, type Texture, Vector3 } from 'three';
@@ -46,6 +48,7 @@ import {
   length,
   max,
   min,
+  mix,
   normalize,
   positionView,
   pow,
@@ -62,12 +65,14 @@ import {
 } from 'three/tsl';
 import { WATER_F0 } from '@/core/optics/ocean';
 import { MU_MIN } from '@/core/optics/rings';
+import { LIMB_DARKENING } from '@/sim/exposure';
 import {
   type AtmosphereUniforms,
   createAtmosphereUniforms,
   sunTransmittance,
 } from './atmosphereOptics';
 import { equirectUv, sampleEquirect } from './equirect';
+import { expose } from './hdr';
 import { muClamp, ringTau } from './ringOptics';
 
 type V3 = Node<'vec3'>;
@@ -75,19 +80,33 @@ type V3 = Node<'vec3'>;
 export type DepthMode = 'reversed-z' | 'logarithmic';
 
 /**
- * Constant fill light (I/F) so night sides are not pure black: a display choice, not
- * physics (earthshine, airglow and starlight are orders of magnitude fainter). Shared by
- * everything a body's night side shows: its surface and its clouds.
+ * Light reaching a night side, relative to full sunlight at 1 au: 10⁻⁷ (≈ 0.01 lux, a
+ * quarter Moon). Starlight and airglow are about ten times fainter; this much more lets a
+ * night side read as a dim disk against the stars at the dark-sky exposure, and vanishes
+ * beside anything sunlit. Shared by everything a night side shows: surface, clouds, rings.
  */
-export const AMBIENT_FILL = 0.02;
+export const AMBIENT_IRRADIANCE = 1e-7;
 
 /**
- * Night lights are drawn as a night exposure shows them: the map's values with gain 1. At
- * the exposure the day side is drawn with they would be about 10⁻⁵ as bright, and invisible.
- * The map's dark-blue base (sRGB ≈ 7, 9, 23) is not light: this much is taken off (linear).
+ * Luminance of the night-lights map at value 1, relative units: 2·10⁻⁵ (≈ 1 cd/m², a lit
+ * city seen from orbit, from the exposure of ISS night photographs). Beside the day side
+ * they are invisible, as in any photograph; with only the night side in view the exposure
+ * rises until they show. The map's dark-blue base (sRGB ≈ 7, 9, 23) is not light: this much
+ * is taken off (linear).
  */
-const NIGHT_GAIN = 1;
+const NIGHT_LUMINANCE = 2e-5;
 const NIGHT_FLOOR = [0.003, 0.004, 0.014] as const;
+
+/** Rec. 709 luminance weights (linear sRGB). */
+const LUMA = [0.2126, 0.7152, 0.0722] as const;
+
+/**
+ * Self-luminous surfaces show their map's luminance pattern at this fraction of its
+ * contrast, about its mean (so the mean emission is unchanged). The Sun's map is a stylised
+ * texture with blotches at 0.3–2× its mean; the photosphere in white light is nearly uniform
+ * apart from limb darkening (granulation is ~15 % rms, far below a pixel at most ranges).
+ */
+const EMISSION_CONTRAST = 0.25;
 
 export interface BodyMaterialUniforms {
   /** view → body-fixed rotation. */
@@ -103,9 +122,14 @@ export interface BodyMaterialUniforms {
   readonly sunDir: { value: Vector3 };
   /** Base colour (linear) multiplied with the texture. */
   readonly color: { value: Color };
-  /** Irradiance scale (1 = full sunlight in the display exposure). */
+  /** Self-luminous bodies: the colour of the emission (unit luminance), times the map's
+   * luminance pattern. */
+  readonly tint: { value: Color };
+  /** Sunlight at the body relative to 1 au; self-luminous bodies: the disk-centre luminance. */
   readonly light: { value: number };
-  /** Constant fill so night sides are not pure black (0 = physical). */
+  /** Self-luminous bodies: 1 / the map's mean luminance (its pattern is shown about 1). */
+  readonly emissionScale: { value: number };
+  /** Light on the night side, relative to full sunlight at 1 au. */
   readonly ambient: { value: number };
   /** Ring strip radii (displayed km), for the rings' shadow; unused without rings. */
   readonly ringInner: { value: number };
@@ -198,8 +222,10 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
     invRadii: uniform(new Vector3(1, 1, 1)),
     sunDir: uniform(new Vector3(1, 0, 0)),
     color: uniform(new Color(1, 1, 1)),
+    tint: uniform(new Color(1, 1, 1)),
     light: uniform(1),
-    ambient: uniform(AMBIENT_FILL),
+    emissionScale: uniform(1),
+    ambient: uniform(AMBIENT_IRRADIANCE),
     ringInner: uniform(1),
     ringOuter: uniform(2),
     oceanSlopeVariance: uniform(0.04),
@@ -241,15 +267,23 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
     const nBody = normalize(pUnit.mul(u.invRadii));
     const pBody = pUnit.mul(u.radii);
     const uv = equirectUv(pBody);
-    const albedo = sampleEquirect(mapNode, uv).rgb.mul(u.color);
+    const surface = sampleEquirect(mapNode, uv).rgb;
+    const albedo = surface.mul(u.color);
 
     let rgb;
     if (opts.emissive) {
-      // Limb darkening, quadratic law with V-band coefficients (Neckel & Labs 1994, approx.).
+      // Limb darkening (sim/exposure.ts). The map gives the pattern, the tint the colour.
       const mu = clamp(dot(nBody, normalize(dBody)).negate(), 0, 1);
       const oneMinus = float(1).sub(mu);
-      const ld = float(1).sub(oneMinus.mul(0.47)).sub(oneMinus.mul(oneMinus).mul(0.23));
-      rgb = albedo.mul(ld).mul(u.light);
+      const ld = float(1)
+        .sub(oneMinus.mul(LIMB_DARKENING[0]))
+        .sub(oneMinus.mul(oneMinus).mul(LIMB_DARKENING[1]));
+      const pattern = mix(
+        float(1),
+        dot(surface, vec3(...LUMA)).mul(u.emissionScale),
+        float(EMISSION_CONTRAST),
+      );
+      rgb = u.tint.mul(pattern).mul(ld).mul(u.light);
     } else {
       const ndl = dot(nBody, u.sunDir);
       // Direct sunlight arriving at the surface, per channel, before the cosine factor.
@@ -303,10 +337,10 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
         const map = sampleEquirect(nightMapNode, uv).rgb;
         const lights = max(map.sub(vec3(...NIGHT_FLOOR)), vec3(0));
         const dark = float(1).sub(smoothstep(-0.15, 0.05, ndl));
-        rgb = rgb.add(lights.mul(NIGHT_GAIN).mul(dark));
+        rgb = rgb.add(lights.mul(NIGHT_LUMINANCE).mul(dark));
       }
     }
-    return vec4(rgb, coverage);
+    return vec4(expose(rgb), coverage);
   })();
 
   material.depthNode =

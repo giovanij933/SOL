@@ -22,6 +22,8 @@ interface ManifestFile {
   readonly file: string;
   readonly width: number;
   readonly height: number;
+  /** Colour textures: this file's mean linear luminance, area-weighted (0–1). */
+  readonly meanLuminance?: number;
 }
 
 interface ManifestEntry {
@@ -83,6 +85,20 @@ export class TextureStore {
   radiiKm(key: string): readonly [number, number] | null {
     const r = this.manifest?.textures[key]?.radiiKm;
     return r && r[1] > r[0] && r[0] > 0 ? r : null;
+  }
+
+  /**
+   * Mean linear luminance (area-weighted) of the file of a colour texture `width` texels
+   * wide, or null if unknown.
+   */
+  meanLuminance(key: string, width: number): number | null {
+    const m = this.manifest?.textures[key]?.files.find((f) => f.width === width)?.meanLuminance;
+    return m !== undefined && m > 0 ? m : null;
+  }
+
+  /** Width of the file of `key` in use (0: none yet). */
+  loadedWidth(key: string): number {
+    return this.slots.get(key)?.currentWidth ?? 0;
   }
 
   /** Widths available for `key`, ascending. */

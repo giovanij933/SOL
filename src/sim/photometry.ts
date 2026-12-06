@@ -10,12 +10,60 @@
  *   formulas from astronomy-engine where they exist.
  */
 
+import { gaussLegendre, integrate } from '@/core/math/quadrature';
 import { AU_KM, SUN_APPARENT_MAG_V } from '@/core/units/constants';
 import type { BodyRuntime } from './world';
+
+/**
+ * Lambert albedo of a sphere whose geometric albedo is `p`. Seen at zero phase, a Lambert
+ * sphere's mean I/F over its disk is 2/3 of its albedo, so A = 3p/2: a renderer that shades
+ * with A shows the brightness the magnitudes below give, at every phase. Above p = 2/3 this
+ * exceeds 1: those bodies (Enceladus, Eris) backscatter strongly, and matching their
+ * brightness at small phase angles is what matters most.
+ */
+export function lambertAlbedo(p: number): number {
+  return 1.5 * p;
+}
 
 /** Lambert sphere phase function, Φ(0) = 1. */
 export function lambertPhase(alpha: number): number {
   return (Math.sin(alpha) + (Math.PI - alpha) * Math.cos(alpha)) / Math.PI;
+}
+
+const NEAR_FIELD_RULE = gaussLegendre(24);
+
+/**
+ * How much brighter a Lambert sphere looks from close by than the far-field formula
+ * (p·Φ(α)·(R/Δ)²) says: the light it sends to an observer whose distance from its centre is
+ * R/x, lit by a distant Sun at phase angle α, over that formula's. 1 as x → 0; NaN at α = π.
+ *
+ * Close up the observer sees less than a hemisphere, but nearer, and each point of the disk
+ * lit more steeply than the same point of a distant sphere's: 5.5 radii away (x = 0.18) a
+ * full sphere is 14 % brighter. At zero phase the factor is
+ * [2 + x³ − (2 + x²)·√(1 − x²)] / x³ = 1 + 3x/4 + O(x²). In general it is integrated over the
+ * visible cap (μ = cos θ > x, θ from the observer's direction) in μ, by Gauss–Legendre
+ * quadrature, with the lit part of each ring in closed form; rings start to cross the
+ * terminator at μ = sin α, where the integral is split.
+ */
+export function nearFieldFactor(x: number, alpha: number): number {
+  if (x === 0) return 1;
+  if (!(x > 0 && x < 1) || !(alpha >= 0 && alpha < Math.PI)) return NaN;
+  const d = 1 / x;
+  const sa = Math.sin(alpha);
+  const ca = Math.cos(alpha);
+  // ∫ max(n·s, 0) dφ around the ring at μ: n·s = a cos φ + b.
+  const ring = (mu: number) => {
+    const a = Math.sqrt(Math.max(1 - mu * mu, 0)) * sa;
+    const b = mu * ca;
+    if (b >= a) return 2 * Math.PI * b;
+    if (b <= -a) return 0;
+    const phi0 = Math.acos(-b / a);
+    return 2 * (a * Math.sin(phi0) + b * phi0);
+  };
+  // On a unit sphere, a ring's light reaches the observer as (n·(o − p)) / |o − p|³.
+  const f = (mu: number) => (ring(mu) * (d * mu - 1)) / (d * d + 1 - 2 * d * mu) ** 1.5;
+  const near = integrate(f, [x, Math.min(Math.max(sa, x), 1), 1], NEAR_FIELD_RULE);
+  return near / (((2 * Math.PI) / 3) * lambertPhase(alpha) * x * x);
 }
 
 /** IAU H, G magnitude (Bowell et al. 1989). Distances in au. */

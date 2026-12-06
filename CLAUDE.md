@@ -77,3 +77,12 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   ours with `Astronomy.SetDeltaTFunction`.
 - three.js `reversedDepthBuffer` needs `EXT_clip_control` on WebGL2; without it the
   renderer falls back to a logarithmic depth buffer.
+- Typecheck with `pnpm typecheck` (`tsc -b`). The root `tsconfig.json` only holds project
+  references, so `tsc --noEmit -p .` checks nothing and reports success.
+- Physical shaders write relative luminance through `expose()` (render/hdr.ts); overlays
+  write display values and must use `overlayBlending` so the meter ignores them
+  (ADR-0010). The scene pass's alpha is the meter's mask, not coverage.
+- Pixel comparisons in e2e tests hold the exposure (`engine.hdr.fixedExposure`) and turn
+  the dither off (`engine.hdr.dither = false`). Tests that need the automatic exposure
+  wait for it with `settleExposure()` (tests/e2e/helpers.ts): it adapts over about a
+  second, and a frame compared mid-way differs everywhere.

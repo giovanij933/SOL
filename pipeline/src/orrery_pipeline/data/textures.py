@@ -3,7 +3,10 @@
 Writes ``public/textures/<key>-<width>.jpg`` and ``public/textures/manifest.json``. The
 manifest is what the app reads: for every key, the available widths (low → high, so the app
 can stream), the source and its licence, and ``data: true`` for textures whose values are not
-colours (masks, coverage), which the app samples without sRGB decoding. Formats are detected from content, not file names
+colours (masks, coverage), which the app samples without sRGB decoding. Each file of a colour
+texture carries its ``meanLuminance`` (linear, area-weighted, measured on the JPEG as written),
+which the app divides out to give the surface the catalogue's albedo (or, for the Sun, its
+physical brightness). Formats are detected from content, not file names
 (some mirror files are mislabelled, e.g. ``8k_earth_specular_map.tif`` is a JPEG).
 
 KTX2/Basis compression is added on top of these in M2 (see ROADMAP.md).
@@ -15,6 +18,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 from ..paths import PUBLIC_TEXTURES_DIR, RAW_DIR
@@ -108,6 +112,33 @@ def _resize(img: Image.Image, width: int) -> Image.Image:
     return img.resize((width, height), Image.Resampling.LANCZOS, reducing_gap=3.0)
 
 
+def srgb_to_linear(c: float) -> float:
+    """sRGB-encoded value in [0, 1] → linear (IEC 61966-2-1)."""
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+#: Rec. 709 luminance weights for linear sRGB.
+LUMA = (0.2126, 0.7152, 0.0722)
+
+
+def mean_luminance(img: Image.Image) -> float:
+    """Mean linear luminance (0–1) of an equirectangular RGB image, weighted by area: each
+    row by the cosine of its latitude. Every pixel is decoded from sRGB before averaging (the
+    mean of the decoded values, not the decoded mean: averaging encoded values first reads a
+    textured surface too dark)."""
+    lut = np.array([srgb_to_linear(v / 255) for v in range(256)])
+    luma = lut[:, None] * np.array(LUMA)[None, :]  # (256, 3): each channel's code → luminance
+    rgb = np.asarray(img.convert("RGB"))
+    h = rgb.shape[0]
+    rows = np.empty(h)
+    for y0 in range(0, h, 256):
+        block = rgb[y0 : y0 + 256]
+        lum = luma[block[..., 0], 0] + luma[block[..., 1], 1] + luma[block[..., 2], 2]
+        rows[y0 : y0 + len(block)] = lum.mean(axis=1)
+    weights = np.cos(np.pi * (0.5 - (np.arange(h) + 0.5) / h))
+    return float((rows * weights).sum() / weights.sum())
+
+
 def build(spec: TextureSpec) -> dict[str, object]:
     with Image.open(spec.path) as src:
         img = src.convert("RGB")
@@ -115,8 +146,14 @@ def build(spec: TextureSpec) -> dict[str, object]:
     for w in spec.widths:
         out = _resize(img, w)
         name = f"{spec.key}-{out.width}.jpg"
-        out.save(PUBLIC_TEXTURES_DIR / name, "JPEG", quality=86, optimize=True, progressive=True)
-        files.append({"file": name, "width": out.width, "height": out.height})
+        path = PUBLIC_TEXTURES_DIR / name
+        out.save(path, "JPEG", quality=86, optimize=True, progressive=True)
+        file: dict[str, object] = {"file": name, "width": out.width, "height": out.height}
+        if not spec.data:
+            # What the app will show: the file as written, after resampling and compression.
+            with Image.open(path) as written:
+                file["meanLuminance"] = round(mean_luminance(written), 5)
+        files.append(file)
     entry: dict[str, object] = {
         "files": files,
         "source": spec.source,

@@ -8,7 +8,6 @@
  */
 
 import {
-  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -24,6 +23,7 @@ import type { OrbitPath, OrbitSampler } from '@/sim/orbits';
 import type { ScaleModel } from '@/sim/scale';
 import type { Instant } from '@/core/time';
 import { icrfToRender } from './frame';
+import { overlayBlending } from './hdr';
 
 interface OrbitItem {
   readonly path: OrbitPath;
@@ -65,7 +65,8 @@ export class OrbitLayer {
       const m = new LineBasicNodeMaterial();
       m.transparent = true;
       m.depthWrite = false;
-      m.blending = AdditiveBlending;
+      // Additive; an overlay, kept out of the meter (hdr.ts).
+      overlayBlending(m, 'clear');
       m.colorNode = vec4(color.mul(attribute('aAlpha', 'float')), 1);
       const line = new Line(g, m);
       line.frustumCulled = false;

@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M2 Visual fidelity in progress (Saturn's rings, Earth done) · next: HDR
+## Status: M2 Visual fidelity in progress (Saturn's rings, Earth, HDR done) · next: the Sun's glare
 
 ### M1 exit criteria
 
@@ -17,9 +17,9 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-06)
 
-- Vitest: 211 tests in 16 files (unit + accuracy + optics twins).
-- Pipeline (pytest): 26 tests; ruff and mypy --strict clean.
-- Playwright: 23 tests (19 on WebGL 2, 4 on WebGPU), 6.2 minutes on 2 workers; the two
+- Vitest: 254 tests in 20 files (unit + accuracy + optics twins).
+- Pipeline (pytest): 30 tests; ruff and mypy --strict clean.
+- Playwright: 29 tests (24 on WebGL 2, 5 on WebGPU), 8.2 minutes on 2 workers; the two
   1 m-above-Earth precision tests take 2.5 minutes each on the software renderer.
 
 ## Done
@@ -27,7 +27,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 - **Recon** — current stable versions checked (2026-12-05) and recorded in ADR-0001/0004.
   Data sources (61) fetched into `.cache/raw/` (gitignored) via pinned mirrors; manifest in
   `pipeline/src/orrery_pipeline/manifest.py`.
-- **PLAN.md + ADRs 0001–0008**, with implementation notes on 0001, 0002 and 0008.
+- **PLAN.md + ADRs 0001–0010**, with implementation notes on 0001, 0002 and 0008.
 - **Toolchain** — pnpm, Vite 8, TypeScript 6 (strict), ESLint 10 with layer rules, Prettier
   (checked), Vitest 5, Playwright 1.63; Python pipeline with uv, ruff, mypy --strict.
 - **core/** — time scales, ΔT, frames, math. Verified against ERFA.
@@ -60,7 +60,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
   above the B ring, and at 8 AU in readable scale.
 
 - **Earth** (`render/atmosphere.ts`, `atmosphereMaterial.ts`, `atmosphereOptics.ts`,
-  `alphaFill.ts`, `equirect.ts`, `sunlight.ts`; twins `core/optics/atmosphere.ts` and
+  `equirect.ts`, `sunlight.ts`; twins `core/optics/atmosphere.ts` and
   `core/optics/ocean.ts`; ADR-0009). Single-scattering atmosphere over the oblate Earth
   (molecules and aerosols from catalogue optical depths), one cloud deck composited
   inside it with shadows on the ground, Cook–Torrance sun glint with Cox–Munk slopes, and
@@ -73,12 +73,42 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
   limb from 400 km, 600 km over clouds, the terminator from 800 km, 2 m above the sea,
   the ground at noon and at sunset.
 
+- **HDR and automatic exposure** (`render/hdr.ts`, `postprocess.ts`; logic in
+  `sim/exposure.ts`; ADR-0010).
+  - Physical light: bodies lit by the sunlight at their distance; the Sun's disk at
+    (1 au / R☉)² with limb darkening; city lights at about 1 cd/m².
+  - The frame: a half-float, 4× MSAA scene pass, then ACES, sRGB and a fixed ±1-level
+    dither.
+  - The meter: 128 × 64 blocks read back asynchronously. It keys on the largest connected
+    lit object, ignores a scatter of small disks and a small Sun, and otherwise rests at
+    the dark-sky exposure. The stars dim linearly below that exposure.
+  - Unit evidence: 23 tests in `sim/exposure.test.ts`:
+    - the Sun's luminance (1.88 Gcd/m²) and the limb-darkening mean, by integration;
+    - star sprites carry their physical flux at the dark-sky exposure;
+    - metering of planets, terminators, scatters, small and large Suns;
+    - Sirius below 0.01 level of a noon sky and visible at dusk;
+    - Neptune exposed 900 times Earth.
+  - Albedo: maps scaled to the Lambert albedo 3p/2 of the catalogue's geometric albedo by
+    each file's exact linear mean (pipeline, 4 tests); `nearFieldFactor` for a Lambert
+    sphere seen from close by, checked against its closed form and brute force.
+  - End-to-end evidence (`tests/e2e/exposure.spec.ts`):
+    - the meter's Sun cone matches float64 geometry, close up and off to the side, with no
+      Sun-bright pixel outside it, on WebGL 2 and WebGPU;
+    - no star pixels by day from the ground, hundreds at night;
+    - the dark-sky exposure in deep space;
+    - Neptune exposed about 900 times Earth and as bright on screen;
+    - a planet's disk carries the light its magnitude says: Mercury to 0.04 %, Neptune to
+      0.56 % (its flattening), with flat maps and the near-field factor.
+  - The sky twin test still matches with the exposure folded in (sunlight at 0.986 au).
+  - Screenshots reviewed: the boot view of Earth, Saturn, Neptune, the overview from 8 AU
+    with stars, the ground at noon, sunset and night, the Sun up close, a backlit Earth.
+
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. HDR pipeline: float targets, auto-exposure, bloom, the Sun's glare, dithering, stars
-   hidden by a bright sky; atmospheres for Venus, Mars and Titan.
+1. The Sun's glare and bloom (analytic point-spread function; the visible fraction of the
+   disk shared with eclipses); atmospheres for Venus, Mars and Titan.
 2. Eclipse shadows (umbra and penumbra) with a core twin.
 3. Belts, comet tails, label decluttering; Milky Way and constellation lines.
 4. Screenshot review of every hero view (Earth, Moon, Saturn, Jupiter, Sun, overview,

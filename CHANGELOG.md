@@ -7,6 +7,30 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added — M2 Visual fidelity (in progress)
 
+- **Physical light and automatic exposure.**
+  - Planets are lit by the sunlight at their own distance: Neptune gets 1/900 of Earth's.
+  - The Sun's disk shines at its real brightness, about 46,000 times a sunlit white
+    surface, with limb darkening.
+  - The scene is rendered in HDR and exposed automatically, the way a camera would.
+    Neptune reads as bright on screen as Earth, and the Sun up close as a white-hot disk.
+  - The exposure keys on the main object in view and ignores the scatter of small disks in
+    the overview. It adapts in about a second: faster towards light than towards dark.
+- **Stars behave as in photographs.**
+  - Hidden beside a sunlit planet and in the daytime sky.
+  - At dusk, only the brightest show.
+  - At night and in deep space, the full sky.
+  - Their brightness follows the exposure linearly, from a night-sky look that compresses
+    their range for the eye.
+- Dithered output, so dark gradients (night sides, twilight skies) no longer band.
+- **Planet maps at their real albedo.** Each texture's mean brightness is scaled so the
+  disk reflects as much light as the body's catalogue geometric albedo says. That is the
+  same model the magnitudes use, so a planet no longer jumps in brightness when its point
+  becomes a disk. Neptune's map was 5 times too dark, the Moon's 1.7 times too bright. A
+  test sums each disk's light in the frame and compares it with the body's magnitude,
+  close-range geometry included: they agree to 0.6 %. A real map still shows its own
+  structure: a hemisphere in view can be up to 40 % brighter or darker than the map's mean
+  (ADR-0010).
+
 - **Earth's atmosphere**: single scattering by molecules and aerosols over the oblate
   Earth, from catalogue optical depths (Hansen & Travis 1974; a clean continental aerosol
   from OPAC). The blue limb from space, haze towards the horizon, a reddened terminator, a
@@ -33,6 +57,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   Encke gap, Keeler gap, A ring outer edge; residuals ≤ 17 km) instead of assumed.
 
 ### Changed
+
+- The sky-model comparison test now holds the exposure at 1, turns the dither off and
+  includes the sunlight at Earth's distance (it was implicitly 1 au).
+- `render/alphaFill.ts` is removed; the HDR output pass writes the canvas's alpha.
 
 - The precision tests read the horizon against a bright sky (the sky colour is measured
   rather than assumed black) and check their own resolution each run by tilting the camera

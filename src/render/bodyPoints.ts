@@ -7,13 +7,13 @@
 
 import { Color, Vector3 } from 'three';
 import type { CameraPose } from '@/sim/camera';
+import { pointStyle } from '@/sim/exposure';
 import { apparentMagnitude } from '@/sim/photometry';
 import type { ScaleModel } from '@/sim/scale';
 import type { BodyRuntime, World } from '@/sim/world';
 import type { DepthMode } from './bodyMaterial';
 import { icrfToRender } from './frame';
 import { SpriteBatch } from './sprites';
-import { pointStyle } from './stars';
 
 export class BodyPointLayer {
   readonly batch: SpriteBatch;
@@ -34,13 +34,21 @@ export class BodyPointLayer {
     this.bodies = world.bodies.filter((b) => b.renderable);
     this.colors = this.bodies.map((b) => new Color(b.body.render.color));
     this.sun = world.has('sun') ? world.get('sun') : null;
-    this.batch = new SpriteBatch(this.bodies.length, depth, { dynamic: true, name: 'body-points' });
+    this.batch = new SpriteBatch(this.bodies.length, depth, {
+      dynamic: true,
+      name: 'body-points',
+      mask: 'clear',
+    });
     this.batch.mesh.renderOrder = 5;
     this.diskPx = new Float64Array(world.bodies.length);
     this.magnitude = new Float64Array(world.bodies.length).fill(NaN);
   }
 
-  update(pose: CameraPose, viewportHeightCss: number): void {
+  /**
+   * @param magnitudeShift how much fainter than their magnitudes the points are drawn (the
+   *   exposure's, sim/exposure.ts); the findability floor holds regardless
+   */
+  update(pose: CameraPose, viewportHeightCss: number, magnitudeShift = 0): void {
     const cam = pose.position;
     const pxPerRad = viewportHeightCss / pose.fovY;
     const disp = this.scale.displayPos;
@@ -72,7 +80,7 @@ export class BodyPointLayer {
       positions[3 * n] = this.tmp.x;
       positions[3 * n + 1] = this.tmp.y;
       positions[3 * n + 2] = this.tmp.z;
-      const style = pointStyle(Number.isFinite(m) ? m : 8);
+      const style = pointStyle(Number.isFinite(m) ? m : 8, magnitudeShift);
       const isSun = b === this.sun;
       // Findability floor in explore mode: never fainter than a 4th-magnitude star.
       const gain = Math.max(style.gain, isSun ? 1 : 0.45) * fade;

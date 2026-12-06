@@ -1,8 +1,12 @@
 /**
  * Instanced screen-space sprites: one camera-facing quad per point source (stars, distant
  * bodies). Each instance carries its camera-relative position (render frame, km) and a style:
- * linear RGB already scaled by brightness, plus a core radius in CSS pixels. The profile is a
- * Gaussian PSF; blending is additive.
+ * linear RGB already scaled by brightness, plus a core radius in CSS pixels; or, for
+ * `magnitudes` batches (stars), a unit-luminance colour and a visual magnitude, styled on the
+ * GPU by `pointStyle` (sim/exposure.ts) with the batch's magnitude shift, so the exposure
+ * can dim them without touching the buffers. The profile is a Gaussian PSF, cut where it
+ * falls below 0.3 % of its peak; blending is additive, and the meter's mask (hdr.ts) is
+ * cleared under markers, kept under stars.
  *
  * The vertex shader divides by w itself and emits w = 1. A sprite's four corners share one
  * depth, so nothing needs perspective-correct interpolation, and the rasterizer never sees
@@ -14,7 +18,6 @@
  */
 
 import {
-  AdditiveBlending,
   DynamicDrawUsage,
   Float32BufferAttribute,
   InstancedBufferAttribute,
@@ -22,28 +25,38 @@ import {
   Mesh,
   Vector2,
 } from 'three';
-import { MeshBasicNodeMaterial } from 'three/webgpu';
+import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import {
   attribute,
   cameraFar,
+  clamp,
   cameraNear,
   cameraProjectionMatrix,
   cameraViewMatrix,
   exp,
+  Discard,
   float,
   Fn,
   length,
+  min,
   positionGeometry,
+  pow,
   select,
   uniform,
   varying,
   vec4,
   viewZToLogarithmicDepth,
 } from 'three/tsl';
+import { POINT_REFERENCE_MAG, POINT_STYLE, PSF_SHARPNESS } from '@/sim/exposure';
 import type { DepthMode } from './bodyMaterial';
+import { overlayBlending } from './hdr';
 
 /** Quad half-size in core radii: the Gaussian is < 1 % beyond this. */
 const EXTENT = 3;
+/** The profile is cut below this fraction of its peak (2.3 core radii). */
+const PSF_CUT = 0.003;
+/** Magnitude batches: sprites dimmer than this gain are not drawn. */
+const MIN_GAIN = 0.004;
 
 export class SpriteBatch {
   readonly mesh: Mesh;
@@ -53,11 +66,20 @@ export class SpriteBatch {
   private readonly styleAttr: InstancedBufferAttribute;
   private readonly geometry: InstancedBufferGeometry;
   private readonly viewport = uniform(new Vector2(1, 1));
+  /** Magnitude batches: how much fainter than their magnitudes the sources are drawn. */
+  readonly magnitudeShift = uniform(0);
 
   constructor(
     readonly capacity: number,
     depth: DepthMode,
-    opts: { dynamic: boolean; name: string; sky?: boolean },
+    opts: {
+      dynamic: boolean;
+      name: string;
+      sky?: boolean;
+      magnitudes?: boolean;
+      /** What the sprites do to the meter's mask (hdr.ts). */
+      mask: 'clear' | 'keep';
+    },
   ) {
     const g = new InstancedBufferGeometry();
     g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -82,10 +104,29 @@ export class SpriteBatch {
     m.transparent = true;
     m.depthWrite = false;
     m.depthTest = true;
-    m.blending = AdditiveBlending;
+    overlayBlending(m, opts.mask);
 
     const iPos = attribute('iPos', 'vec3');
     const iStyle = attribute('iStyle', 'vec4');
+    // Brightness (a multiplier on the colour) and core radius (CSS px) per instance: given,
+    // or from the magnitude by the shader twin of pointStyle (sim/exposure.ts).
+    let gain: Node<'float'> = float(1);
+    let radiusPx: Node<'float'> = iStyle.w;
+    if (opts.magnitudes === true) {
+      const p = POINT_STYLE;
+      const f = pow(10, iStyle.w.sub(POINT_REFERENCE_MAG).mul(-0.4));
+      const dim = pow(10, this.magnitudeShift.mul(-0.4));
+      const g = min(pow(f, p.gainExponent).mul(dim), p.maxGain);
+      const r = clamp(
+        pow(f.mul(dim), p.radiusExponent).mul(p.coreRadiusPx),
+        p.minRadiusPx,
+        p.maxRadiusPx,
+      );
+      const drawn = g.greaterThanEqual(MIN_GAIN);
+      gain = select(drawn, g, float(0));
+      radiusPx = select(drawn, r, float(0));
+    }
+    const vGain = varying(gain);
     const viewPos = cameraViewMatrix.mul(vec4(iPos, 1));
     const vViewZ = varying(viewPos.z);
     const sky = opts.sky === true;
@@ -95,7 +136,7 @@ export class SpriteBatch {
       const clip = cameraProjectionMatrix.mul(viewPos);
       const w = clip.w;
       const ndc = clip.xyz.div(w);
-      const halfPx = iStyle.w.mul(EXTENT);
+      const halfPx = radiusPx.mul(EXTENT);
       const offset = positionGeometry.xy.mul(halfPx).mul(2).div(this.viewport);
       // Behind the camera (w ≤ 0): push outside the clip volume rather than mirror.
       const z = select(w.greaterThan(0), sky ? float(farZ) : ndc.z, float(-2));
@@ -103,8 +144,10 @@ export class SpriteBatch {
     })();
     m.colorNode = Fn(() => {
       const r = length(positionGeometry.xy).mul(EXTENT);
-      const psf = exp(r.mul(r).mul(-0.5).mul(float(2.2)));
-      return vec4(iStyle.xyz.mul(psf), 1);
+      const psf = exp(r.mul(r).mul(-0.5).mul(float(PSF_SHARPNESS)));
+      // The quad's corners: nothing to add, and no square hole in the meter's mask.
+      Discard(psf.lessThan(PSF_CUT));
+      return vec4(iStyle.xyz.mul(vGain).mul(psf), 1);
     })();
     if (depth === 'logarithmic') {
       m.depthNode = sky ? float(1) : viewZToLogarithmicDepth(vViewZ, cameraNear, cameraFar);

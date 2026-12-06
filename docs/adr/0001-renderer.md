@@ -78,3 +78,16 @@ Option 1. Import from `three/webgpu` and `three/tsl` only. Renderer is created w
 - Atmospheres (ADR-0009) are drawn as two transparent passes over a ray-traced shell:
   render order −2 multiplies by the transmittance, −1 adds the scattered light. Order:
   stars (−10), atmosphere (−2, −1), rings (0), orbits (1), points (5), alpha fill (10⁶).
+
+## Implementation notes (M2, 2026-12-06: HDR)
+
+- Frames go through a three.js `RenderPipeline`: a half-float, 4× multisampled scene pass,
+  then one output pass (tone mapping, sRGB, dither), as described in ADR-0010. The
+  canvas itself is not antialiased.
+- `render/alphaFill.ts` is gone: the output pass writes alpha 1 itself.
+- **`renderOutput()` un-premultiplies colour by alpha by default.** In this pipeline the
+  scene pass's alpha is the meter's mask, not coverage, so the output pass hands it
+  `vec4(rgb, 1)`. Otherwise every overlay drawn over empty sky (alpha 0) comes out black.
+- Sample a pass's texture (`texture(pass.renderTarget.texture)`), not the pass node, in a
+  second pass: using the node there renders the scene again.
+- Render order: stars (−10), atmosphere (−2, −1), rings (0), orbits (1), points (5).

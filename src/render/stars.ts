@@ -78,25 +78,29 @@ export function bvToRgb(bv: number): [number, number, number] {
 }
 
 /**
- * Display mapping for point sources (explore mode): flux relative to a magnitude-`ref` star
- * sets brightness and PSF size. Shared with body points so the two always agree.
+ * The star field. Each star keeps its colour and magnitude; the sprite shader styles it
+ * (`pointStyle`, sim/exposure.ts) after the exposure's magnitude shift, so a bright scene
+ * hides the faint stars first, then all of them.
  */
-export function pointStyle(vmag: number, ref = 3.5): { gain: number; radiusPx: number } {
-  const f = Math.pow(10, -0.4 * (vmag - ref));
-  return {
-    gain: Math.min(Math.pow(f, 0.55), 1.6),
-    radiusPx: Math.min(Math.max(1.05 * Math.pow(f, 0.18), 0.75), 5),
-  };
-}
-
 export class StarLayer {
   readonly batch: SpriteBatch;
   private filled = 0;
 
   constructor(capacity: number, depth: DepthMode) {
-    this.batch = new SpriteBatch(capacity, depth, { dynamic: false, name: 'stars', sky: true });
+    this.batch = new SpriteBatch(capacity, depth, {
+      dynamic: false,
+      name: 'stars',
+      sky: true,
+      magnitudes: true,
+      mask: 'keep',
+    });
     this.batch.count = 0;
     this.batch.mesh.renderOrder = -10;
+  }
+
+  /** Draw the stars this many magnitudes fainter than they are (≥ 0). */
+  set magnitudeShift(dm: number) {
+    this.batch.magnitudeShift.value = dm;
   }
 
   add(stars: readonly StarRecord[]): void {
@@ -118,11 +122,10 @@ export class StarLayer {
       positions[3 * i + 1] = v.y;
       positions[3 * i + 2] = v.z;
       const [r, g, b] = bvToRgb(s.bv);
-      const { gain, radiusPx } = pointStyle(s.vmag);
-      styles[4 * i] = r * gain;
-      styles[4 * i + 1] = g * gain;
-      styles[4 * i + 2] = b * gain;
-      styles[4 * i + 3] = radiusPx;
+      styles[4 * i] = r;
+      styles[4 * i + 1] = g;
+      styles[4 * i + 2] = b;
+      styles[4 * i + 3] = s.vmag;
     }
     this.batch.count = this.filled;
     this.batch.markDirty();

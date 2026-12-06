@@ -1,0 +1,292 @@
+/**
+ * HDR output and automatic exposure (ADR-0010).
+ *
+ * The scene is drawn into a half-float target, 4× multisampled, in display units: physical
+ * shaders write relative luminance × the frame's exposure (hdr.ts), overlays their display
+ * values. One full-screen pass then tone-maps it (ACES), encodes sRGB, adds a static
+ * triangular dither of ±1 code value (the dark gradients of skies and night sides band in
+ * 8 bits without it) and writes alpha 1 to the canvas.
+ *
+ * Metering. Every few frames a 128 × 64 pass averages the frame's luminance into blocks of
+ * 4 × 4 bilinear taps, and the result is read back without stalling (it arrives a frame or
+ * two later). Taps on the Sun's disk, found by direction (within its angular radius plus two
+ * pixels), are counted apart as its coverage; taps on non-physical pixels (alpha 0: empty
+ * sky, stars, orbit lines, markers) count as dark. sim/exposure.ts turns blocks and Sun
+ * coverage into a target exposure, which the exposure follows with the eye's asymmetric
+ * time constants. A fourth channel counts Sun-bright taps the direction test missed: zero
+ * unless the geometry is wrong (checked by the e2e tests). It can only tell while the Sun is
+ * exposed below the half-float clamp; at the exposure of a dark sky every sunlit planet
+ * reaches the clamp too, and the count is reported as unknown (NaN).
+ */
+
+import {
+  ACESFilmicToneMapping,
+  FloatType,
+  NoToneMapping,
+  type PerspectiveCamera,
+  RenderTarget,
+  type Scene,
+  SRGBColorSpace,
+  type ToneMapping,
+  Vector2,
+  Vector3,
+} from 'three';
+import { NodeMaterial, QuadMesh, RenderPipeline, type WebGPURenderer } from 'three/webgpu';
+import {
+  clamp,
+  dot,
+  float,
+  Fn,
+  hash,
+  normalize,
+  pass,
+  renderOutput,
+  screenCoordinate,
+  step,
+  texture,
+  uniform,
+  uv,
+  vec2,
+  vec3,
+  vec4,
+} from 'three/tsl';
+import { adapt, meter } from '@/sim/exposure';
+import { exposure, HDR_MAX } from './hdr';
+
+/** Meter grid (blocks across, down) and taps per block side. */
+export const METER_W = 128;
+export const METER_H = 64;
+const TAPS = 4;
+/** Meter every this many frames (a readback must also have returned). */
+const METER_EVERY = 4;
+/** Taps brighter than this (relative luminance) are the Sun's: its limb is above 10⁴. */
+const SUN_TAP_MIN = 1e3;
+/** The Sun's disk is widened by this many device pixels for the meter (its antialiased edge). */
+const SUN_MARGIN_PX = 2;
+/** Rec. 709 luminance weights (linear sRGB). */
+const LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+export interface ExposureState {
+  /** Exposure of the frame last drawn. */
+  exposure: number;
+  /** What the meter last asked for. */
+  target: number;
+  /** Resting exposure for a dark frame, for the current view (sim/exposure.ts). */
+  eDark: number;
+  /** Log-mean luminance of the metered region, and its share of the frame. */
+  key: number;
+  coverage: number;
+  /** Share of the frame on the Sun's disk. */
+  sunCoverage: number;
+  /**
+   * Share of the frame that is Sun-bright but outside the disk test: 0 unless the geometry
+   * is wrong. NaN when the exposure is too high to tell the Sun from a sunlit planet.
+   */
+  sunMissed: number;
+  /** Meter readings so far. */
+  meterings: number;
+  /** The last reading's blocks (relative luminance, row by row, as read back), for tests. */
+  blocks: Float64Array | null;
+}
+
+export class HdrOutput {
+  /** Exposure held fixed (tests, debugging), or null for automatic. */
+  fixedExposure: number | null = null;
+  readonly state: ExposureState = {
+    exposure: 1,
+    target: 1,
+    eDark: 1,
+    key: 0,
+    coverage: 0,
+    sunCoverage: 0,
+    sunMissed: 0,
+    meterings: 0,
+    blocks: null,
+  };
+
+  private readonly scenePass;
+  private readonly pipeline: RenderPipeline;
+  private readonly meterTarget: RenderTarget;
+  private readonly meterQuad: QuadMesh;
+  private readonly meterMaterial: NodeMaterial;
+  private readonly sunView = uniform(new Vector3(0, 0, 1));
+  private readonly sunCos = uniform(2);
+  private readonly tanHalf = uniform(new Vector2(1, 1));
+  private readonly ditherAmount = uniform(1);
+  private toneMapping: ToneMapping = ACESFilmicToneMapping;
+  private pending = false;
+  private frames = 0;
+  private lastTime = -1;
+  private disposed = false;
+
+  constructor(
+    private readonly renderer: WebGPURenderer,
+    scene: Scene,
+    private readonly camera: PerspectiveCamera,
+  ) {
+    this.scenePass = pass(scene, camera, { samples: 4 });
+    this.pipeline = new RenderPipeline(renderer);
+    this.pipeline.outputColorTransform = false;
+    this.buildOutput();
+
+    this.meterTarget = new RenderTarget(METER_W, METER_H, { type: FloatType, depthBuffer: false });
+    // Sample the pass's texture directly: using the pass node here would draw the scene again.
+    const frame = texture(this.scenePass.renderTarget.texture);
+    const material = new NodeMaterial();
+    material.fragmentNode = Fn(() => {
+      const lum = float(0).toVar();
+      const sun = float(0).toVar();
+      const missed = float(0).toVar();
+      const bright = exposure.mul(SUN_TAP_MIN);
+      for (let j = 0; j < TAPS; j++) {
+        for (let i = 0; i < TAPS; i++) {
+          const tap = uv().add(
+            vec2(((i + 0.5) / TAPS - 0.5) / METER_W, ((j + 0.5) / TAPS - 0.5) / METER_H),
+          );
+          const c = frame.sample(tap);
+          // uv runs from the top-left corner of the screen.
+          const ndc = vec2(tap.x.mul(2).sub(1), float(1).sub(tap.y.mul(2)));
+          const dir = normalize(vec3(ndc.mul(this.tanHalf), -1));
+          const onSun = step(this.sunCos, dot(dir, this.sunView));
+          const y = dot(c.rgb, LUMA);
+          const physical = clamp(c.a.mul(10), 0, 1);
+          lum.addAssign(y.mul(physical).mul(float(1).sub(onSun)));
+          sun.addAssign(onSun);
+          missed.addAssign(step(bright, y).mul(physical).mul(float(1).sub(onSun)));
+        }
+      }
+      const n = TAPS * TAPS;
+      return vec4(lum.div(n), sun.div(n), 0, missed.div(n));
+    })();
+    this.meterMaterial = material;
+    this.meterQuad = new QuadMesh(material);
+  }
+
+  /** Tone mapping on (ACES) or off (display values clamped: for comparisons with twins). */
+  set toneMapped(on: boolean) {
+    const t = on ? ACESFilmicToneMapping : NoToneMapping;
+    if (t === this.toneMapping) return;
+    this.toneMapping = t;
+    this.buildOutput();
+  }
+
+  /** Dither the output (off for pixel comparisons). */
+  set dither(on: boolean) {
+    this.ditherAmount.value = on ? 1 : 0;
+  }
+
+  /**
+   * Start a frame: move the exposure towards the meter's target and set it for the
+   * shaders. `eDark` is the dark-sky exposure for the current view. Returns the exposure.
+   */
+  beginFrame(eDark: number): number {
+    const now = performance.now();
+    const dt = this.lastTime < 0 ? 0 : Math.min((now - this.lastTime) / 1000, 1);
+    this.lastTime = now;
+    const s = this.state;
+    s.eDark = eDark;
+    if (this.fixedExposure !== null) {
+      s.exposure = this.fixedExposure;
+    } else {
+      // Until the first reading, rest at the dark-sky value's cap.
+      const target = s.meterings > 0 ? Math.min(s.target, eDark) : Math.min(1, eDark);
+      s.exposure = adapt(s.exposure, target, dt);
+    }
+    exposure.value = s.exposure;
+    return s.exposure;
+  }
+
+  /**
+   * Where the Sun's disk is, for the meter: unit direction in view space (camera looking
+   * down −z) and angular radius, or null when there is no Sun.
+   */
+  setSun(viewDir: Vector3 | null, angularRadius: number): void {
+    if (!viewDir || !(angularRadius >= 0)) {
+      this.sunCos.value = 2;
+      return;
+    }
+    this.sunView.value.copy(viewDir);
+    const size = new Vector2();
+    this.renderer.getDrawingBufferSize(size);
+    const pixel = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(size.y, 1);
+    this.sunCos.value = Math.cos(Math.min(angularRadius + SUN_MARGIN_PX * pixel, Math.PI));
+  }
+
+  render(): void {
+    this.pipeline.render();
+    if (this.fixedExposure === null && !this.pending && ++this.frames % METER_EVERY === 0) {
+      this.measure();
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.pipeline.dispose();
+    this.meterTarget.dispose();
+    this.meterMaterial.dispose();
+  }
+
+  private buildOutput(): void {
+    // Alpha is the meter's mask, not coverage: tone-map the colour alone (renderOutput
+    // would otherwise un-premultiply by it, blacking out every overlay on empty sky).
+    const color = vec4(this.scenePass.getTextureNode('output').rgb, 1);
+    const mapped = renderOutput(color, this.toneMapping, SRGBColorSpace);
+    // Triangular noise of ±1 code value, fixed per pixel (a static pattern does not shimmer).
+    const px = screenCoordinate.xy.floor();
+    const seed = px.x.add(px.y.mul(8192));
+    const noise = hash(seed)
+      .add(hash(seed.add(1 << 26)))
+      .sub(1);
+    const dither = noise.mul(this.ditherAmount).div(255);
+    this.pipeline.outputNode = vec4(mapped.rgb.add(vec3(dither)), 1);
+    this.pipeline.needsUpdate = true;
+  }
+
+  private measure(): void {
+    const r = this.renderer;
+    const cam = this.camera;
+    this.tanHalf.value.set(
+      Math.tan((cam.fov * Math.PI) / 360) * cam.aspect,
+      Math.tan((cam.fov * Math.PI) / 360),
+    );
+    const previous = r.getRenderTarget();
+    r.setRenderTarget(this.meterTarget);
+    this.meterQuad.render(r);
+    r.setRenderTarget(previous);
+    const e = this.state.exposure;
+    const eDark = this.state.eDark;
+    this.pending = true;
+    r.readRenderTargetPixelsAsync(this.meterTarget, 0, 0, METER_W, METER_H).then(
+      (buf) => {
+        this.pending = false;
+        if (!this.disposed) this.read(buf as Float32Array, e, eDark);
+      },
+      () => {
+        this.pending = false;
+      },
+    );
+  }
+
+  private read(buf: Float32Array, e: number, eDark: number): void {
+    const n = METER_W * METER_H;
+    const blocks = new Float64Array(n);
+    let sun = 0;
+    let missed = 0;
+    for (let i = 0; i < n; i++) {
+      blocks[i] = buf[4 * i]! / e;
+      sun += buf[4 * i + 1]!;
+      missed += buf[4 * i + 3]!;
+    }
+    const m = meter(blocks, METER_W, sun / n, eDark);
+    const s = this.state;
+    s.target = m.target;
+    s.key = m.key;
+    s.coverage = m.coverage;
+    s.sunCoverage = sun / n;
+    s.sunMissed = e * SUN_TAP_MIN <= HDR_MAX / 2 ? missed / n : NaN;
+    s.blocks = blocks;
+    // The first reading is taken at once: no fade-in on start.
+    if (s.meterings === 0 && this.fixedExposure === null) s.exposure = m.target;
+    s.meterings++;
+  }
+}

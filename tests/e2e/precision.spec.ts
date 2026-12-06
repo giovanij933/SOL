@@ -15,6 +15,7 @@ import {
   expectNoProblems,
   horizonRow,
   openApp,
+  settleExposure,
   standOnSurface,
   waitFrames,
 } from './helpers';
@@ -112,7 +113,9 @@ for (const depth of ['reversed-z', 'logarithmic'] as const) {
       await page.evaluate(() =>
         window.__orrery!.camera.setView({ altitudeKm: 1.496e10, elDeg: 30, azDeg: -100 }),
       );
-      await waitFrames(page, 8);
+      // Coming from Earth, the exposure brightens the stars for a second or two: let it.
+      await settleExposure(page);
+      await waitFrames(page, 4);
       const region = { x: 200, y: 150, w: 800, h: 500 };
       const frames = [];
       for (let i = 0; i < 3; i++) {

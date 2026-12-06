@@ -6,7 +6,8 @@
         {
           "file": "ariel-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.07596
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Uranus - Ariel.jpg)",
@@ -21,7 +22,8 @@
         {
           "file": "callisto-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.27729
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Jupiter - Callisto.jpg)",
@@ -36,7 +38,8 @@
         {
           "file": "charon-720.jpg",
           "width": 720,
-          "height": 360
+          "height": 360,
+          "meanLuminance": 0.19895
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Pluto - Charon.jpg)",
@@ -51,7 +54,8 @@
         {
           "file": "deimos-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.25958
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Mars - Deimos.jpg)",
@@ -66,7 +70,8 @@
         {
           "file": "dione-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.39399
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Saturn - Dione.jpg)",
@@ -81,17 +86,20 @@
         {
           "file": "earth-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.11856
         },
         {
           "file": "earth-2048.jpg",
           "width": 2048,
-          "height": 1024
+          "height": 1024,
+          "meanLuminance": 0.1188
         },
         {
           "file": "earth-4096.jpg",
           "width": 4096,
-          "height": 2048
+          "height": 2048,
+          "meanLuminance": 0.11906
         }
       ],
       "source": "solarsystemscope.com/textures (8k_earth_daymap.jpg)",
@@ -128,12 +136,14 @@
         {
           "file": "earth-night-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.0035
         },
         {
           "file": "earth-night-2048.jpg",
           "width": 2048,
-          "height": 1024
+          "height": 1024,
+          "meanLuminance": 0.00397
         }
       ],
       "source": "solarsystemscope.com/textures (8k_earth_nightmap.jpg)",
@@ -165,7 +175,8 @@
         {
           "file": "enceladus-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.71475
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Saturn - Enceladus.jpg)",
@@ -180,7 +191,8 @@
         {
           "file": "europa-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.44435
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Jupiter - Europa.jpg)",
@@ -195,7 +207,8 @@
         {
           "file": "ganymede-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.37316
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Jupiter - Ganymede.jpg)",
@@ -210,7 +223,8 @@
         {
           "file": "iapetus-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.2754
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Saturn - Iapetus.jpg)",
@@ -225,7 +239,8 @@
         {
           "file": "io-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.37247
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Jupiter - Io (A).jpg)",
@@ -240,12 +255,14 @@
         {
           "file": "jupiter-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.40891
         },
         {
           "file": "jupiter-2048.jpg",
           "width": 2048,
-          "height": 1024
+          "height": 1024,
+          "meanLuminance": 0.40905
         }
       ],
       "source": "solarsystemscope.com/textures (8k_jupiter.jpg)",
@@ -260,12 +277,14 @@
         {
           "file": "mars-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.18229
         },
         {
           "file": "mars-2048.jpg",
           "width": 2048,
-          "height": 1024
+          "height": 1024,
+          "meanLuminance": 0.18218
         }
       ],
       "source": "solarsystemscope.com/textures (8k_mars.jpg)",
@@ -280,12 +299,14 @@
         {
           "file": "mercury-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.22936
         },
         {
           "file": "mercury-2048.jpg",
           "width": 2048,
-          "height": 1024
+          "height": 1024,
+          "meanLuminance": 0.2299
         }
       ],
       "source": "solarsystemscope.com/textures (8k_mercury.jpg)",
@@ -300,7 +321,8 @@
         {
           "file": "mimas-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.53724
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Saturn - Mimas.jpg)",
@@ -315,7 +337,8 @@
         {
           "file": "miranda-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.08948
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Uranus - Miranda.jpg)",
@@ -330,12 +353,14 @@
         {
           "file": "moon-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.31386
         },
         {
           "file": "moon-2048.jpg",
           "width": 2048,
-          "height": 1024
+          "height": 1024,
+          "meanLuminance": 0.31529
         }
       ],
       "source": "solarsystemscope.com/textures (8k_moon.jpg)",
@@ -350,7 +375,8 @@
         {
           "file": "neptune-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.12281
         }
       ],
       "source": "solarsystemscope.com/textures (2k_neptune.jpg)",
@@ -365,7 +391,8 @@
         {
           "file": "oberon-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.07538
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Uranus - Oberon.jpg)",
@@ -380,7 +407,8 @@
         {
           "file": "phobos-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.19667
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Mars - Phobos.jpg)",
@@ -395,7 +423,8 @@
         {
           "file": "pluto-720.jpg",
           "width": 720,
-          "height": 360
+          "height": 360,
+          "meanLuminance": 0.43278
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Pluto.jpg)",
@@ -410,7 +439,8 @@
         {
           "file": "rhea-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.55537
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Saturn - Rhea.jpg)",
@@ -425,12 +455,14 @@
         {
           "file": "saturn-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.61418
         },
         {
           "file": "saturn-2048.jpg",
           "width": 2048,
-          "height": 1024
+          "height": 1024,
+          "meanLuminance": 0.61418
         }
       ],
       "source": "solarsystemscope.com/textures (8k_saturn.jpg)",
@@ -514,7 +546,8 @@
         {
           "file": "sun-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.35945
         }
       ],
       "source": "solarsystemscope.com/textures (8k_sun.jpg)",
@@ -529,7 +562,8 @@
         {
           "file": "tethys-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.54035
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Saturn - Tethys.jpg)",
@@ -544,7 +578,8 @@
         {
           "file": "titan-720.jpg",
           "width": 720,
-          "height": 360
+          "height": 360,
+          "meanLuminance": 0.29034
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Saturn - Titan.jpg)",
@@ -559,7 +594,8 @@
         {
           "file": "titania-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.11535
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Uranus - Titania.jpg)",
@@ -574,7 +610,8 @@
         {
           "file": "triton-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.05739
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Neptune - Triton.jpg)",
@@ -589,7 +626,8 @@
         {
           "file": "umbriel-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.10953
         }
       ],
       "source": "nasa3d.arc.nasa.gov (Uranus - Umbriel.jpg)",
@@ -604,7 +642,8 @@
         {
           "file": "uranus-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.56418
         }
       ],
       "source": "solarsystemscope.com/textures (2k_uranus.jpg)",
@@ -619,7 +658,8 @@
         {
           "file": "venus-atmosphere-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.55611
         }
       ],
       "source": "solarsystemscope.com/textures (4k_venus_atmosphere.jpg)",
@@ -634,7 +674,8 @@
         {
           "file": "venus-surface-1024.jpg",
           "width": 1024,
-          "height": 512
+          "height": 512,
+          "meanLuminance": 0.26602
         }
       ],
       "source": "solarsystemscope.com/textures (8k_venus_surface.jpg)",

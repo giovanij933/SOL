@@ -9,11 +9,15 @@
  *   node material; the ray-traced bodies write their own, see bodyMaterial.ts).
  * Either way the far plane is effectively infinite and relative depth precision is ~10⁻⁷
  * from 1 mm to 10¹⁵ km, so nothing z-fights from a metre above a surface to 100 AU.
+ *
+ * Frames go through `HdrOutput` (postprocess.ts): a half-float, multisampled scene pass,
+ * tone mapping and automatic exposure.
  */
 
-import { ACESFilmicToneMapping, NoToneMapping, PerspectiveCamera, Scene } from 'three';
+import { PerspectiveCamera, Scene } from 'three';
 import { WebGPURenderer } from 'three/webgpu';
 import type { RendererInfo } from '@/sim/store';
+import { HdrOutput } from './postprocess';
 
 /** Depth range of the projection (km). Far must stay finite: three's reversed projection
  * divides by (far − near). */
@@ -34,12 +38,15 @@ export class Engine {
   private pixelRatio = 1;
   /** Fraction of the device pixel ratio actually rendered (dynamic resolution, M4). */
   resolutionScale = 1;
+  /** Scene pass, tone mapping and exposure. */
+  readonly hdr: HdrOutput;
 
   private constructor(
     readonly renderer: WebGPURenderer,
     readonly canvas: HTMLCanvasElement,
     readonly info: RendererInfo,
   ) {
+    this.hdr = new HdrOutput(renderer, this.scene, this.camera);
     this.camera.matrixAutoUpdate = true;
     this.scene.matrixWorldAutoUpdate = true;
     // A lost GPU device (driver reset, GPU process crash, a phone reclaiming memory in the
@@ -116,12 +123,12 @@ export class Engine {
   }
 
   set toneMapped(on: boolean) {
-    this.renderer.toneMapping = on ? ACESFilmicToneMapping : NoToneMapping;
+    this.hdr.toneMapped = on;
   }
 
   render(): void {
     if (this.lost) return;
-    this.renderer.render(this.scene, this.camera);
+    this.hdr.render();
   }
 
   setAnimationLoop(fn: ((time: number) => void) | null): void {
@@ -134,6 +141,7 @@ export class Engine {
     this.setAnimationLoop(null);
     this.canvas.remove();
     try {
+      this.hdr.dispose();
       await this.renderer.dispose();
     } catch {
       // A lost device has nothing left to free.
@@ -152,17 +160,18 @@ async function makeRenderer(
   const renderer = new WebGPURenderer({
     canvas,
     // Opaque where the backend honours it (WebGPU); WebGL 2 always makes a transparent
-    // canvas, so the frame's alpha is also filled with 1 at the end (alphaFill.ts).
+    // canvas, so the output pass writes alpha 1 (postprocess.ts).
     alpha: false,
-    antialias: true,
+    // The scene pass is multisampled itself; the canvas only receives the output pass.
+    antialias: false,
     forceWebGL: o.forceWebGL,
     reversedDepthBuffer: o.reversed,
     logarithmicDepthBuffer: !o.reversed,
     powerPreference: 'high-performance',
   });
   await renderer.init();
-  renderer.setClearColor(0x000000, 1);
-  renderer.toneMapping = ACESFilmicToneMapping;
+  // Alpha 0: the scene pass's alpha marks physical pixels for the meter (hdr.ts).
+  renderer.setClearColor(0x000000, 0);
   return { renderer, canvas };
 }
 

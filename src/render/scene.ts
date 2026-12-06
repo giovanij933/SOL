@@ -1,23 +1,24 @@
 /**
  * SceneRenderer: owns the render layers and runs one frame from the simulation's state.
  *
- * Order per frame: body points (photometry, disk sizes) → bodies, rings and atmospheres
- * (ray-traced) → orbits → labels (DOM) → camera matrices → draw. Everything positional is camera-relative.
+ * Order per frame: exposure (postprocess.ts) → body points (photometry, disk sizes) →
+ * bodies, rings and atmospheres (ray-traced) → orbits → labels (DOM) → camera matrices →
+ * the Sun's place for the meter → draw. Everything positional is camera-relative.
  */
 
-import type { Mesh } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import type { CameraPose } from '@/sim/camera';
 import type { OrbitSampler } from '@/sim/orbits';
 import type { ScaleModel } from '@/sim/scale';
 import type { Settings } from '@/sim/store';
 import type { World } from '@/sim/world';
 import type { Instant } from '@/core/time';
-import { createAlphaFill } from './alphaFill';
+import { darkExposure, pointMagnitudeShift } from '@/sim/exposure';
 import { AtmosphereLayer } from './atmosphere';
 import { BodyLayer } from './bodies';
 import { BodyPointLayer } from './bodyPoints';
 import type { Engine } from './engine';
-import { cameraQuaternion } from './frame';
+import { cameraQuaternion, icrfToRender } from './frame';
 import { LabelLayer } from './labels';
 import { OrbitLayer } from './orbits';
 import { RingLayer } from './rings';
@@ -46,8 +47,9 @@ export class SceneRenderer {
   readonly stars: StarLayer;
   readonly labels: LabelLayer;
   readonly textures: TextureStore;
-  private readonly alphaFill: Mesh = createAlphaFill();
   private cssHeight = 1;
+  private readonly sunView = new Vector3();
+  private readonly inverseView = new Quaternion();
 
   private constructor(
     private readonly d: SceneDeps,
@@ -70,7 +72,6 @@ export class SceneRenderer {
       this.rings.group,
       this.orbits.group,
       this.points.batch.mesh,
-      this.alphaFill,
     );
   }
 
@@ -103,7 +104,11 @@ export class SceneRenderer {
 
   frame(pose: CameraPose, instant: Instant, settings: Settings, focusId: string): void {
     const { engine, world, scale } = this.d;
-    this.points.update(pose, this.cssHeight);
+    // Exposure first: it decides how faint the point sources are drawn.
+    const eDark = darkExposure(pose.fovY, this.cssHeight);
+    const shift = pointMagnitudeShift(engine.hdr.beginFrame(eDark), eDark);
+    this.stars.magnitudeShift = shift;
+    this.points.update(pose, this.cssHeight, shift);
     this.bodies.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
     this.rings.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
     this.atmospheres.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
@@ -138,7 +143,34 @@ export class SceneRenderer {
     cam.near = Math.min(Math.max(0.5 * Math.max(nearest, 0), NEAR_MIN_KM), 1e6);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
+    this.placeSun(pose);
     engine.render();
+  }
+
+  /** The Sun's displayed disk in view space, for the meter (postprocess.ts). */
+  private placeSun(pose: CameraPose): void {
+    const { engine, world, scale } = this.d;
+    const sun = world.has('sun') ? world.get('sun') : null;
+    if (!sun || !sun.available) {
+      engine.hdr.setSun(null, NaN);
+      return;
+    }
+    const o = 3 * sun.index;
+    const rel = [
+      scale.displayPos[o]! - pose.position[0],
+      scale.displayPos[o + 1]! - pose.position[1],
+      scale.displayPos[o + 2]! - pose.position[2],
+    ];
+    const dist = Math.hypot(rel[0]!, rel[1]!, rel[2]!);
+    const R = scale.displayRadius(sun.index);
+    if (!(dist > R)) {
+      // Inside the Sun: it is everywhere.
+      engine.hdr.setSun(this.sunView.set(0, 0, -1), Math.PI);
+      return;
+    }
+    icrfToRender(rel, this.sunView).normalize();
+    this.sunView.applyQuaternion(this.inverseView.copy(engine.camera.quaternion).invert());
+    engine.hdr.setSun(this.sunView, Math.asin(R / dist));
   }
 
   pick(x: number, y: number): string | null {
@@ -157,7 +189,6 @@ export class SceneRenderer {
       this.rings.group,
       this.orbits.group,
       this.points.batch.mesh,
-      this.alphaFill,
     );
     this.labels.dispose();
     this.textures.dispose();

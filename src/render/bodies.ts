@@ -9,13 +9,15 @@
 import { BoxGeometry, Color, Group, Mesh } from 'three';
 import { IDENTITY, type Mat3 } from '@/core/math/mat3';
 import type { CameraPose } from '@/sim/camera';
+import { SUN_CENTRE_LUMINANCE } from '@/sim/exposure';
+import { lambertAlbedo } from '@/sim/photometry';
 import type { ScaleModel } from '@/sim/scale';
 import type { BodyRuntime, World } from '@/sim/world';
 import { atmosphereOf, ScaledAtmosphere } from './atmosphere';
 import { setAtmosphere } from './atmosphereOptics';
 import { createBodyMaterial, type BodyMaterial, type DepthMode } from './bodyMaterial';
 import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
-import { sunFromBody } from './sunlight';
+import { sunFromBody, sunlightOn } from './sunlight';
 import type { TextureStore } from './textures';
 
 interface BodyItem {
@@ -33,10 +35,18 @@ interface BodyItem {
   readonly extraKeys: readonly string[];
   /** Height of the cloud deck (km), if it has one. */
   readonly cloudAltitudeKm: number | null;
+  /** Self-luminous (the Sun). */
+  readonly emissive: boolean;
 }
 
 /** Bodies smaller than this (disk radius, device px) are drawn without a texture. */
 const MIN_TEXTURED_RADIUS_PX = 4;
+/**
+ * Below this disk radius (device px) a body is drawn only as a point (bodyPoints.ts): the
+ * edge antialiasing assumes a disk at least a pixel across, and on a smaller one would draw
+ * a pixel at full surface brightness, far more light than the body sends.
+ */
+const MIN_DRAWN_RADIUS_PX = 1;
 
 /** Proxy box margin: the box must enclose the ellipsoid with room for float32 rounding. */
 const BOX_MARGIN = 1.01;
@@ -81,7 +91,25 @@ export class BodyLayer {
         ocean: !!ocean,
         clouds: !!clouds,
       });
+      // Brightness: a Lambert sphere of the catalogue's geometric albedo, so the disk
+      // carries the light the body's magnitude says (sim/photometry.ts). Earth's surface
+      // map is used as it is: clouds and air add to it, and its albedo is their sum.
+      const lambert =
+        !emissive && !clouds && render.albedo !== undefined ? lambertAlbedo(render.albedo) : null;
       mat.uniforms.color.value = new Color(render.color);
+      if (lambert !== null) {
+        const c = mat.uniforms.color.value;
+        const y = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+        if (y > 0) c.multiplyScalar(lambert / y);
+      }
+      if (emissive) {
+        // The emission's colour at unit luminance; its brightness: the photosphere's
+        // centre luminance (the map only adds a pattern about its mean).
+        const tint = new Color(render.color);
+        const y = 0.2126 * tint.r + 0.7152 * tint.g + 0.0722 * tint.b;
+        mat.uniforms.tint.value = tint.multiplyScalar(1 / y);
+        mat.uniforms.light.value = SUN_CENTRE_LUMINANCE;
+      }
       const mesh = new Mesh(box, mat.material);
       mesh.name = rt.id;
       mesh.matrixAutoUpdate = true;
@@ -114,15 +142,20 @@ export class BodyLayer {
           : null,
         extraKeys,
         cloudAltitudeKm: clouds ? clouds.altitudeKm.value : null,
+        emissive,
       });
       if (ringRadiiKm && render.rings) {
         textures.subscribe(render.rings.texture, (t) => mat.setRingMap(t));
       }
       if (key) {
-        // With a texture, the catalogue colour no longer tints the surface.
-        textures.subscribe(key, (t) => {
+        // With a texture, the catalogue colour no longer tints the surface; the map's mean
+        // brightness (of the file shown: resampling shifts it slightly) is scaled to the
+        // body's albedo.
+        textures.subscribe(key, (t, width) => {
+          const mean = textures.meanLuminance(key, width);
           mat.setMap(t);
-          mat.uniforms.color.value.setRGB(1, 1, 1);
+          mat.uniforms.color.value.setScalar(lambert !== null && mean ? lambert / mean : 1);
+          if (emissive && mean) mat.uniforms.emissionScale.value = 1 / mean;
         });
       }
     }
@@ -144,14 +177,14 @@ export class BodyLayer {
     const sun = this.sunIndex >= 0 ? this.world.bodies[this.sunIndex]! : null;
     for (const item of this.items) {
       const { rt, mesh, mat } = item;
-      if (!rt.available) {
+      const i = rt.index;
+      const rPx = diskPx[i]! * pixelRatio;
+      if (!rt.available || !(rPx >= MIN_DRAWN_RADIUS_PX)) {
         mesh.visible = false;
         continue;
       }
       mesh.visible = true;
-      const i = rt.index;
       if (item.textureKey) {
-        const rPx = diskPx[i]! * pixelRatio;
         // One texel per pixel at the disk centre: the visible half-circumference (π r) maps
         // to half the texture width.
         if (rPx >= MIN_TEXTURED_RADIUS_PX) {
@@ -191,8 +224,9 @@ export class BodyLayer {
         u.ringInner.value = item.ringRadiiKm[0] * S;
         u.ringOuter.value = item.ringRadiiKm[1] * S;
       }
-      // Lighting uses true (unscaled) positions: phase angles are physical.
+      // Lighting uses true (unscaled) positions: phase angles and sunlight are physical.
       const sunRadius = sunFromBody(rt, sun, R, u.sunDir.value);
+      if (!item.emissive) u.light.value = sunlightOn(rt, sun);
       if (item.atmosphere) {
         setAtmosphere(u.atmosphere, item.atmosphere.at(S));
         if (sunRadius >= 0) u.atmosphere.sunAngularRadius.value = sunRadius;

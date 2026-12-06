@@ -22,7 +22,7 @@ import { setAtmosphere } from './atmosphereOptics';
 import { PROXY_DISTANCE_KM } from './bodies';
 import type { DepthMode } from './bodyMaterial';
 import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
-import { sunFromBody } from './sunlight';
+import { sunFromBody, sunlightOn } from './sunlight';
 import type { TextureStore } from './textures';
 
 /** The catalogue's atmosphere as optical coefficients (true size). */
@@ -230,6 +230,7 @@ export class AtmosphereLayer {
       a.invRadii.value.set(1 / ra, 1 / rb, 1 / rc);
       a.sunDir.value.copy(this.sunDir);
       a.sunAngularRadius.value = angularRadius;
+      u.light.value = sunlightOn(rt, this.sun);
     }
   }
 }
