@@ -78,6 +78,7 @@ import {
   sunTransmittance,
 } from './atmosphereOptics';
 import { AMBIENT_IRRADIANCE, type DepthMode } from './bodyMaterial';
+import { createEclipseUniforms, type EclipseUniforms, sunLeft } from './eclipseOptics';
 import { equirectUv, sampleEquirect } from './equirect';
 import { expose } from './hdr';
 
@@ -108,6 +109,8 @@ export interface AtmosphereMaterialUniforms {
   /** The bodies' constant fill light, applied to clouds too. */
   readonly ambient: { value: number };
   readonly atmosphere: AtmosphereUniforms;
+  /** Other bodies whose shadows may fall on the air and the clouds (eclipseOptics.ts). */
+  readonly eclipse: EclipseUniforms;
 }
 
 export interface AtmosphereMaterials {
@@ -146,6 +149,8 @@ export function createAtmosphereMaterials(opts: {
 }): AtmosphereMaterials {
   const atm = createAtmosphereUniforms();
   const n = atm.nodes;
+  const eclipse = createEclipseUniforms();
+  const shade = (p: V3) => sunLeft(eclipse, p);
   const u = {
     viewToBody: uniform(new Matrix3()),
     camBody: uniform(new Vector3(0, 0, 1e5)),
@@ -242,7 +247,7 @@ export function createAtmosphereMaterials(opts: {
     m.colorNode = Fn(() => {
       Discard(valid.not());
       const tc = clamp(tCloud, t0, tEnd);
-      const r = integrateAtmosphere(n, o, d, t0, tEnd, light, [tTangent, tc]);
+      const r = integrateAtmosphere(n, o, d, t0, tEnd, light, [tTangent, tc], shade);
       const atTangent = r.splits[0]!;
       const atCloud = r.splits[1]!;
 
@@ -268,7 +273,9 @@ export function createAtmosphereMaterials(opts: {
           const nc = normalize(pc.mul(u.invCloudRadii).mul(u.invCloudRadii));
           const rc = length(pc);
           const Rc = localRadius(pc, n.invRadii);
-          const sun = sunTransmittance(n, max(rc, Rc), dot(pc, n.sunDir).div(rc), Rc);
+          const sun = sunTransmittance(n, max(rc, Rc), dot(pc, n.sunDir).div(rc), Rc).mul(
+            shade(pc),
+          );
           const lit = sun.mul(max(dot(nc, n.sunDir), 0)).add(u.ambient);
           // From below, a thick deck passes on what it does not reflect, diffusely.
           C = lit.mul(select(below, float(1).sub(u.cloudAlbedo), u.cloudAlbedo));
@@ -292,7 +299,7 @@ export function createAtmosphereMaterials(opts: {
   return {
     multiply: make(false),
     add: make(true),
-    uniforms: { ...u, atmosphere: atm.uniforms },
+    uniforms: { ...u, atmosphere: atm.uniforms, eclipse },
     setCloudMap(map) {
       cloudMap.value = map ?? CLEAR;
     },

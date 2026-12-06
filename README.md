@@ -7,9 +7,10 @@ on the present moment and shows where everything is, to stated and tested tolera
 
 > **Status: milestone 2 of 5 (visual fidelity) in progress.** The simulation, the precision
 > renderer and the explorer work. Saturn has its rings, and Earth its sky, clouds, sun
-> glint and city lights. Light is physical and exposed automatically. Next come the Sun's
-> glare, the other atmospheres and eclipse shadows, then the daily-use features (Today
-> panel, sky mode, events, offline install). See [ROADMAP.md](ROADMAP.md).
+> glint and city lights. Light is physical and exposed automatically, the Sun has its
+> glare, and every body casts eclipse shadows. Next come the asteroid belts and comet
+> tails, then the daily-use features (Today panel, sky mode, events, offline install). See
+> [ROADMAP.md](ROADMAP.md).
 
 ## What it does today
 
@@ -46,6 +47,17 @@ on the present moment and shows where everything is, to stated and tested tolera
     pictures.
   - Stars vanish beside a sunlit planet and in the daytime sky, and fill the night.
   - Tests check the metering against the geometry, and check that no star shows by day.
+- **The Sun's glare**, the light a camera scatters around an overexposed Sun. It dims as
+  a planet covers the Sun, by the part of the limb-darkened disk left in view, and dims
+  and reddens through the air it crosses. Tests photograph it and compare it with the
+  model, which puts its centroid within 0.002 px.
+- **Eclipse shadows** from every body onto every other, with umbra and penumbra: the
+  Moon's on Earth, Earth's on the Moon, the Galilean moons' on Jupiter. They include light
+  time (38 km for the Moon's shadow on Earth) and fall where they really do in either
+  scale. Tests check them against NASA's catalogues: the shadow's axis meets the ground
+  within 11 km of greatest eclipse for the 264 central solar eclipses of 1901–2100 with
+  the Sun at least 20° up. In the browser, Jupiter's shadowed pixels match the exact model
+  to within 1 of 255 levels.
 - **Runs on WebGPU or WebGL 2**, and recovers by itself if the graphics driver resets.
 
 |                                                                    |                                                               |
@@ -56,6 +68,11 @@ on the present moment and shows where everything is, to stated and tested tolera
 ![Saturn at its northern summer solstice in May 2017, with its shadow across the rings](docs/images/saturn.jpg)
 
 ![Earth's limb from 400 km over the South Atlantic, clouds below and the blue band of the atmosphere against space](docs/images/earth-limb.jpg)
+
+|                                                                                                   |                                                                          |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| ![The Moon's shadow on Mexico at greatest eclipse, 8 April 2024](docs/images/eclipse-2024.jpg)    | ![Io's and Europa's shadows on Jupiter](docs/images/jupiter-shadows.jpg) |
+| The total solar eclipse of 8 April 2024 at greatest eclipse, from 7000 km: the umbra over Durango | Io's and Europa's shadows on Jupiter at once, on 22 December 2026        |
 
 ## How accurate
 
@@ -73,6 +90,7 @@ These are the largest errors found; every bound and its justification is in
 | Moons of Saturn, Uranus and Mars             | the published theories (TASS 1.7, GUST86, Lainey 2007), ported to within 1 mm of their original code; not yet checked against Horizons here |
 | Asteroids and comets (two-body orbits)       | 49″ (main belt) to 83″ (Bennu) within a year of the elements' epoch; grows after                                                            |
 | Stars (HYG v4.1, to magnitude 8)             | within 0.5″ of their J2000 places for the fast movers checked, after correcting HYG's right ascensions (up to 15″ off)                      |
+| Eclipses vs NASA's catalogues                | the Moon's shadow axis within 10.9 km of greatest eclipse (264 central solar eclipses); type and magnitude as catalogued                    |
 
 A precision tier built from DE440 itself (≤ 1 m for planets and the Moon) is milestone 5.
 

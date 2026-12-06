@@ -13,14 +13,15 @@ Exit: reviewed screenshots of every hero view.
   (only the Sun has a glare). Rings as occulters of the Sun's glare: they do not dim it
   yet. HDR, automatic exposure, the Sun's glare, stars hidden by a bright sky and
   dithering are done (ADR-0010, PROGRESS.md).
-- Atmospheres for Venus, Mars, Titan and the giants (Earth's is done: PROGRESS.md).
-  Multiple scattering for twilight (ADR-0009).
+- Multiple scattering for twilight (ADR-0009). Earth's atmosphere is done (PROGRESS.md);
+  the other atmospheres are moved past v1 (see Cuts).
 - Faint rings for Jupiter, Uranus and Neptune (narrow and dark; each needs its own radial
   profile). Saturn's rings are done (PROGRESS.md); still to add there: the opposition
   surge, planetshine on the rings and ringshine on the planet's night side.
-- Eclipse and transit shadows (umbra and penumbra) on bodies. The visible fraction of the
-  Sun's disk, limb-darkened, past an ellipsoid and through air, is in
-  `core/optics/eclipse.ts` already (the glare uses it).
+- Total lunar eclipses in copper: sunlight refracted and reddened through Earth's air into
+  the umbra (the eclipsed Moon is black now). Rings as occulters: Saturn's rings shadowing
+  its moons, and the moons' shadows on the rings. Eclipse shadows are done (ADR-0011,
+  PROGRESS.md).
 - Photometric shading for airless bodies (Lommel–Seeliger or lunar-Lambert with an
   opposition surge). Disks are Lambert spheres now, which matches the point photometry for
   the planets but not the H, G phase curves of the Moon-like bodies: at a 10° phase angle
@@ -102,14 +103,17 @@ Exit: P-tier tests within 1 m of DE440.
   terminator are too dark, and the sky just above the horizon darkens slightly where real
   skies stay bright. No ozone (the twilight sky's deep blue) and no refraction yet (sky
   mode in M3 needs it).
-- **Exposure is fixed** until the HDR work: stars show through the daytime sky, and views
-  from the ground are dim. Dark gradients band in 8 bits (no dithering yet).
 - **Clouds are one deck at 5 km** with an illustrative albedo (0.7, provisional); the
   map's coverage scales it. No cloud thickness, no cloud tops in sunrise light.
 - **The sea reflects only the Sun**, not the sky: at grazing angles it stays dark where a
   real ocean turns bright with the reflected sky.
 - **City lights use a display gain**, not a calibrated radiance; the night map is a
   composite image, not a radiometric product.
+- **Eclipse shadows** (ADR-0011): the Moon in Earth's umbra is black, not copper (no
+  refraction through the air); rings neither cast nor receive them; the sky inside the
+  umbra is black where a real one glows at the horizon (single scattering); a body drawn
+  as a point takes the light at its centre; where two occulters overlap in front of the
+  Sun, the overlap counts twice.
 - **Sky cost**: the light pass ray-marches 20 steps per pixel. On the software renderer
   CI uses, a view filled with sky doubles the frame time (2.4 s against 1.2 s at
   1200 × 800); on phones a full-screen sky may need half resolution (M4, measured on
@@ -119,8 +123,16 @@ Exit: P-tier tests within 1 m of DE440.
 
 AR sky mode · spacecraft trajectories · ISS and satellite passes · notifications · tiled
 high-resolution terrain · an n-body sandbox · guided tours and mission replays · WebXR ·
-Gaia-depth star tiles (pipeline script to be provided).
+Gaia-depth star tiles (pipeline script to be provided) · atmospheres for Venus, Mars,
+Titan and the giants (see Cuts).
 
 ## Cuts
 
-None so far.
+- **Atmospheres for Venus, Mars and Titan** (planned for M2) are moved past v1. Venus's
+  and Titan's visible surfaces are their cloud and haze tops, which the albedo-calibrated
+  disks already show (ADR-0010). A single-scattering shell on top would count their light
+  twice. Mars's thin air is mostly dust, and drawing it correctly needs the dust's
+  single-scattering albedo and phase function per colour channel, from data, not guessed.
+  The giants' upper hazes go with them. What is drawn stays right without them, as each
+  disk shows its body's calibrated albedo. What is missing is detail at the limb: Mars's
+  thin dust haze and Titan's detached blue haze layer.

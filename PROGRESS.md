@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M2 Visual fidelity in progress (Saturn's rings, Earth, HDR, the Sun's glare done) · next: atmospheres for Venus, Mars and Titan
+## Status: M2 Visual fidelity in progress (Saturn's rings, Earth, HDR, the Sun's glare, eclipse shadows done) · next: belts, comet tails, label decluttering, then the hero-view review
 
 ### M1 exit criteria
 
@@ -17,9 +17,9 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-06)
 
-- Vitest: 280 tests in 21 files (unit + accuracy + optics twins).
+- Vitest: 295 tests in 23 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 30 tests; ruff and mypy --strict clean.
-- Playwright: 32 tests (26 on WebGL 2, 6 on WebGPU), 8.6 minutes on 2 workers; the two
+- Playwright: 36 tests (29 on WebGL 2, 7 on WebGPU), 11.9 minutes on 2 workers; the two
   1 m-above-Earth precision tests take 2.5 minutes each on the software renderer.
 
 ## Done
@@ -27,7 +27,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 - **Recon** — current stable versions checked (2026-12-05) and recorded in ADR-0001/0004.
   Data sources (61) fetched into `.cache/raw/` (gitignored) via pinned mirrors; manifest in
   `pipeline/src/orrery_pipeline/manifest.py`.
-- **PLAN.md + ADRs 0001–0010**, with implementation notes on 0001, 0002 and 0008.
+- **PLAN.md + ADRs 0001–0011**, with implementation notes on 0001, 0002 and 0008.
 - **Toolchain** — pnpm, Vite 8, TypeScript 6 (strict), ESLint 10 with layer rules, Prettier
   (checked), Vitest 5, Playwright 1.63; Python pipeline with uv, ruff, mypy --strict.
 - **core/** — time scales, ΔT, frames, math. Verified against ERFA.
@@ -134,16 +134,58 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
     phase 160°, the Sun half set behind Earth's limb, the midnight Sun at 66.9° N, Neptune
     and Saturn backlit, the Moon half across the Sun.
 
+- **Eclipse shadows** (`render/eclipseOptics.ts`; which and where in `sim/shadows.ts`;
+  table, twin and occulter test in `core/optics/shadow.ts`; ADR-0011).
+  - Every body's shadow on every other, umbra and penumbra. Each occulter is reduced to
+    two disks per pixel (as for the glare). The visible fraction of the limb-darkened Sun
+    is read from a 257 × 129 half-float table of two ratios, with the kinks on samples and
+    square-root spacing towards equal disks: within 4.4·10⁻⁴ of the exact fraction
+    everywhere (it was 1.7 % at every solar eclipse with a plain parametrisation).
+  - Per frame on the CPU: occulters whose penumbral cone reaches a body (at most four),
+    placed a light time back along their paths (38 km for the Moon's shadow on Earth),
+    in true geometry whatever the display scale. Surfaces, the air's in-scattering and the
+    cloud deck are shadowed; bodies drawn as points are dimmed by the light at their
+    centre.
+  - Accuracy evidence (`tests/accuracy/eclipses.test.ts`, against NASA's catalogues for
+    1901–2100):
+    - 264 central solar eclipses with the Sun at least 20° up: the axis meets the ground
+      within 10.9 km of greatest eclipse (mean 4.6 km; 47 km without light time);
+    - type as catalogued (total, annular, hybrid), the Moon's size against the Sun's
+      within 1.0·10⁻³;
+    - 166 total lunar eclipses with the Moon's centre dark, 118 deep penumbral ones with
+      it partly lit.
+  - Unit evidence: 9 tests in `core/optics/shadow.test.ts` (half-float rounding, texel
+    addressing, the table against the exact fraction over 40,000 random and real cases,
+    Saturn's oblate shadow, the occulter test never dropping a shadowed body) and a
+    regression test for the annulus of an annular eclipse seen from its axis in
+    `eclipse.test.ts` (it read as totality before the limb direction was made
+    perpendicular to the Sun twice).
+  - End-to-end evidence (`tests/e2e/shadows.spec.ts`):
+    - Io's and Europa's shadows on Jupiter (2026-12-22, a double transit). Every pixel
+      with the shadows is predicted from the frame without them and the exact model at
+      the point its ray meets. Worst 1.05 of 255 levels, rms 0.3 where shadowed, the light
+      taken within 1.1·10⁻⁴ of the model's, the centroid within 0.02 px (WebGL 2) and
+      0.04 px (WebGPU).
+    - The 2024-04-08 shadow on Earth, through the air and clouds: its core (under 2 % of
+      the light) 0.5 % larger than the model's and centred 0.13 px (0.6 km) from it. The
+      air over the ground is shadowed along the slanting shadow, which accounts for that.
+      The model's own core sits 0.8 km off the axis, because the ground curves away.
+    - The Moon black in Earth's umbra on 2025-03-14, and its point magnitude +∞ there.
+  - Screenshots reviewed: the 2024 eclipse from 30,000, 14,000, 7000 and 4000 km; the
+    double shadow transit on Jupiter in both scales; the 2025 lunar eclipse in its partial
+    and total phases.
+  - Not done, and why: atmospheres for Venus, Mars and Titan are moved past v1
+    (ROADMAP.md, Cuts).
+
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Atmospheres for Venus, Mars and Titan (catalogue optical depths, the same
-   single-scattering shell as Earth's).
-2. Eclipse shadows (umbra and penumbra) with a core twin.
-3. Belts, comet tails, label decluttering; Milky Way and constellation lines.
-4. Screenshot review of every hero view (Earth, Moon, Saturn, Jupiter, Sun, overview,
+1. Belts (asteroid and Kuiper), comet tails, label decluttering.
+2. Screenshot review of every hero view (Earth, Moon, Saturn, Jupiter, Sun, overview,
    a comet at perihelion, 1 m above a surface): the M2 exit.
+3. Then M3: the Today panel, the events engine, sky mode, location, and the USNO and
+   2024-eclipse-path tests.
 
 ## Environment notes
 

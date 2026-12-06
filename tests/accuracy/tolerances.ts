@@ -134,6 +134,24 @@ export const TOL = {
      */
     tnoBarycentricArcsec: 45,
   },
+  eclipses: {
+    /**
+     * Where the Moon's shadow axis (sim/shadows.ts, light-time corrected) meets the ground
+     * at greatest eclipse vs NASA's point of greatest eclipse, 264 central eclipses
+     * 1901–2100 with the Sun ≥ 20° up, after correcting for the two ΔT. The catalogue
+     * rounds lat/lon to 0.1° (up to 8 km) and our Moon is the B tier's (up to 15 km off
+     * DE441). Measured: 10.9 km max, 4.6 km mean; without the light-time correction 47 km
+     * max, 37 km mean. Tolerance = 1.5 × measured.
+     */
+    greatestEclipseKm: 16,
+    /**
+     * Ratio of the Moon's apparent radius to the Sun's at greatest eclipse vs NASA's
+     * magnitude. Systematic +0.09 %: our lunar radius is the IAU mean (1737.4 km), NASA's
+     * central phases use 0.272281 Earth radii (1736.6 km), and its Sun is 959.63″ at 1 au
+     * (696,000 km) against the IAU's 695,700. Measured: 1.0e-3 max, 8.8e-4 mean.
+     */
+    magnitude: 1.5e-3,
+  },
 } as const;
 
 export { ARCSEC_RAD, MAS_RAD };

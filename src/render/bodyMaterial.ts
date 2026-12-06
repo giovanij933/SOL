@@ -23,8 +23,9 @@
  * I/F times the light uniform (sunlight at the body's distance), for a Lambertian surface lit
  * by the direct Sun plus a faint ambient (AMBIENT_IRRADIANCE). The direct sunlight is dimmed,
  * where the body has them, by the ring shadow (core/optics/rings.ts), by the air it crossed
- * (sunTransmittance, the shader half of core/optics/atmosphere.ts) and by the shadow of the
- * cloud deck (1 − albedo·coverage where the ray to the Sun leaves the deck). Water adds a
+ * (sunTransmittance, the shader half of core/optics/atmosphere.ts), by the shadow of the
+ * cloud deck (1 − albedo·coverage where the ray to the Sun leaves the deck) and by other
+ * bodies' shadows (eclipseOptics.ts, the part of the Sun's disk they hide). Water adds a
  * Cook–Torrance sun glint (core/optics/ocean.ts); the night side adds city lights faded in
  * across the terminator. The air between the surface and the camera, and the clouds
  * themselves, are drawn on top by the atmosphere passes (atmosphereMaterial.ts). The result
@@ -71,6 +72,7 @@ import {
   createAtmosphereUniforms,
   sunTransmittance,
 } from './atmosphereOptics';
+import { createEclipseUniforms, type EclipseUniforms, sunLeft } from './eclipseOptics';
 import { equirectUv, sampleEquirect } from './equirect';
 import { expose } from './hdr';
 import { muClamp, ringTau } from './ringOptics';
@@ -145,6 +147,8 @@ export interface BodyMaterialUniforms {
   /** 1 / the cloud deck's displayed semi-axes, and its albedo (bodies created with `clouds`). */
   readonly invCloudRadii: { value: Vector3 };
   readonly cloudAlbedo: { value: number };
+  /** Other bodies whose shadows may fall on this one (eclipseOptics.ts). */
+  readonly eclipse: EclipseUniforms;
 }
 
 export interface BodyMaterial {
@@ -218,6 +222,7 @@ function glint(n: V3, v: V3, l: V3, m2: Node<'float'>): Node<'float'> {
 
 export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
   const atm = createAtmosphereUniforms();
+  const eclipse = createEclipseUniforms();
   const u = {
     viewToBody: uniform(new Matrix3()),
     camUnit: uniform(new Vector3(0, 0, 3)),
@@ -329,6 +334,8 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
         const cover = sampleEquirect(cloudMapNode, equirectUv(pBody.add(u.sunDir.mul(tOut)))).r;
         direct = direct.mul(float(1).sub(u.cloudAlbedo.mul(cover)));
       }
+      // Other bodies' shadows: the part of the Sun's disk they leave.
+      direct = direct.mul(sunLeft(eclipse, pBody));
       rgb = albedo.mul(direct.mul(max(ndl, 0)).add(u.ambient));
       if (opts.ocean) {
         const water = sampleEquirect(oceanMaskNode, uv).r;
@@ -354,7 +361,7 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
 
   return {
     material,
-    uniforms: { ...u, atmosphere: atm.uniforms },
+    uniforms: { ...u, atmosphere: atm.uniforms, eclipse },
     setMap(map) {
       mapNode.value = map ?? WHITE;
     },

@@ -7,6 +7,22 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added — M2 Visual fidelity (in progress)
 
+- **Eclipse shadows**, umbra and penumbra, from every body onto every other: the Moon's on
+  Earth and Earth's on the Moon, the Galilean moons' on Jupiter and Jupiter's on them,
+  Titan's on Saturn.
+  - The light left is the part of the limb-darkened Sun the occulter leaves in view,
+    oblate planets included. It is read from a table built from the exact formula, and
+    agrees with it to 0.05 %.
+  - Shadows fall where they really do. Light time is included: it moves the Moon's shadow
+    on Earth by 38 km. Readable scale does not move them.
+  - The air and the clouds are shadowed too. A moon drawn as a point dims in its planet's
+    shadow.
+  - Checked against NASA's eclipse catalogues for 1901–2100. The shadow's axis lands within
+    11 km of NASA's point of greatest eclipse for 264 central solar eclipses, 2024-04-08
+    included. Each is total, annular or hybrid as catalogued. The Moon goes dark in every
+    total lunar eclipse.
+  - End-to-end tests photograph Io's and Europa's shadows on Jupiter. Every pixel matches
+    the exact model to within 1 of 255 levels, on WebGL 2 and WebGPU.
 - **The Sun's glare.**
   - The light a camera scatters around an overexposed Sun: a soft halo whose size follows
     how overexposed it is. It reaches a few hundred pixels in deep space and about a

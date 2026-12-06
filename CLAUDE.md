@@ -88,4 +88,9 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
 - Pixel comparisons in e2e tests hold the exposure (`engine.hdr.fixedExposure`) and turn
   the dither off (`engine.hdr.dither = false`). Tests that need the automatic exposure
   wait for it with `settleExposure()` (tests/e2e/helpers.ts): it adapts over about a
-  second, and a frame compared mid-way differs everywhere.
+  second, and a frame compared mid-way differs everywhere. To isolate one effect, compare
+  frames with it and without: `scene.glare.enabled`, `scene.shadows.enabled`.
+- Lighting and shadows use true positions and sizes whatever the display scale
+  (`render/sunlight.ts`, `sim/shadows.ts`): a shaded point is mapped back to true km by
+  1/S. Anything new that depends on where the Sun or another body really is must do the
+  same, or it will move when readable scale magnifies a body.

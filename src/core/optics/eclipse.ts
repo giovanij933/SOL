@@ -132,11 +132,20 @@ export function ellipsoidOcculter(
   const half = Math.hypot(qx / qr + px / pr, qy / qr + py / pr, qz / qr + pz / pr) / 2;
   const separation = 2 * Math.asin(Math.min(half, 1));
   // The stretch across the limb: e, the direction from the Sun towards the occulter's
-  // centre (true space), scaled, without its part along the Sun's scaled direction.
-  const od = observer[0] * sunDir[0] + observer[1] * sunDir[1] + observer[2] * sunDir[2];
-  let ex = -observer[0] + od * sunDir[0];
-  let ey = -observer[1] + od * sunDir[1];
-  let ez = -observer[2] + od * sunDir[2];
+  // centre (true space), scaled, without its part along the Sun's scaled direction. Near
+  // the shadow's axis −o is nearly parallel to the Sun and e is mostly rounding noise; its
+  // part along the Sun is taken out twice, so that it is at least perpendicular to it (for
+  // a sphere any perpendicular direction gives 1; without this an observer on the axis of an
+  // annular eclipse saw the Sun shrunk at random, and no annulus).
+  let ex = -observer[0];
+  let ey = -observer[1];
+  let ez = -observer[2];
+  for (let pass = 0; pass < 2; pass++) {
+    const along = ex * sunDir[0] + ey * sunDir[1] + ez * sunDir[2];
+    ex -= along * sunDir[0];
+    ey -= along * sunDir[1];
+    ez -= along * sunDir[2];
+  }
   const en = Math.hypot(ex, ey, ez);
   let stretch = 1;
   if (en > 0) {

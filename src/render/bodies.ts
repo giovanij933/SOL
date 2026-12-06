@@ -9,6 +9,7 @@
 import { BoxGeometry, Color, Group, Mesh } from 'three';
 import { IDENTITY, type Mat3 } from '@/core/math/mat3';
 import type { CameraPose } from '@/sim/camera';
+import type { ShadowPlan } from '@/sim/shadows';
 import { SUN_CENTRE_LUMINANCE } from '@/sim/exposure';
 import { lambertAlbedo } from '@/sim/photometry';
 import type { ScaleModel } from '@/sim/scale';
@@ -16,6 +17,7 @@ import type { BodyRuntime, World } from '@/sim/world';
 import { atmosphereOf, ScaledAtmosphere } from './atmosphere';
 import { setAtmosphere } from './atmosphereOptics';
 import { createBodyMaterial, type BodyMaterial, type DepthMode } from './bodyMaterial';
+import { setEclipse } from './eclipseOptics';
 import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
 import { sunFromBody, sunlightOn } from './sunlight';
 import type { TextureStore } from './textures';
@@ -69,6 +71,7 @@ export class BodyLayer {
     private readonly scale: ScaleModel,
     depth: DepthMode,
     private readonly textures: TextureStore,
+    private readonly shadows: ShadowPlan,
   ) {
     this.group.name = 'bodies';
     const box = new BoxGeometry(2, 2, 2);
@@ -226,7 +229,10 @@ export class BodyLayer {
       }
       // Lighting uses true (unscaled) positions: phase angles and sunlight are physical.
       const sunRadius = sunFromBody(rt, sun, R, u.sunDir.value);
-      if (!item.emissive) u.light.value = sunlightOn(rt, sun);
+      if (!item.emissive) {
+        u.light.value = sunlightOn(rt, sun);
+        setEclipse(u.eclipse, this.shadows, this.world, rt, S);
+      }
       if (item.atmosphere) {
         setAtmosphere(u.atmosphere, item.atmosphere.at(S));
         if (sunRadius >= 0) u.atmosphere.sunAngularRadius.value = sunRadius;

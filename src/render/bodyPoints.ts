@@ -1,8 +1,10 @@
 /**
  * Bodies as point sources: every body is drawn as a PSF sprite whose brightness follows its
  * apparent magnitude *from the camera*, so far-away planets read like the bright "stars" they
- * are. The sprite fades out once the ray-traced disk is a few pixels across. In explore mode
- * a floor keeps every body findable; the HUD and labels say what is physical.
+ * are. The sprite fades out once the ray-traced disk is a few pixels across. A body in
+ * another's shadow is dimmed by the light reaching its centre (sim/shadows.ts): a moon in
+ * eclipse goes out. In explore mode a floor keeps every body findable; the HUD and labels
+ * say what is physical.
  */
 
 import { Color, Vector3 } from 'three';
@@ -10,6 +12,7 @@ import type { CameraPose } from '@/sim/camera';
 import { pointStyle } from '@/sim/exposure';
 import { apparentMagnitude } from '@/sim/photometry';
 import type { ScaleModel } from '@/sim/scale';
+import type { ShadowPlan } from '@/sim/shadows';
 import type { BodyRuntime, World } from '@/sim/world';
 import type { DepthMode } from './bodyMaterial';
 import { icrfToRender } from './frame';
@@ -22,7 +25,10 @@ export class BodyPointLayer {
   private readonly sun: BodyRuntime | null;
   /** Per-body disk radius in CSS px, for labels and picking. */
   readonly diskPx: Float64Array;
-  /** Per-body apparent magnitude from the camera (NaN when unknown). */
+  /**
+   * Per-body apparent magnitude from the camera, dimmed by any shadow it is in (NaN when
+   * unknown, +∞ when no sunlight reaches it).
+   */
   readonly magnitude: Float64Array;
   private readonly tmp = new Vector3();
 
@@ -30,6 +36,7 @@ export class BodyPointLayer {
     world: World,
     private readonly scale: ScaleModel,
     depth: DepthMode,
+    private readonly shadows: ShadowPlan,
   ) {
     this.bodies = world.bodies.filter((b) => b.renderable);
     this.colors = this.bodies.map((b) => new Color(b.body.render.color));
@@ -69,7 +76,9 @@ export class BodyPointLayer {
       const R = this.scale.displayRadius(i);
       const diskPx = R > 0 && dist > R ? Math.asin(R / dist) * pxPerRad : R > 0 ? 1e9 : 0;
       this.diskPx[i] = diskPx;
-      const m = this.sun ? apparentMagnitude(b, this.sun, cam) : NaN;
+      const light = this.shadows.centreLight[i]!;
+      const m0 = this.sun ? apparentMagnitude(b, this.sun, cam) : NaN;
+      const m = light < 1 ? m0 - 2.5 * Math.log10(light) : m0;
       this.magnitude[i] = m;
       // Fade the point as the disk takes over (fully gone at 4 px radius).
       const fade = 1 - smoothstep(1.2, 4, diskPx);
@@ -80,7 +89,8 @@ export class BodyPointLayer {
       positions[3 * n] = this.tmp.x;
       positions[3 * n + 1] = this.tmp.y;
       positions[3 * n + 2] = this.tmp.z;
-      const style = pointStyle(Number.isFinite(m) ? m : 8, magnitudeShift);
+      // Unknown magnitude: a faint star's style; no sunlight at all: nothing but the floor.
+      const style = pointStyle(Number.isNaN(m) ? 8 : Math.min(m, 99), magnitudeShift);
       const isSun = b === this.sun;
       // Findability floor in explore mode: never fainter than a 4th-magnitude star.
       const gain = Math.max(style.gain, isSun ? 1 : 0.45) * fade;

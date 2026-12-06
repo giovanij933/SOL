@@ -14,10 +14,10 @@ Dependencies point downward only. ESLint enforces the rules marked ✱.
  app/            OrreryApp: wires everything, owns the frame loop, input, telemetry
    │
  ui/             React components (toolbar, info panel, search, time bar, help)
- render/         three.js: engine, ray-traced bodies, rings and atmospheres, sprites, orbits,
-                 stars, labels
+ render/         three.js: engine, ray-traced bodies, rings and atmospheres, eclipse shadows,
+                 sprites, orbits, stars, labels
    │
- sim/            clock, world state, camera, readable scale, orbit sampling, store
+ sim/            clock, world state, camera, readable scale, shadow plan, orbit sampling, store
    │
  catalog/        body data (JSON + zod schema) → ephemeris assembly
  ephemeris/  ✱   providers behind one interface, composite router
@@ -29,21 +29,21 @@ Dependencies point downward only. ESLint enforces the rules marked ✱.
 or `ui/`, so they run unchanged in a Web Worker and in Node tests. No file under `src/`
 (tests aside) may use Node built-ins.
 
-| Path              | What it is                                                                                                                                                                             |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/core/time`   | Two-part Julian dates, calendar, UTC ↔ TAI ↔ TT ↔ TDB, ΔT, `Instant`                                                                                                                   |
-| `src/core/frames` | Precession–nutation (IAU 2006/2000B), sidereal time, ecliptic, topocentric, aberration, IAU rotation models                                                                            |
-| `src/core/math`   | `vec3`, row-major `mat3` (SOFA conventions), angles, root finding, Chebyshev                                                                                                           |
-| `src/core/optics` | Plain-math twins of shaders, tested in Node: rings (`rings.ts`), atmospheric scattering (`atmosphere.ts`), sun glint (`ocean.ts`), the Sun seen past bodies and air (`eclipse.ts`)     |
-| `src/ephemeris`   | `EphemerisProvider` interface, providers (tiers B, M, K), composite router, frames                                                                                                     |
-| `src/catalog`     | `data/*.json` bodies with sources, zod `schema.ts`, `createEphemeris(catalog)`                                                                                                         |
-| `src/sim`         | `clock`, `world` (float64 state of every body), `camera`, `scale` (readable scale), `orbits` (path sampling, in a worker), `store` (zustand)                                           |
-| `src/render`      | `engine` (renderer bootstrap, device loss), `postprocess` + `hdr` (HDR and exposure), `scene` (one frame), body layers, `rings`, `atmosphere`, `orbits`, `stars`, `labels`, `textures` |
-| `src/app`         | `OrreryApp` (frame loop, recovery), `input` (pointer, keys), `telemetry` (DOM writes)                                                                                                  |
-| `src/ui`          | React UI; never re-renders per frame                                                                                                                                                   |
-| `pipeline/`       | Python (uv): fetches raw data, writes tables, fixtures and static data                                                                                                                 |
-| `tests/accuracy`  | Accuracy tests against fixtures, with `tolerances.ts`                                                                                                                                  |
-| `tests/e2e`       | Playwright: precision, placement, controls, device loss, rings and sky against their twins, exposure, WebGPU                                                                           |
+| Path              | What it is                                                                                                                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/core/time`   | Two-part Julian dates, calendar, UTC ↔ TAI ↔ TT ↔ TDB, ΔT, `Instant`                                                                                                                                                                       |
+| `src/core/frames` | Precession–nutation (IAU 2006/2000B), sidereal time, ecliptic, topocentric, aberration, IAU rotation models                                                                                                                                |
+| `src/core/math`   | `vec3`, row-major `mat3` (SOFA conventions), angles, root finding, Chebyshev                                                                                                                                                               |
+| `src/core/optics` | Plain-math twins of shaders, tested in Node: rings (`rings.ts`), atmospheric scattering (`atmosphere.ts`), sun glint (`ocean.ts`), the Sun seen past bodies and air (`eclipse.ts`), eclipse shadows' table and occulter test (`shadow.ts`) |
+| `src/ephemeris`   | `EphemerisProvider` interface, providers (tiers B, M, K), composite router, frames                                                                                                                                                         |
+| `src/catalog`     | `data/*.json` bodies with sources, zod `schema.ts`, `createEphemeris(catalog)`                                                                                                                                                             |
+| `src/sim`         | `clock`, `world` (float64 state of every body), `camera`, `scale` (readable scale), `shadows` (which bodies shadow which, light-time corrected), `orbits` (path sampling, in a worker), `store` (zustand)                                  |
+| `src/render`      | `engine` (renderer bootstrap, device loss), `postprocess` + `hdr` (HDR and exposure), `scene` (one frame), body layers, `rings`, `atmosphere`, `eclipseOptics` (shadows in the shaders), `orbits`, `stars`, `labels`, `textures`           |
+| `src/app`         | `OrreryApp` (frame loop, recovery), `input` (pointer, keys), `telemetry` (DOM writes)                                                                                                                                                      |
+| `src/ui`          | React UI; never re-renders per frame                                                                                                                                                                                                       |
+| `pipeline/`       | Python (uv): fetches raw data, writes tables, fixtures and static data                                                                                                                                                                     |
+| `tests/accuracy`  | Accuracy tests against fixtures, with `tolerances.ts`                                                                                                                                                                                      |
+| `tests/e2e`       | Playwright: precision, placement, controls, device loss, rings, sky and eclipse shadows against their twins, exposure, glare, WebGPU                                                                                                       |
 
 ## One frame
 
@@ -58,8 +58,9 @@ or `ui/`, so they run unchanged in a Web Worker and in Node tests. No file under
    displayed positions `displayPos`.
 4. **Camera** turns its mode (orbit, track, lock), view angles and any flight in progress
    into a float64 pose: position, forward, up, field of view (`sim/camera.ts`).
-5. **Scene** (`render/scene.ts`) takes the frame's exposure first (it decides how faint
-   the point sources are drawn), then places everything relative to the camera, in
+5. **Scene** (`render/scene.ts`) first works out which bodies' shadows fall on which
+   (`sim/shadows.ts`) and takes the frame's exposure (it decides how faint the point
+   sources are drawn), then places everything relative to the camera, in
    float64, rounding to float32 once: point sprites, ray-traced bodies, orbit lines,
    labels. The near plane follows the nearest displayed surface; then it draws into the
    HDR scene pass, meters it every fourth frame, adds the Sun's glare and tone-maps it
@@ -152,7 +153,8 @@ via Stellarium, with epoch and provenance).
   (`sunTransmittance`) or the cloud deck (its shadow). Water adds a Cook–Torrance sun
   glint (`core/optics/ocean.ts`); the night side adds city lights. Texture lookups share
   `equirect.ts` (seam-free mip selection); the Sun's direction and size come from
-  `sunlight.ts`, from true positions whatever the display scale. Eclipse shadows are M2.
+  `sunlight.ts`, from true positions whatever the display scale. Other bodies' shadows
+  scale it by the part of the Sun they leave (below).
 - **Atmospheres** (`atmosphere.ts`, `atmosphereMaterial.ts`, `atmosphereOptics.ts`; twin
   `core/optics/atmosphere.ts`; ADR-0009): a ray-traced shell per body with a catalogue
   atmosphere, drawn in two transparent passes after the opaque bodies: the first
@@ -162,6 +164,17 @@ via Stellarium, with epoch and provenance).
   integration also returns the values at the cloud deck and at the limb's tangent point:
   the clouds are composited exactly between the air in front of them and the air behind,
   and a limb pixel mixes its ground and sky parts by the ground's analytic coverage.
+- **Eclipse shadows** (`eclipseOptics.ts`; which and where in `sim/shadows.ts`; twin
+  `tabulatedEllipsoidFraction` in `core/optics/shadow.ts`; ADR-0011). Once per frame the
+  CPU finds, for every body, the bodies whose penumbral cone reaches it (at most four, the
+  largest-looking first), placed where they were when the light now arriving passed them
+  (light time: 38 km for the Moon's shadow on Earth). Each shader (surface, air, clouds)
+  reduces every occulter to two disks, the Sun's (stretched across an oblate occulter's
+  limb) and the occulter's, and reads the visible fraction of the limb-darkened Sun from a
+  257 × 129 half-float table of two ratios, built from the exact formula when the first
+  material needs it (23 ms in Node) and within 4.4·10⁻⁴ of it everywhere. Shadows use
+  true positions and sizes in either display scale. A body drawn as a point is dimmed by
+  the light at its centre.
 - **HDR and exposure** (`hdr.ts`, `postprocess.ts`; logic in `sim/exposure.ts`;
   ADR-0010):
   - **Units.** Physical shaders write luminance relative to a white surface in full
@@ -250,12 +263,12 @@ tested against the shipped files.
 
 ## Tests
 
-| Suite      | Command              | What it proves                                                                                                                                                                                   |
-| ---------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Unit       | `pnpm test`          | maths, clock, camera, scale, orbit sampling, formatting, star format                                                                                                                             |
-| Accuracy   | `pnpm test:accuracy` | time, frames and every ephemeris tier against ERFA, DE440, Horizons                                                                                                                              |
-| Pipeline   | `uv run pytest`      | parsers, star encoding and the HYG correction, fetch provenance                                                                                                                                  |
-| End-to-end | `pnpm test:e2e`      | no jitter (1 m, 100 AU), placement, controls, device loss, rings and sky against their twins, exposure (Sun metering, stars by day and night, Neptune vs Earth, disk light vs magnitude), WebGPU |
+| Suite      | Command              | What it proves                                                                                                                                                                                                                     |
+| ---------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit       | `pnpm test`          | maths, clock, camera, scale, orbit sampling, formatting, star format, the optics twins (rings, sky, glint, eclipses, the shadow table)                                                                                             |
+| Accuracy   | `pnpm test:accuracy` | time, frames and every ephemeris tier against ERFA, DE440, Horizons; eclipse shadows against NASA's catalogues (1901–2100)                                                                                                         |
+| Pipeline   | `uv run pytest`      | parsers, star encoding and the HYG correction, fetch provenance                                                                                                                                                                    |
+| End-to-end | `pnpm test:e2e`      | no jitter (1 m, 100 AU), placement, controls, device loss, rings, sky and eclipse shadows against their twins, exposure (Sun metering, stars by day and night, Neptune vs Earth, disk light vs magnitude), the Sun's glare, WebGPU |
 
 Fixtures are generated, never edited. Tolerances live in one file, each with its
 justification and measured maximum; loosening one requires writing down why.

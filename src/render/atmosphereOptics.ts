@@ -185,6 +185,8 @@ export interface ScatterNodes {
  * Single scattering along o + t·d for t ∈ [t0, t1] (twin: `integrateSegment`, with the same
  * split points; body frame, displayed km, d a unit vector). Must be called inside a TSL `Fn`.
  * With `light` false only transmittances are computed (for the multiplicative pass).
+ * `shadow`, if given, scales the sunlight reaching each step's midpoint (other bodies'
+ * shadows, eclipseOptics.ts); the twin has none, which equals a shadow of 1.
  */
 export function integrateAtmosphere(
   n: AtmosphereNodes,
@@ -194,6 +196,7 @@ export function integrateAtmosphere(
   t1: F,
   light: boolean,
   splits: readonly F[] = [],
+  shadow?: (p: V3) => F,
 ): ScatterNodes & { splits: ScatterNodes[] } {
   // Node spacing (twin: `segmentNodes` and its inverse `segmentNodeU`).
   const tMin = clamp(dot(o, d).negate(), t0, t1);
@@ -236,7 +239,8 @@ export function integrateAtmosphere(
       const rm = length(pm);
       const Rm = localRadius(pm, n.invRadii);
       const mu = dot(pm, n.sunDir).div(rm);
-      const sun = sunTransmittance(n, max(rm, Rm), mu, Rm);
+      const through = sunTransmittance(n, max(rm, Rm), mu, Rm);
+      const sun = shadow ? through.mul(shadow(pm)) : through;
       const scatter = n.betaR.mul(colR.mul(pR)).add(n.betaMs.mul(colM.mul(pM)));
       L.addAssign(T.mul(scatter).mul(sun).mul(withinSegment(tau)));
     }

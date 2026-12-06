@@ -1,15 +1,17 @@
 /**
  * SceneRenderer: owns the render layers and runs one frame from the simulation's state.
  *
- * Order per frame: exposure (postprocess.ts) → body points (photometry, disk sizes) →
- * bodies, rings and atmospheres (ray-traced) → orbits → labels (DOM) → camera matrices →
- * the Sun's place for the meter → draw. Everything positional is camera-relative.
+ * Order per frame: eclipse shadows (sim/shadows.ts) → exposure (postprocess.ts) → body
+ * points (photometry, disk sizes) → bodies, rings and atmospheres (ray-traced) → orbits →
+ * labels (DOM) → camera matrices → the Sun's place for the meter → draw. Everything
+ * positional is camera-relative.
  */
 
 import { Quaternion, Vector3 } from 'three';
 import type { CameraPose } from '@/sim/camera';
 import type { OrbitSampler } from '@/sim/orbits';
 import type { ScaleModel } from '@/sim/scale';
+import { ShadowPlan } from '@/sim/shadows';
 import type { Settings } from '@/sim/store';
 import type { World } from '@/sim/world';
 import type { Vec3 } from '@/core/math/vec3';
@@ -52,6 +54,8 @@ export class SceneRenderer {
   readonly stars: StarLayer;
   readonly labels: LabelLayer;
   readonly glare: GlareLayer;
+  /** Which bodies' shadows fall on which, this frame (sim/shadows.ts). */
+  readonly shadows: ShadowPlan;
   readonly textures: TextureStore;
   private cssHeight = 1;
   private readonly sunView = new Vector3();
@@ -64,10 +68,11 @@ export class SceneRenderer {
   ) {
     const depth = d.engine.info.depth;
     this.textures = textures;
-    this.bodies = new BodyLayer(d.world, d.scale, depth, textures);
+    this.shadows = new ShadowPlan(d.world);
+    this.bodies = new BodyLayer(d.world, d.scale, depth, textures, this.shadows);
     this.rings = new RingLayer(d.world, d.scale, depth, textures);
-    this.atmospheres = new AtmosphereLayer(d.world, d.scale, depth, textures);
-    this.points = new BodyPointLayer(d.world, d.scale, depth);
+    this.atmospheres = new AtmosphereLayer(d.world, d.scale, depth, textures, this.shadows);
+    this.points = new BodyPointLayer(d.world, d.scale, depth, this.shadows);
     this.orbits = new OrbitLayer(d.sampler, d.scale);
     this.stars = new StarLayer(45_000, depth);
     this.labels = new LabelLayer(d.labelContainer, d.world, d.scale, d.onPick);
@@ -114,7 +119,9 @@ export class SceneRenderer {
 
   frame(pose: CameraPose, instant: Instant, settings: Settings, focusId: string): void {
     const { engine, world, scale } = this.d;
-    // Exposure first: it decides how faint the point sources are drawn.
+    // Shadows first: the points and the shaders read them.
+    this.shadows.update();
+    // Then the exposure: it decides how faint the point sources are drawn.
     const eDark = darkExposure(pose.fovY, this.cssHeight);
     const shift = pointMagnitudeShift(engine.hdr.beginFrame(eDark), eDark);
     this.stars.magnitudeShift = shift;

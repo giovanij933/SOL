@@ -55,17 +55,9 @@ export interface DebugApp {
   /** Focus a body (instantly: the tests run with reduced motion). */
   flyTo(id: string): void;
   world: {
-    get(id: string): {
-      index: number;
-      state: Float64Array;
-      /** Display colour (CSS). */
-      body: { render: { atmosphere?: AtmosphereSpec; color: string } };
-      /** ICRF → body-fixed rotation (row-major), when the body has a rotation model. */
-      icrfToBody: number[] | null;
-      /** Ellipsoid semi-axes (km). */
-      radiiKm: [number, number, number] | null;
-      meanRadiusKm: number;
-    };
+    get(id: string): DebugBody;
+    /** Every body, by world index. */
+    bodies: DebugBody[];
   };
   scale: { displayPos: Float64Array; radiusScale: Float64Array };
   scene: {
@@ -73,8 +65,35 @@ export interface DebugApp {
     points: { magnitude: Float64Array };
     textures: { loadedWidth(key: string): number };
     glare: { enabled: boolean; state: GlareState };
+    /** Eclipse shadows (sim/shadows.ts), recomputed every frame. */
+    shadows: {
+      /** Switched off, no body shadows another. */
+      enabled: boolean;
+      sunRadiusKm: number;
+      /** Per body index: occulters, their centres and the Sun's (ICRF km from the receiver). */
+      receivers: {
+        occulters: number[];
+        offsets: [number, number, number][];
+        sun: [number, number, number];
+      }[];
+      /** Per body index: the light reaching its centre (1 unshadowed). */
+      centreLight: Float64Array;
+    };
   } | null;
   clock: { pause(): void };
+}
+
+/** A body as the tests read it (a structural subset of BodyRuntime). */
+export interface DebugBody {
+  index: number;
+  state: Float64Array;
+  /** Catalogue id; display colour (CSS). */
+  body: { id: string; render: { atmosphere?: AtmosphereSpec; color: string } };
+  /** ICRF → body-fixed rotation (row-major), when the body has a rotation model. */
+  icrfToBody: number[] | null;
+  /** Ellipsoid semi-axes (km). */
+  radiiKm: [number, number, number] | null;
+  meanRadiusKm: number;
 }
 
 declare global {

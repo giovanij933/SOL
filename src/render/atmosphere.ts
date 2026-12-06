@@ -16,11 +16,13 @@ import type { Mat3 } from '@/core/math/mat3';
 import { type Atmosphere, makeAtmosphere, scaleAtmosphere } from '@/core/optics/atmosphere';
 import type { CameraPose } from '@/sim/camera';
 import type { ScaleModel } from '@/sim/scale';
+import type { ShadowPlan } from '@/sim/shadows';
 import type { BodyRuntime, World } from '@/sim/world';
 import { createAtmosphereMaterials, type AtmosphereMaterials } from './atmosphereMaterial';
 import { setAtmosphere } from './atmosphereOptics';
 import { PROXY_DISTANCE_KM } from './bodies';
 import type { DepthMode } from './bodyMaterial';
+import { setEclipse } from './eclipseOptics';
 import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
 import { sunFromBody, sunlightOn } from './sunlight';
 import type { TextureStore } from './textures';
@@ -94,10 +96,11 @@ export class AtmosphereLayer {
   private readonly sunDir = new Vector3();
 
   constructor(
-    world: World,
+    private readonly world: World,
     private readonly scale: ScaleModel,
     depth: DepthMode,
     private readonly textures: TextureStore,
+    private readonly shadows: ShadowPlan,
   ) {
     this.group.name = 'atmospheres';
     this.sun = world.has('sun') ? world.get('sun') : null;
@@ -231,6 +234,7 @@ export class AtmosphereLayer {
       a.sunDir.value.copy(this.sunDir);
       a.sunAngularRadius.value = angularRadius;
       u.light.value = sunlightOn(rt, this.sun);
+      setEclipse(u.eclipse, this.shadows, this.world, rt, S);
     }
   }
 }

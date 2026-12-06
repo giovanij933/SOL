@@ -259,6 +259,21 @@ describe('the visible fraction behind an ellipsoid', () => {
     expect(checked).toBe(4000);
   });
 
+  it('shows the annulus from the axis of an annular eclipse, whatever the frame', () => {
+    // The Moon 391,000 km away, the Sun exactly behind it: the observer on the shadow's axis,
+    // where the direction across the limb is undefined and rounding noise picks one.
+    const a = 4.66231e-3;
+    const R = 1737.4;
+    const annulus = sunVisibleFraction(a, Math.asin(R / 391_000), 0);
+    expect(annulus).toBeGreaterThan(0.05);
+    const rnd = random(31);
+    for (let k = 0; k < 200; k++) {
+      const sun = unit([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]);
+      const o: Vec3 = [-391_000 * sun[0], -391_000 * sun[1], -391_000 * sun[2]];
+      expect(ellipsoidVisibleFraction(o, sun, a, [R, R, R])).toBeCloseTo(annulus, 9);
+    }
+  });
+
   it('hides everything from inside', () => {
     expect(ellipsoidVisibleFraction([10, 0, 0], [1, 0, 0], 0.004, [6378, 6378, 6357])).toBe(0);
   });
