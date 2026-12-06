@@ -17,6 +17,7 @@ import { createRoot } from 'react-dom/client';
 import { OrreryApp, type InitialState, type StartOptions } from './app/app';
 import { Instant } from './core/time';
 import type { CameraMode, ScaleMode } from './sim/store';
+import { bootFailed } from './ui/boot';
 import { Shell } from './ui/Shell';
 
 const params = new URLSearchParams(location.search);
@@ -50,7 +51,7 @@ if (params.get('debug') === '1' || import.meta.env.DEV) {
   (window as unknown as { __orrery: OrreryApp }).__orrery = app;
 }
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, { onUncaughtError: bootFailed }).render(
   <StrictMode>
     <Shell app={app} start={start} />
   </StrictMode>,

@@ -11,9 +11,19 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 // Base path for GitHub Pages deployments (e.g. VITE_BASE=/orrery/). Defaults to '/'.
 const base = process.env.VITE_BASE ?? '/';
 
+// The start-up screen (index.html) names the build, and on CI the commit, it came from.
+const sha = process.env.GITHUB_SHA?.slice(0, 7);
+const build = sha ? `${pkg.version} (${sha})` : pkg.version;
+
 export default defineConfig({
   base,
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: 'orrery-build-stamp',
+      transformIndexHtml: (html) => html.replace('data-build=""', `data-build="${build}"`),
+    },
+  ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

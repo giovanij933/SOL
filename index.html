@@ -10,10 +10,249 @@
       content="A scientifically accurate 3D solar system and planetarium: live positions, tonight's sky and upcoming events, offline."
     />
     <title>Orrery</title>
+    <style>
+      /* The start-up screen (see the script at the end of the body). */
+      html {
+        background: #000;
+      }
+      #boot {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 1000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        padding: 24px;
+        overflow: auto;
+        background: #000;
+        color: #c3cad5;
+        font:
+          15px/1.5 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        text-align: center;
+      }
+      #boot[hidden],
+      #boot [hidden] {
+        display: none;
+      }
+      #boot h1 {
+        margin: 0 0 4px;
+        color: #fff;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+      #boot p {
+        margin: 4px 0;
+        max-width: 36em;
+      }
+      #boot pre {
+        box-sizing: border-box;
+        max-width: 100%;
+        width: 44em;
+        max-height: 40vh;
+        margin: 10px 0;
+        padding: 10px 12px;
+        overflow: auto;
+        border: 1px solid #3b2424;
+        border-radius: 6px;
+        background: #140909;
+        color: #ffc2b8;
+        font:
+          12px/1.45 ui-monospace,
+          Menlo,
+          Consolas,
+          monospace;
+        text-align: left;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      #boot .boot-fix {
+        color: #e8edf3;
+      }
+      #boot .boot-dim {
+        max-width: 44em;
+        color: #7c8593;
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+      #boot a,
+      #boot button {
+        margin: 0 6px;
+        color: #a8cfff;
+        font: inherit;
+      }
+      #boot button {
+        padding: 3px 12px;
+        border: 1px solid #36424f;
+        border-radius: 6px;
+        background: none;
+        cursor: pointer;
+      }
+    </style>
+    <noscript
+      ><style>
+        #boot-msg {
+          display: none;
+        }
+      </style></noscript
+    >
   </head>
   <body>
     <div id="root"></div>
-    <noscript>Orrery needs JavaScript and WebGPU or WebGL 2.</noscript>
+    <div id="boot" role="status" aria-live="polite" data-build="">
+      <h1>Orrery</h1>
+      <p id="boot-msg">Loading…</p>
+      <noscript><p>Orrery needs JavaScript, and WebGPU or WebGL 2.</p></noscript>
+      <p id="boot-fix" class="boot-fix" hidden></p>
+      <pre id="boot-detail" hidden></pre>
+      <p id="boot-actions" hidden>
+        <button type="button" id="boot-reload">Reload</button>
+        <a id="boot-webgl" href="?gl=1">Try WebGL 2</a>
+      </p>
+      <p id="boot-env" class="boot-dim" hidden></p>
+    </div>
+    <script>
+      // The start-up screen: it covers the page until the interface has mounted
+      // (src/ui/boot.ts) and turns what would otherwise be a blank page into a message: a
+      // script that failed to download or to run, a host serving the unbuilt source, an error
+      // that unmounted the interface, or a start that takes too long. A classic script in
+      // old syntax, so that it runs where the app's code cannot.
+      (function () {
+        var boot = document.getElementById('boot');
+        var root = document.getElementById('root');
+        var mounted = false;
+        var reported = false;
+        var errors = [];
+
+        function el(id) {
+          return document.getElementById(id);
+        }
+        function show(id, text) {
+          el(id).textContent = text || '';
+          el(id).hidden = !text;
+        }
+        function report(message, fix, detail) {
+          reported = true;
+          show('boot-msg', message);
+          show('boot-fix', fix);
+          show('boot-detail', detail);
+          show('boot-env', environment());
+          el('boot-actions').hidden = false;
+          boot.hidden = false;
+        }
+        function environment() {
+          var webgl2 = false;
+          try {
+            var gl = document.createElement('canvas').getContext('webgl2');
+            if (gl) {
+              webgl2 = true;
+              var lose = gl.getExtension('WEBGL_lose_context');
+              if (lose) lose.loseContext();
+            }
+          } catch (e) {}
+          return [
+            'Build ' + (boot.getAttribute('data-build') || 'none (source files)'),
+            'WebGPU ' + ('gpu' in navigator ? 'present' : 'absent'),
+            'WebGL 2 ' + (webgl2 ? 'present' : 'absent'),
+            navigator.userAgent,
+          ].join(' · ');
+        }
+        function describe(error) {
+          if (error && error.stack) {
+            var stack = String(error.stack);
+            var message = String(error.message || error);
+            return stack.indexOf(message) >= 0 ? stack : message + '\n' + stack;
+          }
+          return String(error);
+        }
+        function failed(text) {
+          errors.push(text);
+          // An error that escapes rendering unmounts the whole interface: look once React
+          // has finished with it.
+          setTimeout(function () {
+            if (mounted && root.firstChild) return;
+            report(
+              mounted ? 'Orrery stopped with an error.' : 'Orrery stopped while starting.',
+              'Reload to try again. If it happens again, the details below say what went wrong.',
+              errors.join('\n\n'),
+            );
+          }, 0);
+        }
+
+        window.addEventListener(
+          'error',
+          function (e) {
+            var target = e.target;
+            if (target && target.nodeType === 1) {
+              // A resource failed to load (seen in the capture phase): only scripts matter.
+              if (target.tagName !== 'SCRIPT' || mounted) return;
+              var src = target.getAttribute('src') || '';
+              if (/\.tsx?$/.test(src)) {
+                report(
+                  'This address serves Orrery’s source files, not the built app.',
+                  'If this is your copy on GitHub Pages: in the repository’s Settings → Pages, set Source to “GitHub Actions”, then run the CI workflow again (Actions → CI → Run workflow). It builds the app and publishes it here.',
+                  'Could not run ' + src + ': source files need building first.',
+                );
+              } else {
+                report(
+                  'Orrery’s code did not download.',
+                  'Check the connection, then reload.',
+                  'Could not load ' + (target.src || src),
+                );
+              }
+              return;
+            }
+            var where = e.filename ? '\n    at ' + e.filename + ':' + e.lineno + ':' + e.colno : '';
+            failed(e.error ? describe(e.error) : String(e.message) + where);
+          },
+          true,
+        );
+        window.addEventListener('unhandledrejection', function (e) {
+          failed('Unhandled promise rejection: ' + describe(e.reason));
+        });
+
+        window.__orreryBoot = {
+          ready: function () {
+            mounted = true;
+            boot.hidden = true;
+          },
+          fail: function (error) {
+            failed(describe(error));
+          },
+        };
+
+        el('boot-reload').onclick = function () {
+          location.reload();
+        };
+        try {
+          var url = new URL(location.href);
+          url.searchParams.set('gl', '1');
+          el('boot-webgl').href = url.href;
+        } catch (e) {}
+
+        setTimeout(function () {
+          if (mounted || reported) return;
+          report(
+            'Orrery is taking longer than usual to start.',
+            'It may still be downloading on a slow connection. If nothing changes, reload.',
+            errors.join('\n\n'),
+          );
+        }, 20000);
+      })();
+    </script>
+    <script nomodule>
+      document.getElementById('boot-msg').textContent =
+        'This browser is too old for Orrery. Try a current version of Chrome, Edge, Safari or Firefox.';
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

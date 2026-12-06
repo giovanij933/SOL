@@ -132,6 +132,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The ring colour strip is cleaned: the source stores pure blue under transparent texels
   and saturated violet in thin regions, which showed as coloured bands near edge-on.
 
+### Fixed — found publishing the demo
+
+- When Orrery could not start, the page stayed blank. A start-up screen now covers the page
+  until the interface is up and says what went wrong instead: a script that did not
+  download or that failed, an error that unmounted the interface, or a start taking longer
+  than 20 seconds. It shows the build, whether WebGPU and WebGL 2 are present, and the
+  browser, with Reload and Try WebGL 2.
+- A GitHub Pages site set to publish the branch serves the source files, which cannot run,
+  and showed a blank page. It now says so, and names the setting to change.
+
 ### Fixed — found in the hero-view review
 
 - In readable scale, Halley's nucleus was magnified until it was wider than its own coma,

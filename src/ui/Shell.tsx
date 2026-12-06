@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { bindInput, SHORTCUTS } from '@/app/input';
 import type { OrreryApp, StartOptions } from '@/app/app';
 import { actions, type CameraMode } from '@/sim/store';
+import { bootReady } from './boot';
 import { AppContext, useApp, useAppState, useTelemetryRescan } from './context';
 import { Icon } from './icons';
 import { InfoPanel } from './InfoPanel';
@@ -13,6 +14,7 @@ import { Search } from './Search';
 import { TimeBar } from './TimeBar';
 
 export function Shell({ app, start }: { app: OrreryApp; start: StartOptions }) {
+  useEffect(bootReady, []);
   return (
     <AppContext.Provider value={app}>
       <Viewport start={start} />

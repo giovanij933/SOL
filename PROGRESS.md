@@ -20,8 +20,10 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 - Vitest: 340 tests in 28 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 48 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 43 tests (34 on WebGL 2, 9 on WebGPU), 18.8 minutes on 2 workers; the two
-  1 m-above-Earth precision tests take about 3 minutes each on the software renderer.
+- Playwright: 47 tests (38 on WebGL 2, 9 on WebGPU). The full run took 18.8 minutes on 2
+  workers before the 4 start-up screen tests (`tests/e2e/boot.spec.ts`, 11 s) were added;
+  the two 1 m-above-Earth precision tests take about 3 minutes each on the software
+  renderer.
 
 ## Done
 
@@ -242,6 +244,15 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
   - Labels of bodies far behind the focused system are hidden where they fall within its
     footprint on screen (`render/labels.ts`): Halley, 30 AU beyond Jupiter, was labelled
     between Io's and Europa's orbits. `tests/e2e/labels.spec.ts`.
+- **Start-up screen (public demo).** The demo showed a blank page to its first visitor: the
+  Pages site was set to publish the branch, which serves the source files, and they cannot
+  run. index.html now carries a start-up screen, a plain inline script that covers the page
+  until the interface mounts (`src/ui/boot.ts`). It reports a script that did not download
+  or failed, an error that unmounted the interface (React's `onUncaughtError`), a start
+  taking over 20 s, and the source-files case with the setting to change. It names the
+  build (version and commit), WebGPU and WebGL 2 presence, and the browser.
+  `tests/e2e/boot.spec.ts` covers each case but the slow start, which was checked by hand
+  (the message at 20 s, then gone once the code arrived at 23 s).
 
 ### Next
 
