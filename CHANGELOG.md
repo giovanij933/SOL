@@ -7,6 +7,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added — M2 Visual fidelity (in progress)
 
+- **Comets' comae and tails**, from each comet's orbit and its measured magnitude law.
+  - The dust tail is grains released over the last 150 days, each moved along its own orbit
+    under the Sun's gravity, weakened by radiation pressure (the Finson–Probstein model).
+    It curves and lags in the orbital plane, as real dust tails do.
+  - The ion tail lies along the solar wind as the comet meets it, a few degrees off the
+    direction away from the Sun.
+  - Their light is physical. The head's brightness is the comet's magnitude law, and the
+    dust's follows from it. At the eye's exposure, Hale–Bopp at its 1997 perihelion shows
+    a bright head and both tails; NEOWISE and Halley show a short, faint fan.
+  - Checked against an independent integrator, within 7 mm. End-to-end tests on WebGL 2
+    and WebGPU find the drawn light within 0.5 % of the model's in all, and within 0.51 %
+    in every bright 20-pixel cell.
+  - The brightness is an estimate, good to a factor of a few; ADR-0013 lists its
+    assumptions. Tails do not yet brighten when seen with the Sun behind them.
 - **The asteroid and Kuiper belts**: 150,000 minor planets from Lowell Observatory's
   astorb catalogue (the 2013-07-27 snapshot), each moved along its own orbit on the GPU.
   - The largest well-determined orbits are shipped in two tiers, 30,000 and 120,000. They

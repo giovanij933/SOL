@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M2 Visual fidelity in progress (Saturn's rings, Earth, HDR, the Sun's glare, eclipse shadows, belts done) · next: comet tails, label decluttering, then the hero-view review
+## Status: M2 Visual fidelity in progress (Saturn's rings, Earth, HDR, the Sun's glare, eclipse shadows, belts, comets done) · next: comets in readable scale, label decluttering, then the hero-view review
 
 ### M1 exit criteria
 
@@ -17,17 +17,17 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-06)
 
-- Vitest: 320 tests in 27 files (unit + accuracy + optics twins).
+- Vitest: 335 tests in 28 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 48 tests; ruff and mypy --strict clean.
-- Playwright: 40 tests (32 on WebGL 2, 8 on WebGPU), 14.9 minutes on 2 workers; the two
-  1 m-above-Earth precision tests take 2.5 to 3 minutes each on the software renderer.
+- Playwright: 42 tests (33 on WebGL 2, 9 on WebGPU), 16.0 minutes on 2 workers; the two
+  1 m-above-Earth precision tests take about 3 minutes each on the software renderer.
 
 ## Done
 
 - **Recon** — current stable versions checked (2026-12-05) and recorded in ADR-0001/0004.
   Data sources (61) fetched into `.cache/raw/` (gitignored) via pinned mirrors; manifest in
   `pipeline/src/orrery_pipeline/manifest.py`.
-- **PLAN.md + ADRs 0001–0012**, with implementation notes on 0001, 0002 and 0008.
+- **PLAN.md + ADRs 0001–0013**, with implementation notes on 0001, 0002 and 0008.
 - **Toolchain** — pnpm, Vite 8, TypeScript 6 (strict), ESLint 10 with layer rules, Prettier
   (checked), Vitest 5, Playwright 1.63; Python pipeline with uv, ruff, mypy --strict.
 - **core/** — time scales, ΔT, frames, math. Verified against ERFA.
@@ -198,12 +198,43 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
     8 × 10⁻⁸). Carrying the mean anomaly in [−π, π] cut the worst float32 error, Sedna's
     near perihelion, from 206,000 km to within the 17,024 km bound that holds for every
     orbit.
+- **Comets' comae and tails** (`sim/comets.ts`; `render/comets.ts`, `render/splats.ts`;
+  ADR-0013).
+  - A Finson–Probstein dust tail: grains released every 2.5 days over 150 days, 24 values
+    of β from 0.002 to 0.9, each packet moved on its own two-body orbit under μ(1 − β), up
+    to 1,464 per comet. An ion tail of 96 packets along the solar wind as the comet meets
+    it. A coma of five Gaussians following a 1/ρ profile.
+  - Brightness from each comet's total-magnitude law, under the assumptions ADR-0013
+    states. Physical light, exposed but left out of the meter.
+  - Evidence:
+    - `src/sim/comets.test.ts` (15 tests): every packet within 7.2 × 10⁻⁶ km of an
+      independent RK4 integration of the same two arcs; dust with β = 0 returns to the
+      nucleus; fresh dust lies βg·t²/2 straight away from the Sun; the tail stays in the
+      orbital plane, outside the orbit, old dust lagging; it changes continuously as the
+      release grid moves on; the ion tail bends by atan(v⊥/w); the dust inside the head
+      carries 1.26 times the head's light by the law (the 2.5-day step is coarse against a
+      4.1-day residence).
+    - `tests/e2e/comets.spec.ts`, WebGL 2 and WebGPU: Hale–Bopp at perihelion from
+      1.2 × 10⁸ km, frames with and without its light. Outside the head, 0.46 % less light
+      than the model, the centroid 0.35 px from the model's, 120 cells with a median error
+      of 0.20 % and at worst 0.51 %, no pixel clipped.
+  - Screenshots reviewed: Hale–Bopp at perihelion face-on and from the side (a bright
+    head, the straight blue ion tail, the curved dust fan); NEOWISE in July 2020 from
+    2 × 10⁶ km and farther; Halley in March 1986.
+  - Found on the way:
+    - Metered, the coma's core set the exposure, and the tails and the stars vanished.
+      Comet light is now kept out of the meter.
+    - With the splats' Gaussian cut off with a step at 3.5σ, the worst cell was 1.04 %
+      out. Windowed to meet zero there and renormalised, it is 0.51 %.
+    - Readable scale magnifies a nucleus like any small body: Halley's, ×47,810 from
+      0.4 AU, is drawn wider than its coma and hides it. Next to fix.
 
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Comet tails (dust syndynes, ion tail), label decluttering.
+1. Comets in readable scale (keep the magnified nucleus inside its coma), label
+   decluttering.
 2. Screenshot review of every hero view (Earth, Moon, Saturn, Jupiter, Sun, overview,
    a comet at perihelion, 1 m above a surface): the M2 exit.
 3. Then M3: the Today panel, the events engine, sky mode, location, and the USNO and

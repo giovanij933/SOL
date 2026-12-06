@@ -3,7 +3,8 @@
  *
  * Order per frame: eclipse shadows (sim/shadows.ts) → exposure (postprocess.ts) → body
  * points (photometry, disk sizes) → bodies, rings and atmospheres (ray-traced) → orbits →
- * belts → labels (DOM) → camera matrices → the Sun's place for the meter → draw.
+ * belts → comets' comae and tails → labels (DOM) → camera matrices → the Sun's place for
+ * the meter → draw.
  * Everything positional is camera-relative.
  */
 
@@ -22,6 +23,7 @@ import { AtmosphereLayer } from './atmosphere';
 import { BeltLayer, beltFade } from './belts';
 import { BodyLayer } from './bodies';
 import { BodyPointLayer } from './bodyPoints';
+import { CometLayer } from './comets';
 import type { Engine } from './engine';
 import { cameraQuaternion, icrfToRender } from './frame';
 import { LabelLayer } from './labels';
@@ -55,12 +57,15 @@ export class SceneRenderer {
   readonly orbits: OrbitLayer;
   /** The minor-planet belts, loaded the first time they are shown. */
   readonly belts: BeltLayer;
+  /** Comets' comae and tails: physical light. */
+  readonly comets: CometLayer;
   readonly stars: StarLayer;
   readonly labels: LabelLayer;
   readonly glare: GlareLayer;
   /** Which bodies' shadows fall on which, this frame (sim/shadows.ts). */
   readonly shadows: ShadowPlan;
   readonly textures: TextureStore;
+  private cssWidth = 1;
   private cssHeight = 1;
   private beltsRequested = false;
   private readonly sunView = new Vector3();
@@ -80,6 +85,7 @@ export class SceneRenderer {
     this.points = new BodyPointLayer(d.world, d.scale, depth, this.shadows);
     this.orbits = new OrbitLayer(d.sampler, d.scale);
     this.belts = new BeltLayer(depth);
+    this.comets = new CometLayer(d.world, d.scale, depth);
     this.stars = new StarLayer(45_000, depth);
     this.labels = new LabelLayer(d.labelContainer, d.world, d.scale, d.onPick);
     this.glare = new GlareLayer(d.world, d.scale);
@@ -91,6 +97,7 @@ export class SceneRenderer {
       this.rings.group,
       this.orbits.group,
       this.belts.group,
+      this.comets.batch.mesh,
       this.points.batch.mesh,
     );
     d.engine.hdr.setOverlay(this.glare.node);
@@ -129,6 +136,7 @@ export class SceneRenderer {
   }
 
   resize(cssWidth: number, cssHeight: number, dpr: number): void {
+    this.cssWidth = cssWidth;
     this.cssHeight = cssHeight;
     this.d.engine.setSize(cssWidth, cssHeight, dpr);
     this.points.batch.setViewport(cssWidth, cssHeight);
@@ -165,6 +173,7 @@ export class SceneRenderer {
       sun?.available ? position(sun.state) : null,
       settings.showBelts,
     );
+    this.comets.update(pose, instant.tt, this.cssWidth, this.cssHeight);
     this.stars.batch.mesh.visible = settings.showStars;
     this.labels.project(pose, this.points.diskPx);
     this.labels.update(focusId, settings.showLabels);
@@ -285,6 +294,7 @@ export class SceneRenderer {
       this.rings.group,
       this.orbits.group,
       this.belts.group,
+      this.comets.batch.mesh,
       this.points.batch.mesh,
     );
     this.d.engine.hdr.setOverlay(null);

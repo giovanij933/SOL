@@ -31,7 +31,9 @@ Exit: reviewed screenshots of every hero view.
   what the albedo calibration matches (ADR-0010). Calibrated mosaics (USGS, from Voyager,
   Cassini, MESSENGER, LRO) would make every view right.
 - Milky Way and constellation lines; star colours and twinkle-free point spread.
-- Comet tails (dust and ion, pointing away from the Sun).
+- Comets: forward scattering by dust (tails seen with the Sun behind them brighten many
+  times), and a user exposure control, a long exposure that shows faint tails. Comae and
+  tails are done (ADR-0013, PROGRESS.md).
 - KTX2-compressed textures with mip levels; higher resolutions on demand.
 - Label decluttering by depth (a distant body's label no longer sits among a near
   system's moons).
@@ -118,6 +120,20 @@ Exit: P-tier tests within 1 m of DE440.
   umbra is black where a real one glows at the horizon (single scattering); a body drawn
   as a point takes the light at its centre; where two occulters overlap in front of the
   Sun, the overlap counts twice.
+- **Comets' brightness is an estimate** (ADR-0013), good to a factor of a few. It is tied
+  to each comet's measured total-magnitude law but rests on stated assumptions: the head's
+  light is all dust, made at a steady rate; a fixed size distribution; no phase function;
+  the ion tail's light a fixed share of the head's. The law is applied as fitted far from
+  the Sun too.
+- **Comets' tails have no structure**: no outbursts, jets, striae, neck-lines or ion-tail
+  disconnections, and no grains that radiation pressure pushes harder than gravity pulls
+  (β > 1). 3I/ATLAS has no magnitude law in the catalogue, so it has no head or tail;
+  ʻOumuamua showed none. At the eye's exposure, NEOWISE's and Halley's tails are faint, as
+  they were to the eye.
+- **A comet in readable scale**: the nucleus is magnified like any small body, and can be
+  drawn larger than its own coma, which it then hides. Halley from 0.4 AU in March 1986:
+  magnified 47,810 times, the disk is wider than the head. True scale shows the head as it
+  is. To fix in the hero-view review.
 - **Sky cost**: the light pass ray-marches 20 steps per pixel. On the software renderer
   CI uses, a view filled with sky doubles the frame time (2.4 s against 1.2 s at
   1200 × 800); on phones a full-screen sky may need half resolution (M4, measured on

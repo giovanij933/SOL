@@ -104,3 +104,8 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   (`render/sunlight.ts`, `sim/shadows.ts`): a shaded point is mapped back to true km by
   1/S. Anything new that depends on where the Sun or another body really is must do the
   same, or it will move when readable scale magnifies a body.
+- Comets' comae and tails (`render/comets.ts`, `render/splats.ts`, ADR-0013) are physical
+  light, written through `expose()`, but kept out of the meter (`overlayBlending(m, 'keep')`
+  and `overlayAlpha('keep')`): metered, a comet's few bright core pixels would set the
+  exposure and the stars and tails would vanish. Light from many small sources that must
+  not move the exposure follows the same pattern.

@@ -62,7 +62,14 @@ export interface DebugApp {
   scale: { displayPos: Float64Array; radiusScale: Float64Array };
   scene: {
     /** Per-body apparent magnitude from the camera (sim/photometry.ts), by world index. */
-    points: { magnitude: Float64Array };
+    points: { magnitude: Float64Array; batch: { mesh: { visible: boolean } } };
+    /** Comets' comae and tails (render/comets.ts). */
+    comets: {
+      enabled: boolean;
+      batch: { count: number };
+      /** The packets last computed for a comet (sim/comets.ts). */
+      packets(id: string): { coma: DebugPackets; dust: DebugPackets; ion: DebugPackets } | null;
+    };
     textures: { loadedWidth(key: string): number };
     glare: { enabled: boolean; state: GlareState };
     /** The minor-planet belts (render/belts.ts). */
@@ -87,6 +94,14 @@ export interface DebugApp {
     /** The simulated instant; `tt` is a two-part Julian date. */
     instant: { tt: { jd1: number; jd2: number } };
   };
+}
+
+/** Light packets as the comet layer holds them (sim/comets.ts `Packets`). */
+export interface DebugPackets {
+  count: number;
+  offset: Float64Array;
+  flux: Float64Array;
+  sigma: Float64Array;
 }
 
 /** A body as the tests read it (a structural subset of BodyRuntime). */
