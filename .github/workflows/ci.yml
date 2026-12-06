@@ -1,6 +1,9 @@
 # Every push and pull request: the same checks as `pnpm check`, the pipeline's own checks,
 # the Playwright suite (WebGL 2 and WebGPU, both on SwiftShader), and a production build.
-# Pushes to main then deploy the build to GitHub Pages.
+# Pushes to the default branch (and manual runs on it) then deploy the build to GitHub
+# Pages, once the web checks pass. The deploy does not wait for the Playwright suite, which
+# takes a quarter of an hour on SwiftShader; its result still shows on the run. Pages must
+# be set to deploy from GitHub Actions (Settings → Pages → Build and deployment → Source).
 #
 # Actions are pinned to commit SHAs (resolved with `git ls-remote` on 2026-12-05); the
 # comment after each one names the release it points at.
@@ -9,7 +12,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -87,8 +89,10 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [web, pipeline, e2e]
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref_name == github.event.repository.default_branch
+    needs: [web]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

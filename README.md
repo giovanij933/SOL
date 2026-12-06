@@ -154,9 +154,11 @@ real phones have not been tested yet (milestone 4).
 | Refetch and rebuild all data | `scripts/fetch-assets --force --regenerate` |
 
 Node 22.12+, pnpm 10, and for the data pipeline Python 3.12+ with
-[uv](https://docs.astral.sh/uv/). Pushes to `main` deploy to GitHub Pages through
-[.github/workflows/ci.yml](.github/workflows/ci.yml) (enable Pages with the "GitHub
-Actions" source).
+[uv](https://docs.astral.sh/uv/). Pushes to the repository's default branch deploy to
+GitHub Pages through [.github/workflows/ci.yml](.github/workflows/ci.yml) once the web
+checks pass. Pages must deploy from GitHub Actions: Settings → Pages → Build and
+deployment → Source: "GitHub Actions". The build is served under `/<repository>/`; set
+the `PAGES_BASE` repository variable to `/` for a user site or a custom domain.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it works and how to extend it (add a moon, a
   comet, a control).
