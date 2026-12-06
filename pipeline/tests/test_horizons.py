@@ -1,6 +1,17 @@
 from pathlib import Path
 
+import pytest
+
 from orrery_pipeline import horizons
+from orrery_pipeline.paths import RAW_DIR
+
+# The Triton calibration reads JPL's DE440s kernel and a Horizons table from the raw-data
+# cache (`scripts/fetch-assets`), which is not in the repository. Where it is missing, as on
+# CI, the test is skipped.
+CALIBRATION_INPUTS = (
+    RAW_DIR / "de440s.bsp",
+    RAW_DIR / "astronomy-engine/generate/barystate/Neptune.txt",
+)
 
 VEC = """\
 *******************************************************************************
@@ -50,6 +61,10 @@ def test_observer(tmp_path: Path) -> None:
     assert horizons.observer_site(hf) == {"latDeg": 29.0, "lonDeg": -81.0, "heightM": 10.0}
 
 
+@pytest.mark.skipif(
+    not all(p.exists() for p in CALIBRATION_INPUTS),
+    reason="needs the raw-data cache (scripts/fetch-assets): DE440s and a Horizons table",
+)
 def test_triton_calibration_matches_catalogue() -> None:
     """The catalogue's Triton phase offset must be what the calibration step computes."""
     from orrery_pipeline.tables import calibration

@@ -18,7 +18,8 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 ### Test counts (2026-12-06)
 
 - Vitest: 340 tests in 28 files (unit + accuracy + optics twins).
-- Pipeline (pytest): 48 tests; ruff and mypy --strict clean.
+- Pipeline (pytest): 48 tests; ruff and mypy --strict clean. The Triton calibration test
+  needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
 - Playwright: 43 tests (34 on WebGL 2, 9 on WebGPU). The last full run, of 42, took
   16.0 minutes on 2 workers; the label test added since takes 6 s. The two
   1 m-above-Earth precision tests take about 3 minutes each on the software renderer.
