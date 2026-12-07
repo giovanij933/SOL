@@ -26,9 +26,9 @@ jobs:
           ls /usr/share/vulkan/icd.d 2>/dev/null || echo 'no Vulkan ICDs'
       - name: Why WebGPU falls back
         run: |
-          pnpm preview --port 4173 --strictPort > /dev/null 2>&1 &
-          until curl -s -o /dev/null http://localhost:4173/; do sleep 1; done
-          PROBE_LOG=1 node scripts/gpu-probe.mjs 'gpu: CI now|gpu: adapter'
+          pnpm preview --port 4174 --strictPort > /dev/null 2>&1 &
+          until curl -s -o /dev/null http://localhost:4174/; do sleep 1; done
+          PROBE_URL=http://localhost:4174/ PROBE_LOG=1 node scripts/gpu-probe.mjs 'gpu: CI now'
       - name: Placement, one worker
         if: ${{ always() }}
         env:
