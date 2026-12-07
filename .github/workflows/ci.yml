@@ -61,9 +61,14 @@ jobs:
       - run: uv run pytest
 
   e2e:
-    name: End-to-end (Playwright on SwiftShader)
+    # GitHub's runners have no GPU and two cores: SwiftShader draws the app there about five
+    # times slower than on the machine the suite was built on (0.6 frames/s at 1280 × 800),
+    # and its WebGPU device is lost at start-up ("A valid external Instance reference no
+    # longer exists"). CI runs the functional tests on WebGL 2 with one browser at a time;
+    # the rendering suite (`pnpm test:e2e`, both backends) runs locally. See PROGRESS.md.
+    name: End-to-end (start-up, controls, labels, placement; WebGL 2 on SwiftShader)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -74,8 +79,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium and its system libraries
         run: pnpm exec playwright install --with-deps chromium
-      - name: Playwright (precision, placement, controls, device loss; WebGPU smoke tests)
-        run: pnpm test:e2e
+      - name: Playwright
+        run: pnpm test:e2e:ci
       - name: Keep the report and screenshots
         # Also when the job times out: that is when the report is wanted most.
         if: ${{ always() }}

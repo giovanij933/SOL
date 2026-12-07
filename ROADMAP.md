@@ -92,8 +92,13 @@ Exit: P-tier tests within 1 m of DE440.
 - **Raw-data provenance**: the files fetched before the fetch log was made durable carry
   `url: null`; rerun `scripts/fetch-assets --force` with full network access to record
   their sources (and to replace mirror copies with primary ones).
-- **CI has not run on GitHub yet**: the workflow was checked locally (YAML parse,
-  structure, each job's commands); expect a first-run fix or two.
+- **CI runs only the functional end-to-end tests** (start-up, controls, labels,
+  placement; WebGL 2, one browser). GitHub's free runners draw about five times slower
+  than the build sandbox (0.6 against 2.8 frames/s at 1280 × 800, 11.5 against 2.5 s per
+  screenshot), and their software WebGPU device is lost at start-up. The rendering suite
+  (`pnpm test:e2e`) runs locally. To run it on CI: shard it across runners with one
+  browser each and scale its timeouts about threefold, or use a larger runner; the
+  WebGPU tests need a runner whose WebGPU device survives.
 - three.js logs one unhandled "Instance dropped in popErrorScope" rejection when falling
   back from WebGPU; harmless, from three's error-scope handling.
 - **Ring brightness is a model, not photometry**: optical depth comes from the texture's

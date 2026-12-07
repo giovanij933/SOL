@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "test:accuracy": "vitest run tests/accuracy",
     "test:e2e": "playwright test",
+    "test:e2e:ci": "playwright test --project webgl2 --workers 1 tests/e2e/app.spec.ts tests/e2e/boot.spec.ts tests/e2e/labels.spec.ts tests/e2e/placement.spec.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },
   "dependencies": {

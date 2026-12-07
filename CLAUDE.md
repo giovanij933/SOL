@@ -15,6 +15,7 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
 | Accuracy tests only           | `pnpm test:accuracy`                                                         |
 | Print measured errors         | `ACCURACY_REPORT=1 pnpm vitest run tests/accuracy --reporter=verbose`        |
 | Visual / e2e tests            | `pnpm test:e2e`                                                              |
+| e2e tests CI runs             | `pnpm test:e2e:ci` (functional tests, WebGL 2, one worker)                   |
 | Production build              | `pnpm build` then `pnpm preview`                                             |
 | Pipeline: fetch raw data      | `scripts/fetch-assets` (`--force` refetches; log in `.cache/raw/`)           |
 | Refresh all data, see diff    | `scripts/fetch-assets --force --regenerate`                                  |
@@ -103,6 +104,13 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   which moves all drawing onto SwiftShader, several times slower (CI's first e2e run timed
   out). Keep it out of `playwright.config.ts`; `CHROMIUM_KEEP_GL_SWITCHES=1` keeps such
   switches in the sandbox, to reproduce CI exactly.
+- GitHub's free runners draw the app about five times slower than the build sandbox, and
+  their WebGPU device is lost at start-up: CI runs only `pnpm test:e2e:ci` (functional
+  tests, WebGL 2, one worker). Run the whole suite (`pnpm test:e2e`) locally before
+  pushing a rendering change, and add any new functional spec to the CI list in
+  package.json. A test that reads pixels must not depend on how far the automatic
+  exposure has adapted: hold it, wait with `settleExposure()`, or switch off what it
+  lights (the glare).
 - e2e tests that measure pixels hide the interface (`hideInterface`): the bars' translucent
   panels blur what lies beneath them. `clearScreen` hides the belts unless asked: from afar
   their dots crowd any body being measured.

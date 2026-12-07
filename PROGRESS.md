@@ -13,7 +13,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | `pnpm test` green with documented tolerances        | 147 unit and accuracy tests pass (`pnpm check`, which also runs typecheck, lint and format). Every tolerance has its measured maximum and reason in `tests/accuracy/tolerances.ts`.                                                                                                                                                                                                                                                            |
 | The app shows every v1 body at its correct position | Ephemeris accuracy tests per tier; `tests/e2e/placement.spec.ts`: planets drawn within 0.1 px of their float64 projected positions.                                                                                                                                                                                                                                                                                                            |
 | No jitter at 1 m and at 100 AU                      | `tests/e2e/precision.spec.ts`, both depth modes: the horizon reading 1 m above Earth varies by 0.0002 px over 4 frames with time running, 0.0000 px above Eris (96 AU), 0.0000 px on WebGPU; at 100 AU < 0.05 % of pixels change. Resolution (re-measured 2026-12-06): about ⅓ px, since 4× MSAA antialiases a level edge in quarter steps; each run tilts the camera by 0.64 px and checks the reading follows (0.63 px Earth, 0.82 px Eris). |
-| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). On GitHub, the default branch is `claude/orrery`; CI first ran there on 2026-12-06 and deployed the site. The Pages deploy runs from the default branch once the web checks pass, and needs Pages set to deploy from GitHub Actions.                                                                                                                                         |
+| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). On GitHub, the default branch is `claude/orrery`; the Pages deploy runs from it once the web checks pass. CI's e2e job runs the functional tests only (`pnpm test:e2e:ci`, 15 tests, 5 minutes there); the rendering suite runs locally (see Environment notes).                                                                                                             |
 
 ### Test counts (2026-12-06)
 
@@ -283,3 +283,14 @@ Order of work (see ROADMAP.md for the full list):
   to reproduce CI.
 - Vite 8 refuses a second `vite preview` for the same project while one is running; stop
   stray preview servers before `pnpm test:e2e`.
+- GitHub's free runners (2 cores, 4 threads, no GPU) draw the app about five times slower
+  than this sandbox (4 cores): 0.6 against 2.8 frames/s at 1280 × 800, and 11.5 against
+  2.5 s per screenshot, whatever the graphics switches (measured 2026-12-07 with a probe
+  workflow that tried ten sets). WebGPU starts there on SwiftShader, then its device is
+  lost ("A valid external Instance reference no longer exists") and the app rebuilds on
+  WebGL 2. The full suite on two workers timed out at 45 minutes, so CI runs the
+  functional tests (`pnpm test:e2e:ci`, one worker, 15 tests in 5 minutes) and the
+  rendering suite runs here. A slow machine also exposed a fragile test: from 10 AU Earth
+  lies 45 px from the Sun, and before the exposure had adapted, the glare there was
+  brighter than half of Earth's peak and moved its measured centre 3.4 px; the placement
+  test now switches the glare off.
