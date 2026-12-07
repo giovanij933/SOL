@@ -1,0 +1,31 @@
+# Temporary: measures how fast each set of Chromium graphics switches renders the app on
+# GitHub's runners (scripts/gpu-probe.mjs). Runs on pushes to this branch only.
+name: GPU probe
+on:
+  push:
+    branches: [claude/ci-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - name: Machine
+        run: |
+          nproc; lscpu | grep -E 'Model name|^CPU\(s\)|Thread'; free -g
+          ls /usr/share/vulkan/icd.d 2>/dev/null || echo 'no Vulkan ICDs'
+      - name: Probe
+        run: |
+          pnpm preview --port 4173 --strictPort > /dev/null 2>&1 &
+          until curl -s -o /dev/null http://localhost:4173/; do sleep 1; done
+          node scripts/gpu-probe.mjs
