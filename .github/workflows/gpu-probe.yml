@@ -24,8 +24,18 @@ jobs:
         run: |
           nproc; lscpu | grep -E 'Model name|^CPU\(s\)|Thread'; free -g
           ls /usr/share/vulkan/icd.d 2>/dev/null || echo 'no Vulkan ICDs'
-      - name: Probe
+      - name: Why WebGPU falls back
         run: |
           pnpm preview --port 4173 --strictPort > /dev/null 2>&1 &
           until curl -s -o /dev/null http://localhost:4173/; do sleep 1; done
-          node scripts/gpu-probe.mjs
+          PROBE_LOG=1 node scripts/gpu-probe.mjs 'gpu: CI now|gpu: adapter'
+      - name: Placement, one worker
+        if: ${{ always() }}
+        env:
+          PROBE_PLACEMENT: '1'
+        run: pnpm exec playwright test tests/e2e/placement.spec.ts --project webgl2 --workers 1 --retries 0 --reporter list
+      - name: Functional tests, one worker
+        if: ${{ always() }}
+        run: >-
+          pnpm exec playwright test tests/e2e/app.spec.ts tests/e2e/boot.spec.ts
+          tests/e2e/labels.spec.ts --project webgl2 --workers 1 --retries 0 --reporter list

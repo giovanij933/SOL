@@ -36,6 +36,9 @@ async function probe([name, args, query, channel]) {
   const browser = await chromium.launch({ args, ...(channel ? { channel } : {}) });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const out = { name };
+  const log = [];
+  page.on('console', (m) => { if (log.length < 25) log.push(`[${m.type()}] ${m.text().slice(0, 300)}`); });
+  page.on('pageerror', (e) => log.push(`[pageerror] ${e.message.slice(0, 300)}`));
   try {
     const t1 = Date.now();
     await page.goto(`${BASE}${query ? query + '&' : '?'}${T}&debug=1`);
@@ -71,6 +74,7 @@ async function probe([name, args, query, channel]) {
     out.error = e.message.split('\n')[0];
   }
   out.totalS = +((Date.now() - t0) / 1000).toFixed(1);
+  if (process.env.PROBE_LOG) out.log = log;
   await browser.close();
   console.log(JSON.stringify(out));
 }

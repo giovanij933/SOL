@@ -50,6 +50,11 @@ test('planets are drawn at their projected ephemeris positions', async ({ page }
       type: id,
       description: `projected (${p.x.toFixed(1)}, ${p.y.toFixed(1)}), drawn (${cx.toFixed(1)}, ${cy.toFixed(1)})`,
     });
+    if (process.env.PROBE_PLACEMENT) {
+      const rows: string[] = [];
+      for (let y = 0; y < img.height; y++) rows.push(img.value.slice(y * img.width, (y + 1) * img.width).map((v) => String(v).padStart(3)).join(' '));
+      console.log(`PROBE ${id}: projected (${p.x.toFixed(2)}, ${p.y.toFixed(2)}) drawn (${cx.toFixed(2)}, ${cy.toFixed(2)}) peak ${peak}\n${rows.join('\n')}`);
+    }
     expect(Math.hypot(cx - p.x, cy - p.y), `${id} drawn where projected`).toBeLessThan(0.75);
   }
   expectNoProblems(app);
