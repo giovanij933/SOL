@@ -29,6 +29,8 @@ jobs:
           pnpm preview --port 4174 --strictPort > /dev/null 2>&1 &
           until curl -s -o /dev/null http://localhost:4174/; do sleep 1; done
           PROBE_URL=http://localhost:4174/ PROBE_LOG=1 node scripts/gpu-probe.mjs 'gpu: CI now'
+          pkill -f 'vite.*preview' || true
+          while pgrep -f 'vite.*preview' > /dev/null; do sleep 1; done
       - name: Placement, one worker
         if: ${{ always() }}
         env:
