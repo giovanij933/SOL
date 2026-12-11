@@ -12,6 +12,7 @@
 
 import { gaussLegendre, integrate } from '@/core/math/quadrature';
 import { AU_KM, SUN_APPARENT_MAG_V } from '@/core/units/constants';
+import { COMET_MODEL, headMagnitude } from './comets';
 import type { BodyRuntime } from './world';
 
 /**
@@ -77,6 +78,11 @@ export function hgMagnitude(H: number, G: number, r: number, delta: number, alph
 /**
  * Apparent V magnitude of `body` seen from `observer` (SSB ICRF km), using true positions.
  * Returns NaN when it cannot be estimated (no size, albedo or magnitude model).
+ *
+ * A comet's magnitude law describes its head while it is active (the threshold the tails
+ * use, COMET_MODEL.faintestTailMag). Beyond that the law extrapolates a coma that is not
+ * there: Halley near aphelion would read +25.6 where its bare nucleus is +29.5 (observed
+ * at about 28 from 28 au in 2003). An inactive comet is its nucleus, a Lambert sphere.
  */
 export function apparentMagnitude(
   body: BodyRuntime,
@@ -101,7 +107,8 @@ export function apparentMagnitude(
   const rAu = r / AU_KM;
   const dAu = delta / AU_KM;
   if (mag?.model === 'HG') return hgMagnitude(mag.H, mag.G, rAu, dAu, alpha);
-  if (mag?.model === 'comet') return mag.M1 + 5 * Math.log10(dAu) + mag.K1 * Math.log10(rAu);
+  if (mag?.model === 'comet' && headMagnitude(mag, r) <= COMET_MODEL.faintestTailMag)
+    return mag.M1 + 5 * Math.log10(dAu) + mag.K1 * Math.log10(rAu);
   const R = body.meanRadiusKm;
   const p = body.body.render.albedo;
   if (!(R > 0) || p === undefined) return NaN;

@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { hgMagnitude, lambertAlbedo, lambertPhase, nearFieldFactor } from './photometry';
+import { getCatalog } from '@/catalog';
+import { AU_KM, SUN_APPARENT_MAG_V } from '@/core/units/constants';
+import { Instant } from '@/core/time';
+import { createEphemeris } from '@/ephemeris/fromCatalog';
+import { COMET_MODEL, headMagnitude } from './comets';
+import {
+  apparentMagnitude,
+  hgMagnitude,
+  lambertAlbedo,
+  lambertPhase,
+  nearFieldFactor,
+} from './photometry';
+import { World } from './world';
 
 /**
  * Light from a unit sphere shaded with Lambert albedo A, lit along s and seen along v (unit
@@ -114,5 +126,57 @@ describe('the H, G system', () => {
       12,
     );
     expect(hgMagnitude(3.31, 0.12, 1, 1, 0.3)).toBeGreaterThan(3.31);
+  });
+});
+
+describe('a comet’s magnitude', () => {
+  const catalog = getCatalog();
+  /** Halley's magnitude from Earth at `iso`, and its pieces. */
+  const halleyAt = (iso: string) => {
+    const w = new World(catalog, createEphemeris(catalog));
+    w.update(Instant.fromIso(iso));
+    const [halley, sun, earth] = [w.get('halley'), w.get('sun'), w.get('earth')];
+    const at = (b: typeof sun) => [b.state[0]!, b.state[1]!, b.state[2]!];
+    const d = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+    const r = d(at(halley), at(sun));
+    const delta = d(at(halley), at(earth));
+    const law = halley.body.magnitude;
+    if (law?.model !== 'comet') throw new Error('Halley has no comet magnitude law');
+    const alpha = Math.acos(
+      ((halley.state[0]! - sun.state[0]!) * (halley.state[0]! - earth.state[0]!) +
+        (halley.state[1]! - sun.state[1]!) * (halley.state[1]! - earth.state[1]!) +
+        (halley.state[2]! - sun.state[2]!) * (halley.state[2]! - earth.state[2]!)) /
+        (r * delta),
+    );
+    return {
+      m: apparentMagnitude(halley, sun, earth.state),
+      lawMag: law.M1 + 5 * Math.log10(delta / AU_KM) + law.K1 * Math.log10(r / AU_KM),
+      H: headMagnitude(law, r),
+      nucleus:
+        SUN_APPARENT_MAG_V -
+        2.5 *
+          Math.log10(
+            halley.body.render.albedo! *
+              lambertPhase(alpha) *
+              (halley.meanRadiusKm / delta) ** 2 *
+              (AU_KM / r) ** 2,
+          ),
+    };
+  };
+
+  it('follows its magnitude law while active (Halley, March 1986)', () => {
+    const h = halleyAt('1986-03-10T00:00:00Z');
+    expect(h.H).toBeLessThanOrEqual(COMET_MODEL.faintestTailMag);
+    expect(h.m).toBe(h.lawMag);
+  });
+
+  it('is its bare nucleus when inactive (Halley near aphelion, 2026)', () => {
+    const h = halleyAt('2026-12-11T13:00:00Z');
+    expect(h.H).toBeGreaterThan(COMET_MODEL.faintestTailMag);
+    expect(h.m).toBeCloseTo(h.nucleus, 9);
+    // The law would claim a coma 4 magnitudes brighter than the nucleus.
+    expect(h.lawMag).toBeLessThan(h.m - 3.5);
+    expect(h.m).toBeGreaterThan(29);
+    expect(h.m).toBeLessThan(30);
   });
 });
