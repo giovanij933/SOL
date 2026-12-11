@@ -7,6 +7,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added — M3 Daily use (in progress)
 
+- **Your place and time zone.** The clock's local time now follows a place, which starts as
+  the largest city in the device's time zone (Paris for Europe/Paris; Greenwich for UTC)
+  and can be set three ways from the pin under the clock (or P):
+  - the device's position, rounded to about 1 km and named after the nearest city;
+  - a search of 34,005 cities (GeoNames: every place of 15,000 people or more, and
+    capitals), offline, by any of their names ("Wien", "Bombay"), accents optional,
+    narrowed by country or US state ("springfield, mo");
+  - latitude and longitude typed in degrees or degrees-minutes-seconds, or pasted as map
+    sites copy them, with the nearest city's time zone unless another is chosen.
+  - The place stays on the device. Daylight-saving rules come from the browser, including
+    the days that begin at 01:00 where clocks change at midnight.
+
 - **An almanac engine** (not yet in the interface; the Today panel comes next): rise, set,
   transit and twilight for any place; Moon phases, perigees and apogees; equinoxes,
   solstices and Earth's apsides; oppositions, conjunctions, greatest elongations and close

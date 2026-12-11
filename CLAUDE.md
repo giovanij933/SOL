@@ -118,6 +118,11 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   (`render/sunlight.ts`, `sim/shadows.ts`): a shaded point is mapped back to true km by
   1/S. Anything new that depends on where the Sun or another body really is must do the
   same, or it will move when readable scale magnifies a body.
+- Time zones come from the runtime's `Intl` data, and engines spell some differently:
+  Chrome and Node report India's zone as "Asia/Calcutta" where the IANA database and
+  Firefox say "Asia/Kolkata". Compare zones with `canonicalZone()` (`core/place/zone.ts`),
+  never by name. Dates before 1970 are only as good as the runtime's data: since tzdata
+  2022 several zones share a neighbour's pre-1970 history (Amsterdam reads +0 in 1930).
 - Comets' comae and tails (`render/comets.ts`, `render/splats.ts`, ADR-0013) are physical
   light, written through `expose()`, but kept out of the meter (`overlayBlending(m, 'keep')`
   and `overlayAlpha('keep')`): metered, a comet's few bright core pixels would set the

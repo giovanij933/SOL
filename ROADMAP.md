@@ -51,7 +51,8 @@ Exit: USNO rise/set/phase tests within ±1 min; the 2024-04-08 eclipse path test
   constellations; time-lapse. Its twilight needs ozone absorption and multiple scattering
   in Earth's sky (ADR-0009): with neither, the sky above the sunset glow is olive-grey
   where a real one is blue, and too dark.
-- Location from geolocation, an offline city list, or by hand; time zones.
+- Location from geolocation, an offline city list, or by hand; time zones: done
+  (`src/core/place/`, PROGRESS.md).
 - Shareable URLs for the full view state; favourites; curated moments (2024 eclipse,
   Hale–Bopp in 1997, 3I/ATLAS's passage).
 

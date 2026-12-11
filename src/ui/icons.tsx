@@ -38,6 +38,19 @@ const paths: Record<string, ReactElement> = {
       <path d="M9.6 9.6a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.5M12 16.6v.4" />
     </g>
   ),
+  pin: (
+    <g>
+      <path d="M12 20.5s-6-5.6-6-10.5a6 6 0 0 1 12 0c0 4.9-6 10.5-6 10.5z" />
+      <circle cx="12" cy="10" r="2.2" />
+    </g>
+  ),
+  locate: (
+    <g>
+      <circle cx="12" cy="12" r="6" />
+      <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+      <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+    </g>
+  ),
   layers: <path d="m12 4.5 8 4-8 4-8-4zM4 12.5l8 4 8-4M4 16.5l8 4 8-4" />,
 };
 

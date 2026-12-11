@@ -33,6 +33,15 @@ export interface DebugApp {
       flying: boolean;
       clock: { rate: number; paused: boolean; live: boolean };
       settings: Record<string, unknown>;
+      place: {
+        name: string;
+        detail: string;
+        latDeg: number;
+        lonDeg: number;
+        heightM: number;
+        timeZone: string;
+        source: 'device' | 'city' | 'manual' | 'zone';
+      };
     };
     setState(patch: Record<string, unknown>): void;
   };

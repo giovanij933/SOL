@@ -78,6 +78,13 @@ export function formatMagnitude(m: number): string {
   return `${m < 0 ? MINUS : '+'}${Math.abs(m).toFixed(1)}`;
 }
 
+/** "48.86° N, 2.35° E" */
+export function formatLatLon(latDeg: number, lonDeg: number, decimals = 2): string {
+  const lat = `${Math.abs(latDeg).toFixed(decimals)}° ${latDeg < 0 ? 'S' : 'N'}`;
+  const lon = `${Math.abs(lonDeg).toFixed(decimals)}° ${lonDeg < 0 ? 'W' : 'E'}`;
+  return `${lat}, ${lon}`;
+}
+
 /** "2026-12-05 03:24:05" in UTC or in an IANA time zone, from Unix ms. */
 export function formatDateTime(
   ms: number,

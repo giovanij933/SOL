@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use in progress (events engine done, its exit tests pass) · next: location and time zones, then the Today panel
+## Status: M3 Daily use in progress (events engine, place and time zones done; exit tests pass) · next: the Today panel
 
 ### M1 exit criteria
 
@@ -23,11 +23,12 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-11)
 
-- Vitest: 377 tests in 29 files (unit + accuracy + optics twins).
-- Pipeline (pytest): 48 tests; ruff and mypy --strict clean. The Triton calibration test
+- Vitest: 414 tests in 32 files (unit + accuracy + optics twins).
+- Pipeline (pytest): 51 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 47 tests (38 on WebGL 2, 9 on WebGPU), 19.4 minutes on 2 workers; the two
-  1 m-above-Earth precision tests take about 3 minutes each on the software renderer.
+- Playwright: 53 tests (44 on WebGL 2, 9 on WebGPU). The whole suite last ran with 47 of
+  them, 19.4 minutes on 2 workers; the two 1 m-above-Earth precision tests take about 3
+  minutes each on the software renderer. The place spec's 6 tests take 1.8 minutes.
 
 ## Done
 
@@ -294,7 +295,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | USNO rise, set and phase times ±1 min | `tests/accuracy/events.test.ts`: 5,909 rises and sets (all but one within 0.96 min; the last, the Sun grazing the South Pole's horizon, within 1.0″ of altitude), 1,038 Moon phases (0.65 min where ΔT is observed, 1.34 min by 2100). |
 | The 2024-04-08 eclipse path           | Same file: the point of greatest eclipse 4.1 km from NASA's, the path 200.6 km wide (NASA 198), totality 271.7 s on the central line (NASA 268), each difference explained by the radii NASA uses (tolerances.ts).                     |
 
-The milestone's features (Today panel, location, sky mode, shareable URLs) remain.
+Place and time zones are done; the Today panel, sky mode and shareable URLs remain.
 
 ### Done
 
@@ -344,6 +345,33 @@ The milestone's features (Today panel, location, sky mode, shareable URLs) remai
   and showed a coma that is not there: Halley at 35 au read +25.6. An inactive comet (the
   tails' threshold) is now its bare nucleus, a Lambert sphere: +29.5, in line with the
   VLT's detection at about 28 from 28 au in 2003. `sim/photometry.test.ts`.
+- **Place and time zones** (`src/core/place/`, pure; `src/app/place.ts`; `ui/PlacePanel.tsx`).
+  The clock's local time follows the observer's place, which the Today panel and sky mode
+  will use too:
+  - A first guess with no permission asked: the largest city in the device's time zone
+    (generated per zone from GeoNames), Greenwich for UTC. Engines spell some zones
+    differently (Chrome: Asia/Calcutta), so zones are compared by the runtime's own
+    canonical form.
+  - The device's position, rounded to 0.01° (about 1 km: sunrise moves by seconds) and
+    named after the nearest city within 50 km; its time zone is the device's.
+  - An offline search of 34,005 GeoNames cities (`public/data/cities.json`, 645 kB
+    gzipped, fetched on first use): accents and case ignored, exact names first, then
+    other names (kept for cities of 300,000 or more: "Wien", "Bombay", "Cologne"), then
+    prefixes, larger cities first; Saint/St., Fort/Ft., Mount/Mt. alike; a country or US
+    state after a comma. 3 ms a query in Node, 100 ms to index.
+  - Coordinates typed in decimal degrees or degrees-minutes-seconds with signs or N S E W,
+    or pasted as a pair; the nearest city's zone unless another is chosen from the
+    runtime's list.
+  - Civil time from the runtime's `Intl` data: offsets to the second (London's local mean
+    time, −0:01:15, before 1847), and the start of a local day where clocks jump at
+    midnight (Santiago's day begins at 01:00 in September; Samoa skipped 30 December 2011).
+  - The place stays in localStorage; a guess is not stored, so it follows a travelling
+    device. Tests: `core/place/*.test.ts`, `tests/unit/cities.test.ts` (the shipped file),
+    `tests/e2e/place.spec.ts` (guess, search, reload, geolocation granted and refused,
+    typed coordinates), reviewed on a 1280 × 800 screen and an iPhone 13.
+  - Found on review and fixed: the phone layout's rule that turns toolbar buttons into
+    icons also emptied the dialog's buttons and the error screen's Reload; dialogs were
+    translucent enough that the info sheet showed through their text (now 97 % opaque).
 - **Provenance corrected.** The twilight table in astronomy-engine's test suite does not
   state its source; against DE440 its times are truncated to the minute and one is a minute
   late. It now seeds the DE440 twilight times only. The 2018 opposition list (geometric
@@ -353,12 +381,11 @@ The milestone's features (Today panel, location, sky mode, shareable URLs) remai
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Location: geolocation, an offline city list from the pipeline (with source and
-   licence), manual entry; time zones.
-2. The Today panel, with the events engine in a worker.
-3. Sky mode: horizon, refraction, alt-az grid, constellations (licensed data); ozone and
+1. The Today panel for the place and the simulated day, with the events engine in a
+   worker.
+2. Sky mode: horizon, refraction, alt-az grid, constellations (licensed data); ozone and
    multiple scattering in Earth's sky.
-4. Shareable URLs for the full view state, favourites, curated moments.
+3. Shareable URLs for the full view state, favourites, curated moments.
 
 ## Environment notes
 

@@ -10,6 +10,7 @@ import { bootReady } from './boot';
 import { AppContext, useApp, useAppState, useTelemetryRescan } from './context';
 import { Icon } from './icons';
 import { InfoPanel } from './InfoPanel';
+import { PlacePanel } from './PlacePanel';
 import { Search } from './Search';
 import { TimeBar } from './TimeBar';
 
@@ -43,7 +44,7 @@ function Viewport({ start }: { start: StartOptions }) {
 function Overlays() {
   const panels = useAppState((s) => s.panels);
   const fatal = useAppState((s) => s.fatal);
-  useTelemetryRescan([panels.info, panels.search, panels.help]);
+  useTelemetryRescan([panels.info, panels.search, panels.help, panels.place]);
   if (fatal) {
     return (
       <div className="fatal glass" role="alert">
@@ -65,11 +66,14 @@ function Overlays() {
       {panels.info && <InfoPanel />}
       {panels.search && <Search />}
       {panels.help && <Help />}
+      {panels.place && <PlacePanel />}
     </>
   );
 }
 
 function Clock() {
+  const app = useApp();
+  const place = useAppState((s) => s.place);
   return (
     <header className="clock" aria-label="Simulation time" data-chrome>
       <p className="brand micro">
@@ -81,6 +85,16 @@ function Clock() {
       </p>
       <p className="clock-date mono" data-tm="utc-date" />
       <p className="clock-local mono kv-dim" data-tm="local-time" />
+      <button
+        type="button"
+        className="clock-place"
+        onClick={() => actions.setPanel(app.store, 'place', true)}
+        title="Your place and time zone (P)"
+      >
+        <Icon name="pin" size={14} />
+        <span data-testid="clock-place">{place.name}</span>
+        {place.source === 'zone' && <span className="clock-place-hint">· set your place</span>}
+      </button>
       <p className="clock-warn" data-tm="accuracy" role="status" />
     </header>
   );
@@ -330,8 +344,10 @@ function Help() {
             <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and NASA / USGS /
             JPL (public domain), resized for the web. Stars: derived from the{' '}
             <a href="https://github.com/astronexus/HYG-Database">HYG Database</a> v4.1 by David Nash
-            (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). Type: IBM
-            Plex (SIL OFL 1.1).
+            (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). Cities:{' '}
+            <a href="https://www.geonames.org/">GeoNames</a> (
+            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Type: IBM Plex
+            (SIL OFL 1.1).
           </p>
         </section>
       </div>

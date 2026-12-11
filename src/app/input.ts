@@ -29,6 +29,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: 'S', action: 'True ↔ readable scale' },
   { keys: 'O · L · B', action: 'Orbits · labels · asteroid and Kuiper belts' },
   { keys: 'I', action: 'Info panel' },
+  { keys: 'P', action: 'Your place and time zone' },
   { keys: 'Home · F', action: 'Re-frame the focused body' },
   { keys: '?', action: 'This help' },
   { keys: 'Esc', action: 'Close panels, stop a flight' },
@@ -173,6 +174,10 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
         case '?':
           actions.togglePanel(store, 'help');
           return true;
+        case 'p':
+        case 'P':
+          actions.togglePanel(store, 'place');
+          return true;
         case 'Home':
         case 'f':
         case 'F':
@@ -180,9 +185,10 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
           return true;
         case 'Escape': {
           const { panels } = store.getState();
-          if (panels.search || panels.help) {
+          if (panels.search || panels.help || panels.place) {
             actions.setPanel(store, 'search', false);
             actions.setPanel(store, 'help', false);
+            actions.setPanel(store, 'place', false);
           } else if (camera.flying) camera.cancelFlight();
           return true;
         }

@@ -103,6 +103,16 @@ SOURCES: tuple[Source, ...] = (
         description="ERFA C sources: IAU 2000B nutation series, IAU 2006 precession, TAI-UTC drift table",
     ),
     Source(
+        # sha256 b830e8942f2d58c7e68782dcf4dff2ffe8c4104a35ee881ed1ad4023cefcdba4
+        name="geonamescache-3.0.2-py3-none-any.whl",
+        urls=(
+            "https://files.pythonhosted.org/packages/48/c2/52f1b29de8839b4b55cd2641dfd722a6a94953d74fa82514e26084a92318/geonamescache-3.0.2-py3-none-any.whl",
+        ),
+        size=35_000_667,
+        license="MIT (geonamescache); data CC BY 4.0 (GeoNames, geonames.org)",
+        description="GeoNames cities of 15,000 people or more, with IANA time zones",
+    ),
+    Source(
         name="iers/Leap_Second.dat",
         urls=(
             "https://hpiers.obspm.fr/iers/bul/bulc/Leap_Second.dat",

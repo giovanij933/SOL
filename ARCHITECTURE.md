@@ -24,7 +24,8 @@ Dependencies point downward only. ESLint enforces the rules marked ✱.
  events/     ✱   almanac events: rise, set, twilight, phases, seasons, eclipses, planets
  ephemeris/  ✱   providers behind one interface, composite router
    │
- core/       ✱   time scales, frames, math, optics, belts: pure functions, no DOM
+ core/       ✱   time scales, frames, math, optics, belts, places and time zones: pure
+                 functions, no DOM
 ```
 
 ✱ `core/`, `ephemeris/` and `events/` import nothing from three.js, React, the DOM,
@@ -38,12 +39,13 @@ file under `src/` (tests aside) may use Node built-ins.
 | `src/core/math`   | `vec3`, row-major `mat3` (SOFA conventions), angles, root finding, Chebyshev, `sinCos32` (the shaders' polynomial sine and cosine, as float32 computes them)                                                                                                                                                                                                                                                                                                                           |
 | `src/core/optics` | Plain-math twins of shaders, tested in Node: rings (`rings.ts`), atmospheric scattering (`atmosphere.ts`), sun glint (`ocean.ts`), the Sun seen past bodies and air (`eclipse.ts`), eclipse shadows' table and occulter test (`shadow.ts`)                                                                                                                                                                                                                                             |
 | `src/core/belts`  | The belt files (`format.ts`), the twin of the belt shader's two-body motion (`propagate.ts`), each orbit class's crowding (`density.ts`)                                                                                                                                                                                                                                                                                                                                               |
+| `src/core/place`  | Places and civil time: `Place` (latitude, longitude, height, IANA zone, how it was chosen) and typed coordinates (`place.ts`), zone offsets and the start of a local day from the runtime's time-zone data, midnight DST gaps included (`zone.ts`), the offline city list and its search (`cities.ts`, `fold.ts`), each zone's largest city as a first guess (`generated/zonePlaces.ts`)                                                                                               |
 | `src/ephemeris`   | `EphemerisProvider` interface, providers (tiers B, M, K), composite router, frames                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `src/events`      | Almanac events from astronomy-engine with our ΔT, refined where its conventions differ from the almanacs' (Moon phases on apparent longitudes): rise, set, transit, twilight (`sky.ts`), phases and lunar apsides (`moon.ts`), seasons and Earth's apsides (`seasons.ts`), oppositions, conjunctions, elongations, approaches (`planets.ts`), solar and lunar eclipses with local circumstances (`eclipses.ts`). Tested against DE440, USNO and NASA (`tests/accuracy/events.test.ts`) |
 | `src/catalog`     | `data/*.json` bodies with sources, zod `schema.ts`, `createEphemeris(catalog)`                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `src/sim`         | `clock`, `world` (float64 state of every body), `camera`, `scale` (readable scale), `shadows` (which bodies shadow which, light-time corrected), `orbits` (path sampling, in a worker), `comets` (comae and tails as packets of light: Finson–Probstein dust, the ion tail, brightness from the magnitude law), `store` (zustand)                                                                                                                                                      |
 | `src/render`      | `engine` (renderer bootstrap, device loss), `postprocess` + `hdr` (HDR and exposure), `scene` (one frame), body layers, `rings`, `atmosphere`, `eclipseOptics` (shadows in the shaders), `orbits`, `belts` (minor-planet belts moved on the GPU), `splats` (physical Gaussian blobs of light) and `comets`, `tslMath` (shader functions independent of the platform's), `stars`, `labels`, `textures`                                                                                  |
-| `src/app`         | `OrreryApp` (frame loop, recovery), `input` (pointer, keys), `telemetry` (DOM writes)                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `src/app`         | `OrreryApp` (frame loop, recovery), `input` (pointer, keys), `telemetry` (DOM writes), `place` (the place kept in localStorage; the city list fetched on first use)                                                                                                                                                                                                                                                                                                                    |
 | `src/ui`          | React UI; never re-renders per frame                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `pipeline/`       | Python (uv): fetches raw data, writes tables, fixtures and static data                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `tests/accuracy`  | Accuracy tests against fixtures, with `tolerances.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -272,11 +274,21 @@ React state.
 | `scripts/fetch-assets`     | raw inputs in `.cache/raw/` (gitignored), primary sources first, then mirrors pinned by commit; provenance and SHA-256 in `.cache/raw/fetch-log.json` |
 | `orrery-pipeline tables`   | `src/**/generated/`: nutation series, leap seconds, ΔT, moon-theory coefficients, small-body elements                                                 |
 | `orrery-pipeline fixtures` | `tests/fixtures/`: ERFA, DE440, Horizons, USNO, eclipse and C-reference fixtures                                                                      |
-| `orrery-pipeline data`     | `public/data/`: star catalogue and names, minor-planet belts                                                                                          |
+| `orrery-pipeline data`     | `public/data/`: star catalogue and names, minor-planet belts, cities (and `src/core/place/generated/`)                                                |
 | `orrery-pipeline textures` | `public/textures/`: resized textures and `manifest.json` (source, licence)                                                                            |
 
 From the same raw inputs the outputs are byte-for-byte reproducible.
 `scripts/fetch-assets --force --regenerate` refetches everything and lists what changed.
+
+### City list format (`public/data/cities.json`)
+
+One JSON object, one city per line so that a data update reads as a diff: `meta` (source,
+licence, field order), `zones` (IANA names; rows hold an index), `regions` (US state codes)
+and `cities`, rows of `[name, country, region, latDeg, lonDeg, population, zone,
+otherNames]` grouped by country (which compresses 15 % better than by size; search ranks by
+population itself). 1.9 MB, 645 kB gzipped, fetched only when someone searches. The encoder
+is `pipeline/src/orrery_pipeline/data/cities.py`; `tests/unit/cities.test.ts` reads the
+shipped file.
 
 ### Star catalogue format (`public/data/stars-{0,1}.bin`)
 

@@ -52,6 +52,18 @@ Changes from the original: the brightest well-determined orbits only, minus the 
 catalogue draws itself, quantised to a compact binary format
 (`pipeline/src/orrery_pipeline/data/belts.py`).
 
+### Cities
+
+`public/data/cities.json` and `src/core/place/generated/zonePlaces.ts` are derived from
+[GeoNames](https://www.geonames.org/) (`cities15000`: places of 15,000 people or more, and
+capitals), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as
+packaged in [geonamescache](https://github.com/yaph/geonamescache) 3.0.2 (MIT).
+
+Changes from the original: names, countries, US states, coordinates rounded to 0.001°,
+populations and time zones only; other names kept for cities of 300,000 or more, written
+in the Latin alphabet; one entry left out, a house listed as a populated place
+(`pipeline/src/orrery_pipeline/data/cities.py`).
+
 ### Ephemerides and theories
 
 | What                                                                                          | By                                                                                                                                                                | Licence                                                |

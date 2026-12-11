@@ -8,6 +8,7 @@
 
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ClockSnapshot } from './clock';
+import { deviceTimeZone, guessPlace, type Place } from '@/core/place';
 import type { BodyId } from '@/ephemeris/types';
 
 export type CameraMode = 'orbit' | 'track' | 'lock';
@@ -37,7 +38,14 @@ export interface AppState {
   readonly scaleMode: ScaleMode;
   readonly clock: ClockSnapshot;
   readonly settings: Settings;
-  readonly panels: { readonly info: boolean; readonly search: boolean; readonly help: boolean };
+  /** Where the observer is, for local times, rise and set, and the sky view. */
+  readonly place: Place;
+  readonly panels: {
+    readonly info: boolean;
+    readonly search: boolean;
+    readonly help: boolean;
+    readonly place: boolean;
+  };
   readonly renderer: RendererInfo | null;
   /** A camera transition is running. */
   readonly flying: boolean;
@@ -63,7 +71,8 @@ export function createAppStore(initial: Partial<AppState> = {}): AppStore {
     scaleMode: 'readable',
     clock: { rate: 1, paused: false, live: true },
     settings: DEFAULT_SETTINGS,
-    panels: { info: true, search: false, help: false },
+    place: guessPlace(deviceTimeZone()),
+    panels: { info: true, search: false, help: false, place: false },
     renderer: null,
     flying: false,
     fatal: null,
@@ -81,5 +90,8 @@ export const actions = {
   },
   updateSettings(store: AppStore, patch: Partial<Settings>): void {
     store.setState((s) => ({ settings: { ...s.settings, ...patch } }));
+  },
+  setPlace(store: AppStore, place: Place): void {
+    store.setState({ place });
   },
 };

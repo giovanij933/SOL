@@ -28,6 +28,7 @@ import {
   formatSpeed,
   sig,
 } from '@/ui/format';
+import { persistPlace } from './place';
 import { Telemetry } from './telemetry';
 
 export interface StartOptions extends EngineOptions {
@@ -125,6 +126,7 @@ export class OrreryApp {
     this.sampler = new OrbitSampler(this.world, createEphemeris(this.catalog));
     this.sampler.focusId = focus;
     this.clock.subscribe((snap) => this.store.setState({ clock: snap }));
+    persistPlace(this.store);
   }
 
   /** Move orbit sampling to a worker; on any failure the sampler stays inline (budgeted). */
@@ -375,8 +377,7 @@ export class OrreryApp {
     const utc = formatDateTime(ms, 'UTC');
     t.set('utc-date', utc.date);
     t.set('utc-time', utc.time);
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const local = formatDateTime(ms, tz);
+    const local = formatDateTime(ms, this.store.getState().place.timeZone);
     t.set('local-time', `${local.date} ${local.time} ${local.zone}`);
     t.set('rate', this.clock.paused ? 'Paused' : formatRate(this.clock.rate));
     t.set('accuracy', inFullAccuracyRange(instant) ? '' : 'Outside 1900–2100: reduced accuracy');
