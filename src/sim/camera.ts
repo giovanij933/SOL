@@ -116,7 +116,7 @@ export class CameraController {
     const s: Spherical = {
       az: (-60 * Math.PI) / 180,
       el: (18 * Math.PI) / 180,
-      logAlt: Math.log(this.framingDistance(target) - this.surfaceRadius(target, null)),
+      logAlt: Math.log(this.framingAltitude(target)),
       tilt: 0,
     };
     this.cur = { ...s };
@@ -214,9 +214,7 @@ export class CameraController {
   /** Re-frame the current target from the default distance. */
   resetView(): void {
     if (this.flight) return;
-    this.goal.logAlt = this.clampLogAlt(
-      Math.log(this.framingDistance(this._target) - this.surfaceRadius(this._target, null)),
-    );
+    this.goal.logAlt = this.clampLogAlt(Math.log(this.framingAltitude(this._target)));
     this.goal.tilt = 0;
   }
 
@@ -243,7 +241,7 @@ export class CameraController {
       const dir = this.arrivalDirection(target, pose?.position ?? null);
       this.flight = null;
       this.cur.tilt = this.goal.tilt = 0;
-      this.adoptOffset(scale(dir, this.framingDistance(target)));
+      this.adoptOffset(scale(dir, this.framingDistance(target)), true);
       return;
     }
     // Redirecting a flight starts from wherever its anchor is now.
@@ -337,9 +335,15 @@ export class CameraController {
     return ICRF_TO_ECLIPTIC;
   }
 
-  /** Radius (km) of the displayed surface of `b` along ICRF direction `dir` (unit). */
-  surfaceRadius(b: BodyRuntime, dir: Vec3 | null): number {
-    const S = this.scaleModel.radiusScale[b.index]!;
+  /**
+   * Radius (km) of the displayed surface of `b` along ICRF direction `dir` (unit), with the
+   * body magnified `S` times (default: as drawn now).
+   */
+  surfaceRadius(
+    b: BodyRuntime,
+    dir: Vec3 | null,
+    S = this.scaleModel.radiusScale[b.index]!,
+  ): number {
     if (!b.radiiKm) return b.meanRadiusKm * S;
     if (!dir || !b.icrfToBody) return b.meanRadiusKm * S;
     const m = b.icrfToBody;
@@ -353,13 +357,26 @@ export class CameraController {
   /**
    * Default viewing distance from a body's centre: its disk spans ~40 % of the view height.
    * An active comet is framed by its head instead (`COMET_FRAMING_HEADS`).
+   *
+   * Framed at its true size: readable scale magnifies a body only while it would look
+   * smaller than θmin (sim/scale.ts), far below this framing's 0.2·fovY, so at this distance
+   * every body is drawn true to size. Framing with the magnification of the moment, which is
+   * the one seen from wherever the camera is before it flies, sent the camera where the
+   * body shrinks back to a few pixels: 31 million km from Earth after a flight from Saturn.
    */
   framingDistance(b: BodyRuntime): number {
     const head = this.activeCometHeadKm(b);
     if (head !== null) return COMET_FRAMING_HEADS * head;
-    const R = this.scaleModel.displayRadius(b.index);
+    const R = b.meanRadiusKm;
     if (R <= 0) return 2e6;
     return R / Math.sin(0.2 * this.fovY);
+  }
+
+  /** Altitude of the default framing above the mean surface, as drawn from there. */
+  private framingAltitude(b: BodyRuntime): number {
+    const d = this.framingDistance(b);
+    const S = this.scaleModel.magnificationAt(b.index, d);
+    return Math.max(d - Math.max(b.meanRadiusKm, 0) * S, MIN_ALTITUDE_KM);
   }
 
   /** If `b` is a comet active now, with a head and tails, its head's radius (km); else null. */
@@ -416,7 +433,14 @@ export class CameraController {
   }
 
   /** Set spherical state (current and goal) from an ICRF offset relative to the target. */
-  private adoptOffset(offset: Vec3): void {
+  /**
+   * Re-express an offset from the target's centre as the camera's spherical position. The
+   * altitude is measured from the surface as drawn now, or, with `arriving`, as it will be
+   * drawn once the scale has followed the camera there: a jump from far away would otherwise
+   * measure it from a surface magnified for the old viewpoint (Saturn's, seen from Earth,
+   * lies beyond the framing distance, and the camera landed 1 m above its clouds).
+   */
+  private adoptOffset(offset: Vec3, arriving = false): void {
     const b = this._target;
     const F = this.modeFrame(b);
     const local: Vec3 = [
@@ -430,7 +454,8 @@ export class CameraController {
     // Keep azimuth continuous with the current value (no spin when re-expressing).
     az += TAU * Math.round((this.cur.az - az) / TAU);
     const u = frameToIcrf(F, sphericalUnit(az, el));
-    const R = this.surfaceRadius(b, u);
+    const S = arriving ? this.scaleModel.magnificationAt(b.index, r) : undefined;
+    const R = this.surfaceRadius(b, u, S);
     const logAlt = Math.log(Math.max(r - R, MIN_ALTITUDE_KM));
     this.cur = { az, el, logAlt, tilt: this.cur.tilt };
     this.goal = { ...this.cur };

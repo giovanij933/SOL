@@ -57,6 +57,20 @@ test('Ctrl+K search flies to a body', async ({ page }) => {
   await expect(
     page.getByRole('complementary').getByRole('heading', { name: 'Saturn' }),
   ).toBeVisible();
+  // Framed at its true size, spanning 40 % of the view height. Framed by the size readable
+  // scale gave it from Earth, the camera stopped where Saturn is a few pixels across.
+  await waitFrames(page, 3);
+  const framed = await page.evaluate(() => {
+    const a = window.__orrery!;
+    const b = a.world.get('saturn');
+    const pose = a.camera.pose!;
+    return {
+      S: a.scale.radiusScale[b.index],
+      angle: Math.asin(b.meanRadiusKm / pose.targetDistanceKm) / (0.2 * pose.fovY),
+    };
+  });
+  expect(framed.S).toBe(1);
+  expect(framed.angle).toBeCloseTo(1, 3);
   expectNoProblems(app);
 });
 

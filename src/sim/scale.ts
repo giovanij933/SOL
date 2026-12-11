@@ -21,7 +21,7 @@
  */
 
 import { activeHeadKm } from './comets';
-import type { World } from './world';
+import type { BodyRuntime, World } from './world';
 
 export interface ScaleParams {
   /** Target minimum angular radius (rad) of every body in readable mode. */
@@ -100,20 +100,7 @@ export class ScaleModel {
     for (const b of bodies) {
       const s = b.state;
       const d = Math.hypot(s[0]! - camera[0]!, s[1]! - camera[1]!, s[2]! - camera[2]!);
-      const R = b.meanRadiusKm;
-      let S = 1;
-      if (R > 0 && b.available) {
-        let cap = b.body.kind === 'star' ? params.sunMax : params.bodyMax;
-        const law = b.body.magnitude;
-        if (law?.model === 'comet' && sun?.available) {
-          const u = sun.state;
-          const r = Math.hypot(s[0]! - u[0]!, s[1]! - u[1]!, s[2]! - u[2]!);
-          const head = activeHeadKm(law, r);
-          if (head !== null) cap = Math.min(cap, Math.max(1, (params.nucleusInHead * head) / R));
-        }
-        S = Math.min(Math.max((d * params.thetaMin) / R, 1), cap);
-      }
-      this.rawScale[b.index] = S;
+      this.rawScale[b.index] = this.rawMagnification(b, d, sun);
     }
     // 2. Satellite systems: offsets and moon caps.
     this.offsetScale.fill(1);
@@ -167,6 +154,34 @@ export class ScaleModel {
     for (let i = 0; i < bodies.length; i++) {
       this.offsetScale[i] = Math.pow(this.offsetScale[i]!, beta);
     }
+  }
+
+  /**
+   * The magnification body `index` gets once the camera is `distanceKm` from it, β applied:
+   * step 1's rule (with a comet nucleus's cap). The moon caps of step 2 are left out: they
+   * only lower a magnification above 1, and never below 1.
+   */
+  magnificationAt(index: number, distanceKm: number): number {
+    const sun = this.world.has('sun') ? this.world.get('sun') : null;
+    const beta = Math.min(Math.max(this.beta, 0), 1);
+    return Math.pow(this.rawMagnification(this.world.bodies[index]!, distanceKm, sun), beta);
+  }
+
+  /** Step 1: magnification of `b` seen from `d` km, before moon caps and β. */
+  private rawMagnification(b: BodyRuntime, d: number, sun: BodyRuntime | null): number {
+    const { params } = this;
+    const R = b.meanRadiusKm;
+    if (!(R > 0) || !b.available) return 1;
+    let cap = b.body.kind === 'star' ? params.sunMax : params.bodyMax;
+    const law = b.body.magnitude;
+    if (law?.model === 'comet' && sun?.available) {
+      const s = b.state;
+      const u = sun.state;
+      const r = Math.hypot(s[0]! - u[0]!, s[1]! - u[1]!, s[2]! - u[2]!);
+      const head = activeHeadKm(law, r);
+      if (head !== null) cap = Math.min(cap, Math.max(1, (params.nucleusInHead * head) / R));
+    }
+    return Math.min(Math.max((d * params.thetaMin) / R, 1), cap);
   }
 
   /** Displayed radius (km) of body `index` along its mean radius. */

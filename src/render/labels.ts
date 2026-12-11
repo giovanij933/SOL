@@ -156,11 +156,16 @@ export class LabelLayer {
       let y = 0;
       if (show) {
         if (lab.width === 0) lab.width = lab.el.offsetWidth || 8 * lab.body.body.name.length;
-        // Right of the body, then left, above, below: the first spot that is free.
+        // Right of the body, then left, above, below: the first spot that is free. Beside
+        // the disk, the label clears the limb over its whole height (at 0.72 r it overlapped
+        // a large disk's edge: 16 px of a Sun 190 px across).
         const r = Math.max(p.diskPx, 3);
+        const lift = r * 0.55;
+        const near = Math.max(lift - LABEL_HEIGHT / 2, 0);
+        const side = Math.max(r * 0.72, Math.sqrt(r * r - near * near));
         const candidates: [number, number][] = [
-          [p.x + r * 0.72 + GAP, p.y - LABEL_HEIGHT / 2 - r * 0.55],
-          [p.x - r * 0.72 - GAP - lab.width, p.y - LABEL_HEIGHT / 2 - r * 0.55],
+          [p.x + side + GAP, p.y - LABEL_HEIGHT / 2 - lift],
+          [p.x - side - GAP - lab.width, p.y - LABEL_HEIGHT / 2 - lift],
           [p.x - lab.width / 2, p.y - r - GAP - LABEL_HEIGHT],
           [p.x - lab.width / 2, p.y + r + GAP],
         ];

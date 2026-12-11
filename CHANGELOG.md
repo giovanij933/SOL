@@ -5,7 +5,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added — M2 Visual fidelity (in progress)
+### Added — M2 Visual fidelity
 
 - **Comets' comae and tails**, from each comet's orbit and its measured magnitude law.
   - The dust tail is grains released over the last 150 days, each moved along its own orbit
@@ -155,6 +155,18 @@ versions follow [Semantic Versioning](https://semver.org/).
   away, was labelled between Io's and Europa's orbits in the view of Jupiter's system. A
   body far behind the focused system is no longer labelled where it falls within the
   system on screen.
+- Flying to a body from far away stopped far short of it: from Saturn, the flight to Earth
+  ended 31 million km out, with Earth a few pixels across; Ceres, Phobos, Pluto and
+  Halley's nucleus likewise. Readable scale magnifies distant bodies, and the flight was
+  aimed by the size the body had from where it began, not the true size it has on arrival.
+  Every flight now ends with the body at its true size, across 40 % of the view. With
+  reduced motion the camera jumps instead, and it landed 1 m above Saturn's clouds; it
+  now lands framed as well.
+- A label sat over the edge of a large disk (the Sun's, Saturn's): it now clears the limb.
+- The clock and the readouts were hard to read over a bright scene (a daytime sky, a planet
+  filling the view). Soft dark gradients behind them, invisible against space, keep them
+  readable, and every label has a tighter dark edge. The dimmest text is a little brighter:
+  against black it now meets the WCAG contrast minimum for small text.
 
 ### Fixed — found while building the glare
 

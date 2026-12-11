@@ -192,10 +192,61 @@ describe('CameraController on comets', () => {
     const law = b.body.magnitude;
     if (law?.model !== 'comet') throw new Error('Halley has no comet magnitude law');
     expect(activeHeadKm(law, norm(sub([...at(b)], [...at(world.get('sun'))])))).toBeNull();
-    // The rule for any body: its displayed disk spans ~40 % of the view.
-    expect(cam.framingDistance(b)).toBeCloseTo(
-      scale.displayRadius(b.index) / Math.sin(0.2 * cam.fovY),
-      9,
-    );
+    // The rule for any body: its disk spans ~40 % of the view, at its true size. Seen from
+    // 10⁹ km, readable scale magnifies it 790,000 times; framed by that size, the view
+    // opened 2,700 km away, where it is drawn a few pixels across.
+    expect(cam.framingDistance(b)).toBeCloseTo(b.meanRadiusKm / Math.sin(0.2 * cam.fovY), 9);
+    const pose = run(cam, scale, 0.2);
+    expect(scale.radiusScale[b.index]).toBe(1);
+    expect(pose.targetDistanceKm / cam.framingDistance(b)).toBeCloseTo(1, 6);
+  });
+});
+
+describe('CameraController framing in readable scale', () => {
+  // Readable scale magnifies whatever is far away. Arriving, a body must be drawn at its true
+  // size and span 40 % of the view height, not keep the size it had from where the camera
+  // came: from Saturn, the flight to Earth ended 31 million km out. With reduced motion the
+  // camera jumps; measured from Saturn's surface as magnified for the view from Earth (82
+  // times), the jump's altitude came out negative and the camera landed 1 m above the clouds.
+  const flights: [string, string][] = [
+    ['saturn', 'earth'],
+    ['earth', 'saturn'],
+    ['earth', 'ceres'],
+    ['earth', 'halley'], // inactive, near aphelion
+    ['mars', 'phobos'],
+    ['neptune', 'sun'],
+    ['jupiter', 'io'],
+    ['earth', 'pluto'],
+  ];
+
+  /** Open on `a` in readable scale, go to `b`, and return how wide `b` is drawn. */
+  function arrive(a: string, b: string, instant: boolean) {
+    const catalog = getCatalog();
+    const world = new World(catalog, createEphemeris(catalog));
+    world.update(Instant.fromIso('2026-12-06T13:00:00Z'));
+    const scale = new ScaleModel(world);
+    expect(scale.beta).toBe(1);
+    const cam = new CameraController(world, scale, world.get(a));
+    cam.smoothing = 0;
+    run(cam, scale, 0.5);
+    const target = world.get(b);
+    cam.flyTo(target, { instant });
+    const pose = run(cam, scale, instant ? 0.2 : 12);
+    expect(cam.flying).toBe(false);
+    expect(cam.target.id).toBe(b);
+    const diameter = 2 * Math.asin(scale.displayRadius(target.index) / pose.targetDistanceKm);
+    return { S: scale.radiusScale[target.index], share: diameter / (0.4 * cam.fovY) };
+  }
+
+  it.each(flights)('a flight from %s to %s ends with the body at its true size', (a, b) => {
+    const { S, share } = arrive(a, b, false);
+    expect(S).toBe(1);
+    expect(share).toBeCloseTo(1, 3);
+  });
+
+  it.each(flights)('a jump from %s to %s lands with the body at its true size', (a, b) => {
+    const { S, share } = arrive(a, b, true);
+    expect(S).toBe(1);
+    expect(share).toBeCloseTo(1, 3);
   });
 });

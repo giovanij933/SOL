@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M2 Visual fidelity in progress (Saturn's rings, Earth, HDR, the Sun's glare, eclipse shadows, belts, comets done; hero-view review under way) · next: the rest of the hero-view review, then M3
+## Status: M2 Visual fidelity done (2026-12-11) · next: M3 Daily use
 
 ### M1 exit criteria
 
@@ -15,9 +15,15 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | No jitter at 1 m and at 100 AU                      | `tests/e2e/precision.spec.ts`, both depth modes: the horizon reading 1 m above Earth varies by 0.0002 px over 4 frames with time running, 0.0000 px above Eris (96 AU), 0.0000 px on WebGPU; at 100 AU < 0.05 % of pixels change. Resolution (re-measured 2026-12-06): about ⅓ px, since 4× MSAA antialiases a level edge in quarter steps; each run tilts the camera by 0.64 px and checks the reading follows (0.63 px Earth, 0.82 px Eris). |
 | Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). On GitHub, the default branch is `claude/orrery`; the Pages deploy runs from it once the web checks pass. CI's e2e job runs the functional tests only (`pnpm test:e2e:ci`, 15 tests, 5 minutes there); the rendering suite runs locally (see Environment notes).                                                                                                             |
 
+### M2 exit criteria
+
+| Criterion                               | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reviewed screenshots of every hero view | Earth, the Moon, Saturn, Jupiter, the Sun, the overview, Hale–Bopp, Halley and NEOWISE, the ground at 1 m (day, Sun 5° up, civil twilight), on a 1440 × 900 and a 390 × 844 screen, from a production build. What the review found is fixed and tested (below: flights that stopped short, labels over limbs and behind systems, comets' framing and magnification, legibility). Re-checked 2026-12-11 after the fixes: a flight from Saturn ends 36,689 km from Earth with its disk 0.400 of the view height, and Halley opens 29 km from its nucleus, also 0.400, both drawn true to size. |
+
 ### Test counts (2026-12-06)
 
-- Vitest: 340 tests in 28 files (unit + accuracy + optics twins).
+- Vitest: 356 tests in 28 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 48 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
 - Playwright: 47 tests (38 on WebGL 2, 9 on WebGPU). The full run took 18.8 minutes on 2
@@ -231,8 +237,8 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
       out. Windowed to meet zero there and renormalised, it is 0.51 %.
     - Readable scale magnifies a nucleus like any small body: Halley's, ×47,810 from
       0.4 AU, is drawn wider than its coma and hides it. Fixed in the hero-view review.
-- **Hero-view review, first fixes (M2e-3, in progress).** Found by loading the app as a
-  visitor would, from a production build under the Pages sub-path (`/SOL/`).
+- **Hero-view review (M2e-3, done 2026-12-11).** Found by loading the app as a visitor
+  would, from a production build under the Pages sub-path (`/SOL/`).
   - An active comet's nucleus stays within 0.05 of its head's radius in readable scale
     (`sim/scale.ts`); an inactive one is magnified like any small body. Unit tests: Halley
     in March 1986 from 6 × 10⁷ km to 1,000 km, and near aphelion in 2026.
@@ -244,6 +250,33 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
   - Labels of bodies far behind the focused system are hidden where they fall within its
     footprint on screen (`render/labels.ts`): Halley, 30 AU beyond Jupiter, was labelled
     between Io's and Europa's orbits. `tests/e2e/labels.spec.ts`.
+  - Flights ended far short of their target. Readable scale magnifies a distant body, and
+    `framingDistance` used the size the body had from where the camera started: from
+    Saturn, the flight to Earth stopped 31 million km out with Earth 7 px across; Halley in
+    2026 opened 2,700 km away. A body is now framed at its true size (sim/camera.ts):
+    readable scale magnifies only what would look smaller than θmin, far below the
+    framing's 0.2·fovY, so on arrival every body is drawn true to size. A jump (reduced
+    motion) measured its altitude from the surface magnified for the old viewpoint, and
+    landed 1 m above Saturn's clouds; it now measures from the surface as drawn on arrival
+    (`ScaleModel.magnificationAt`). Evidence: 16 tests in `sim/camera.test.ts` (8 flights
+    and 8 jumps in readable scale, Saturn → Earth to Jupiter → Io, each ending with the
+    body at its true size and 0.4 of the view height to 10⁻³; all 16 fail on the old
+    code), and the search-flight test in `tests/e2e/app.spec.ts` now checks the same in the
+    app.
+  - Labels beside a large disk overlapped its limb (16 px of the Sun's, 190 px across):
+    the side positions now clear the limb over the label's height.
+  - The clock and readouts were hard to read over bright scenes: grey text on a pale sky
+    has no contrast for a shadow to outline. Soft dark scrims behind them (pseudo-elements,
+    black on black against space), a tight dark edge on every label and readout, and
+    `--ink-3` from 4.2:1 to 4.8:1 against black (WCAG AA for small text). Checked over
+    the daytime sky from 1 m, the Sun's disk, Hale–Bopp's coma, and against space, on a
+    1440 × 900 and a 390 × 844 screen.
+  - Reviewed and left as they are: Earth, the Moon, Saturn, Jupiter from 3.2 × 10⁶ km, the
+    overview, Hale–Bopp, Halley and NEOWISE; the ground at 1 m in daylight (Sun 69° up),
+    with the Sun 5° up, and in civil twilight. The twilight sky is olive-grey above the
+    sunset glow where a real one is blue: no ozone (its Chappuis absorption makes the
+    twilight zenith blue; Hulburt 1953) and single scattering. Known (ROADMAP.md), and
+    scheduled with sky mode in M3, which is where twilight skies will be seen.
 - **Start-up screen (public demo).** The demo showed a blank page to its first visitor: the
   Pages site was set to publish the branch, which serves the source files, and they cannot
   run. index.html now carries a start-up screen, a plain inline script that covers the page
@@ -258,12 +291,9 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 Order of work (see ROADMAP.md for the full list):
 
-1. The rest of the screenshot review of every hero view (Earth, Moon, Saturn, Jupiter,
-   Sun, overview, a comet at perihelion, 1 m above a surface): the M2 exit.
-2. Close-up framing of small bodies: an inactive comet (Halley in 2026) opens 2,700 km
-   away, where its nucleus is a dot a few pixels across.
-3. Then M3: the Today panel, the events engine, sky mode, location, and the USNO and
-   2024-eclipse-path tests.
+1. M3: the Today panel, the events engine (in a worker), location, sky mode with
+   refraction, ozone and multiple scattering, shareable URLs; exit tests against USNO
+   rise, set and phase times (±1 min) and the 2024-04-08 eclipse path.
 
 ## Environment notes
 

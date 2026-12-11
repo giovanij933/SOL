@@ -7,14 +7,15 @@ recorded at the bottom of this file.
 
 ## M2 Visual fidelity
 
-Exit: reviewed screenshots of every hero view.
+Exit: reviewed screenshots of every hero view. Met 2026-12-11 (PROGRESS.md); what follows is
+backlog for after v1's milestones, in order of value.
 
 - The corona, and bloom of other overexposed highlights such as the sun glint on the sea
   (only the Sun has a glare). Rings as occulters of the Sun's glare: they do not dim it
   yet. HDR, automatic exposure, the Sun's glare, stars hidden by a bright sky and
   dithering are done (ADR-0010, PROGRESS.md).
-- Multiple scattering for twilight (ADR-0009). Earth's atmosphere is done (PROGRESS.md);
-  the other atmospheres are moved past v1 (see Cuts).
+- Earth's atmosphere is done (PROGRESS.md); its twilight (ozone, multiple scattering) moves
+  to sky mode in M3; the other atmospheres are moved past v1 (see Cuts).
 - Faint rings for Jupiter, Uranus and Neptune (narrow and dark; each needs its own radial
   profile). Saturn's rings are done (PROGRESS.md); still to add there: the opposition
   surge, planetshine on the rings and ringshine on the planet's night side.
@@ -45,7 +46,9 @@ Exit: USNO rise/set/phase tests within ±1 min; the 2024-04-08 eclipse path test
 - Events engine in a worker: Moon phases, eclipses (with local circumstances),
   conjunctions, oppositions, elongations, equinoxes and solstices, meteor showers.
 - Sky mode: the sky from a place on Earth, with horizon, refraction, alt-az grid,
-  constellations; time-lapse.
+  constellations; time-lapse. Its twilight needs ozone absorption and multiple scattering
+  in Earth's sky (ADR-0009): with neither, the sky above the sunset glow is olive-grey
+  where a real one is blue, and too dark.
 - Location from geolocation, an offline city list, or by hand; time zones.
 - Shareable URLs for the full view state; favourites; curated moments (2024 eclipse,
   Hale–Bopp in 1997, 3I/ATLAS's passage).
