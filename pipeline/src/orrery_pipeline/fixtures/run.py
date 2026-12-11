@@ -10,6 +10,7 @@ STEPS = {
     "de440": "orrery_pipeline.fixtures.de440_vectors",
     "usno": "orrery_pipeline.fixtures.usno",
     "eclipses": "orrery_pipeline.fixtures.eclipses",
+    "events": "orrery_pipeline.fixtures.events_de440",
     "moons": "orrery_pipeline.fixtures.moons_reference",
     "belts": "orrery_pipeline.fixtures.belts_reference",
 }

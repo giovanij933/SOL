@@ -90,7 +90,6 @@ SOURCES: tuple[Source, ...] = (
             "generate/eclipse",
             "generate/topostate",
             "generate/moon_nodes",
-            "generate/longitude",
         ),
         license="MIT (repository); data are JPL Horizons / USNO / NASA outputs (public domain)",
         description="Genuine JPL Horizons, USNO and NASA eclipse outputs used as reference fixtures",

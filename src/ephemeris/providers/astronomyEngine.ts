@@ -20,11 +20,16 @@ import type { BodyId, EphemerisProvider, State6 } from '../types';
 
 const KM_S = AU_KM / 86400;
 
+/** Our ΔT (seconds) as astronomy-engine asks for it: UT days since J2000. */
+export function aeDeltaT(ut: number): number {
+  return deltaT(ut + 51544.5);
+}
+
 let deltaTInstalled = false;
 /** Make astronomy-engine use our ΔT (IERS-based table) for its UT ↔ TT conversions. */
 export function installDeltaT(): void {
   if (deltaTInstalled) return;
-  Astronomy.SetDeltaTFunction((ut: number) => deltaT(ut + 51544.5));
+  Astronomy.SetDeltaTFunction(aeDeltaT);
   deltaTInstalled = true;
 }
 

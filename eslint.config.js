@@ -54,8 +54,9 @@ export default tseslint.config(
     },
   },
   {
-    // core/ and ephemeris/ are pure: no DOM, no three.js, no React.
-    files: ['src/core/**/*.ts', 'src/ephemeris/**/*.ts'],
+    // core/, ephemeris/ and events/ are pure: no DOM, no three.js, no React. They run in
+    // workers and in Node tests.
+    files: ['src/core/**/*.ts', 'src/ephemeris/**/*.ts', 'src/events/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

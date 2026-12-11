@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M2 Visual fidelity done (2026-12-11) · next: M3 Daily use
+## Status: M3 Daily use in progress (events engine done, its exit tests pass) · next: location and time zones, then the Today panel
 
 ### M1 exit criteria
 
@@ -21,15 +21,13 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Reviewed screenshots of every hero view | Earth, the Moon, Saturn, Jupiter, the Sun, the overview, Hale–Bopp, Halley and NEOWISE, the ground at 1 m (day, Sun 5° up, civil twilight), on a 1440 × 900 and a 390 × 844 screen, from a production build. What the review found is fixed and tested (below: flights that stopped short, labels over limbs and behind systems, comets' framing and magnification, legibility). Re-checked 2026-12-11 after the fixes: a flight from Saturn ends 36,689 km from Earth with its disk 0.400 of the view height, and Halley opens 29 km from its nucleus, also 0.400, both drawn true to size. |
 
-### Test counts (2026-12-06)
+### Test counts (2026-12-11)
 
-- Vitest: 356 tests in 28 files (unit + accuracy + optics twins).
+- Vitest: 377 tests in 29 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 48 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 47 tests (38 on WebGL 2, 9 on WebGPU). The full run took 18.8 minutes on 2
-  workers before the 4 start-up screen tests (`tests/e2e/boot.spec.ts`, 11 s) were added;
-  the two 1 m-above-Earth precision tests take about 3 minutes each on the software
-  renderer.
+- Playwright: 47 tests (38 on WebGL 2, 9 on WebGPU), 19.4 minutes on 2 workers; the two
+  1 m-above-Earth precision tests take about 3 minutes each on the software renderer.
 
 ## Done
 
@@ -53,7 +51,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
   fixtures, star data, textures; byte-for-byte reproducible from the cached inputs.
 - **Docs** — README, ARCHITECTURE, ROADMAP, CHANGELOG, CREDITS, LICENSE, CLAUDE.md.
 
-## M2 Visual fidelity — in progress
+## M2 Visual fidelity — done 2026-12-11
 
 ### Done
 
@@ -287,13 +285,80 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
   `tests/e2e/boot.spec.ts` covers each case but the slow start, which was checked by hand
   (the message at 20 s, then gone once the code arrived at 23 s).
 
+## M3 Daily use — in progress
+
+### Exit criteria
+
+| Criterion                             | Evidence                                                                                                                                                                                                                               |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| USNO rise, set and phase times ±1 min | `tests/accuracy/events.test.ts`: 5,909 rises and sets (all but one within 0.96 min; the last, the Sun grazing the South Pole's horizon, within 1.0″ of altitude), 1,038 Moon phases (0.65 min where ΔT is observed, 1.34 min by 2100). |
+| The 2024-04-08 eclipse path           | Same file: the point of greatest eclipse 4.1 km from NASA's, the path 200.6 km wide (NASA 198), totality 271.7 s on the central line (NASA 268), each difference explained by the radii NASA uses (tolerances.ts).                     |
+
+The milestone's features (Today panel, location, sky mode, shareable URLs) remain.
+
+### Done
+
+- **Events engine** (`src/events/`, pure like `core/` and `ephemeris/`; ESLint enforces
+  it). astronomy-engine with our ΔT, refined where its conventions differ from the
+  almanacs':
+  - Rise, set and transit (upper limb, 34′ refraction, sea level, as USNO); twilight
+    (the Sun's centre at −6°, −12°, −18°); the sky position of any body.
+  - Moon phases on apparent ecliptic longitudes. astronomy-engine compares geometric
+    longitudes, leaving out the Sun's 20.5″ of aberration: its quarters were 26–49 s late
+    (38 s mean) against DE440; refined, 7.3 s at most. The phase and age at any instant;
+    lunar perigees and apogees.
+  - Equinoxes and solstices; Earth's perihelion and aphelion (of Earth's centre, found
+    where the radial velocity crosses zero; quoted to the date).
+  - Oppositions and conjunctions with the Sun (apparent longitudes, as the Astronomical
+    Almanac; astronomy-engine's search is heliocentric, minutes to hours away), greatest
+    elongations, and closest approaches of any two bodies, counted only where the
+    separation dips by 0.05° or more (where paths run parallel, the B tier finds
+    arcsecond wobbles DE440 does not have).
+  - Solar eclipses with their type, greatest eclipse and local circumstances; lunar
+    eclipses with their phases' durations. Eight non-central total and annular eclipses
+    (|γ| ≈ 1), which astronomy-engine called partial, are classified with its own shadow
+    geometry; all 452 of 1901–2100 now match NASA's type.
+- **Reference: JPL DE440 for events** (`pipeline/…/fixtures/events_de440.py`). USNO's and
+  NASA's tables state the minute and do not always say how they rounded it, which hid the
+  38-second phase error. The pipeline now reduces DE440 to apparent places with Skyfield
+  (light time, deflection, aberration, IAU 2000A) and finds the same events to the
+  millisecond: 1,038 phases, 804 seasons, 36 twilight times, 3,659 conjunctions and
+  oppositions, 1,518 greatest elongations and 431 close approaches.
+- **Measured** (`tests/accuracy/events.test.ts`, 19 tests; every bound justified in
+  `tolerances.ts`):
+  - Against DE440: phases 7.3 s, seasons 51 s, twilight 0.13 s, planets' conjunctions and
+    oppositions 2.5 (Mercury) to 8.2 min (Neptune), greatest elongations 6.5″ and 11 min,
+    close approaches 17″. All limited by the B tier's positions (2–22″).
+  - Against USNO: rise and set within the minute; phases 0.65 min and seasons 1.04 min
+    where ΔT is observed (USNO rounds); Earth's apsides 131 min (the distance is flat
+    there).
+  - Against Espenak: lunar perigees and apogees within 34 min. Their distances are 6–24 km
+    short of his and of DE440's (which agree to 2 km), a bias of astronomy-engine's lunar
+    series.
+  - Against NASA: all 452 solar eclipses of 1901–2100 found with their type, the peak
+    within 9.0 s, greatest eclipse within 10.1 km (264 central). Lunar eclipses: 457 of
+    460, peaks within the minute, phases' durations within 0.9 min. The three missed are
+    penumbral, the Moon grazing the penumbra (magnitudes 0.007–0.017). EclipseWise's local
+    contacts within 8.9 s on its ΔT.
+- **Comets' magnitude far from the Sun.** A comet's magnitude law was used at any distance
+  and showed a coma that is not there: Halley at 35 au read +25.6. An inactive comet (the
+  tails' threshold) is now its bare nucleus, a Lambert sphere: +29.5, in line with the
+  VLT's detection at about 28 from 28 au in 2003. `sim/photometry.test.ts`.
+- **Provenance corrected.** The twilight table in astronomy-engine's test suite does not
+  state its source; against DE440 its times are truncated to the minute and one is a minute
+  late. It now seeds the DE440 twilight times only. The 2018 opposition list (geometric
+  positions, source unclear) is dropped.
+
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. M3: the Today panel, the events engine (in a worker), location, sky mode with
-   refraction, ozone and multiple scattering, shareable URLs; exit tests against USNO
-   rise, set and phase times (±1 min) and the 2024-04-08 eclipse path.
+1. Location: geolocation, an offline city list from the pipeline (with source and
+   licence), manual entry; time zones.
+2. The Today panel, with the events engine in a worker.
+3. Sky mode: horizon, refraction, alt-az grid, constellations (licensed data); ozone and
+   multiple scattering in Earth's sky.
+4. Shareable URLs for the full view state, favourites, curated moments.
 
 ## Environment notes
 

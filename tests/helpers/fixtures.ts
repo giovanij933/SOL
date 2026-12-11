@@ -38,7 +38,11 @@ export class ErrorStats {
   }
   /** Print measured errors when ACCURACY_REPORT=1 (used to document tolerances). */
   report(label: string): this {
-    if (process.env.ACCURACY_REPORT) console.info(`[accuracy] ${label}: ${this.toString()}`);
+    if (process.env.ACCURACY_REPORT)
+      console.info(
+        `[accuracy] ${label}: ${this.toString()}` +
+          (this.worst === undefined ? '' : ` worst=${JSON.stringify(this.worst)}`),
+      );
     return this;
   }
 }

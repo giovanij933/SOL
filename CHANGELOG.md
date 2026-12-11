@@ -5,6 +5,28 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — M3 Daily use (in progress)
+
+- **An almanac engine** (not yet in the interface; the Today panel comes next): rise, set,
+  transit and twilight for any place; Moon phases, perigees and apogees; equinoxes,
+  solstices and Earth's apsides; oppositions, conjunctions, greatest elongations and close
+  approaches; solar eclipses with local circumstances, and lunar eclipses.
+  - Checked against JPL DE440 to the second (phases 7.3 s, twilight 0.13 s), USNO's tables
+    to the minute (5,909 rises and sets, 1,038 phases, 804 seasons), and NASA's eclipse
+    catalogues: all 452 solar eclipses of 1901–2100 with their type, and the path of the
+    2024-04-08 eclipse (greatest eclipse 4.1 km from NASA's, width 200.6 km against 198).
+  - The pipeline now computes these events from DE440 with Skyfield, as a reference to the
+    second where the almanacs give the minute.
+  - Where astronomy-engine departs from the almanacs, the engine corrects it: its Moon
+    phases came 26–49 s late (geometric longitudes, without the Sun's aberration; now
+    within 7.3 s of DE440), and it called eight non-central total and annular eclipses
+    partial.
+
+### Fixed — found building the almanac engine
+
+- **A comet far from the Sun showed the brightness of a coma it does not have**: Halley at
+  35 au read +25.6. An inactive comet now shows its bare nucleus, +29.5.
+
 ### Added — M2 Visual fidelity
 
 - **Comets' comae and tails**, from each comet's orbit and its measured magnitude law.

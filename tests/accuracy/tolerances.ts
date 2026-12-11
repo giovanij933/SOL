@@ -191,6 +191,155 @@ export const TOL = {
      */
     magnitude: 1.5e-3,
   },
+  events: {
+    // ── Against JPL DE440, reduced by Skyfield (tests/fixtures/events/de440.json) ──
+    // The B tier (astronomy-engine) is up to 3.2″ (Moon) and 2.0″ (Sun) off DE440 in direction
+    // as seen from Earth (TOL.ephemeris); each event's error is that over the rate at which
+    // its defining angle changes.
+    /**
+     * Moon phases, 1,038 quarters. The elongation moves 25–36″ a minute and the B tier's
+     * Moon and Sun err by up to ~5″ between them: ≤ 12 s. Measured 7.3 s max, 1.8 s mean
+     * (before the quarters were refined to apparent longitudes: 26–49 s, 38 s mean).
+     */
+    de440PhaseS: 10,
+    /**
+     * Equinoxes and solstices 1900–2100. The Sun's apparent longitude moves 2.46″ a minute,
+     * so its B-tier error of ~2″ becomes most of a minute. Measured 51.2 s (1962-09-23).
+     */
+    de440SeasonS: 70,
+    /**
+     * Twilight at 28.5° N: the Sun's altitude changes ~12″ a second there. Measured 0.13 s.
+     */
+    de440TwilightS: 0.5,
+    /**
+     * Conjunctions and oppositions 1900–2100 (minutes; almanacs quote them to the hour). The
+     * planet − Sun longitude moves 0.25–4° a day; the B tier's planets are 8–22″ off.
+     * Measured max: Mercury 2.54, Venus 4.63, Mars 4.37, Jupiter 3.99, Saturn 5.34,
+     * Uranus 4.78, Neptune 8.20 (3.8 mean: a steady offset of the truncated VSOP87),
+     * Pluto 3.42. Tolerance ≈ 1.3 × measured.
+     */
+    de440PlanetMin: {
+      mercury: 3.5,
+      venus: 6,
+      mars: 6,
+      jupiter: 5.5,
+      saturn: 7,
+      uranus: 6.5,
+      neptune: 11,
+      pluto: 4.5,
+    },
+    /**
+     * Greatest elongations of Mercury and Venus 1900–2100: the angle (6.5″ measured) and
+     * the instant, which a flat maximum makes ill-defined: an arcsecond moves it by tens of
+     * minutes (0.18 h measured; almanacs quote it to the hour).
+     */
+    de440ElongationArcsec: 9,
+    de440ElongationH: 0.3,
+    /**
+     * Closest approaches under 5° (seven pairs, Moon–Venus and Moon–Jupiter included):
+     * separation 17.2″ measured (Venus–Saturn: both B-tier errors add); time 63.9 min
+     * measured, for the slow Jupiter–Saturn pair near a stationary point (1980-12-31),
+     * 1.3 min mean.
+     */
+    de440ApproachArcsec: 23,
+    de440ApproachMin: 90,
+    // ── Against the almanacs, to the minute they state ──
+    /**
+     * Rise and set vs USNO, 5,909 events: USNO rounds to the minute (0.5); near the poles
+     * the Sun crosses the horizon at a shallow angle and B-tier errors of an arcsecond move
+     * the time by up to half a minute more. Measured 0.958 min (South Pole, 2022-03-22).
+     * Beyond a minute the test measures the error as altitude instead: one row, the South
+     * Pole on 2022-09-20 (1.24 min at 0.80″ a minute = 1.0″); bound 3″, the B-tier Sun's
+     * 2″ plus USNO's rounding at that rate.
+     */
+    riseSetMin: 1,
+    riseSetGrazingArcsec: 3,
+    /**
+     * Moon phases vs USNO, which rounds to the minute: 0.5 + our 0.12 min against DE440.
+     * Measured 0.646 min (1920-08-21) where ΔT is observed. Later, USNO's forecast of ΔT
+     * and ours part: the mean error grows to +0.7 min by 2100; measured 1.336 min.
+     */
+    phasesMin: 0.75,
+    phasesFutureMin: 1.75,
+    /**
+     * Seasons vs USNO, rounded to the minute: 0.5 + our 0.85 min against DE440. Measured
+     * 1.035 min (1962-09-23) where ΔT is observed; 1.771 min later (2090), the ΔT forecasts
+     * parting as for the phases.
+     */
+    seasonsMin: 1.4,
+    seasonsFutureMin: 2.3,
+    /**
+     * Earth's perihelion and aphelion vs USNO. The distance is so flat there that 30 km/day
+     * of error in the radial rate moves the instant by an hour, and the Moon swings Earth's
+     * centre by 4,670 km a fortnight: measured 130.8 min (1909 aphelion), 25.7 min mean.
+     * Quote to the date. Distances vs USNO's (to 15 km): the B-tier Earth is up to 2,914 km
+     * off DE440; measured 1,594 km.
+     */
+    earthApsisMin: 180,
+    earthApsisKm: 2200,
+    /**
+     * The Moon's perigees and apogees vs Espenak, 2,651 of them 2001–2100: as flat in time
+     * (measured 34.2 min; astronomy-engine's own test allows 35). Distances: Espenak's agree
+     * with DE440's to 2 km (checked at five apsides 2001–2061), and astronomy-engine's Moon
+     * is 6–24 km nearer at apsides (mean 11 km), a bias of its lunar series: measured 24.5 km.
+     */
+    lunarApsisMin: 45,
+    lunarApsisKm: 32,
+    // ── Eclipses: NASA's catalogues (Espenak) and EclipseWise ──
+    /**
+     * Solar eclipses' greatest eclipse, TT vs NASA's TD (to the second): the B-tier Moon's
+     * 3.2″ at its 0.5″/s across the Sun is ~6 s. Measured 9.0 s (1903-09-21).
+     */
+    solarPeakS: 12,
+    /**
+     * Point of greatest eclipse vs NASA's, moved to our ΔT, 264 central eclipses with the
+     * Sun ≥ 20° up: NASA rounds lat/lon to 0.1° (up to 8 km) and the B-tier Moon puts the
+     * shadow up to ~6 km off. Measured 10.05 km (2094-01-16), 4.2 km mean.
+     */
+    solarGreatestKm: 14,
+    /**
+     * Lunar eclipses' peak vs NASA's UT rounded to the minute, where ΔT is observed (after
+     * 2025 the catalogue's UT rests on a forecast of ΔT made before 2008). 0.5 + ~6 s of
+     * B-tier Moon. Measured 0.617 min (1966-05-04).
+     */
+    lunarPeakMin: 0.75,
+    /**
+     * Semi-durations of the partial and total phases, NASA rounding to the minute (0.5); the
+     * rest is how much the atmosphere enlarges Earth's shadow, a convention
+     * (astronomy-engine: Earth's radius + 88 km). Measured 0.880 (partial) and 0.587 (total).
+     */
+    lunarSemiDurationMin: 1.1,
+    /**
+     * astronomy-engine misses penumbral eclipses in which the Moon barely touches the
+     * penumbra: three of 460, penumbral magnitudes 0.007, 0.008 and 0.017 (one 0.6 deep is
+     * needed to see one at all).
+     */
+    lunarMissedPenumbralMag: 0.02,
+    /**
+     * Contacts seen from a place vs EclipseWise, on the catalogue's ΔT: the B-tier Moon
+     * (~6 s), and radii: NASA's Moon is 0.2725076 Earth radii for the partial phase and
+     * 0.272281 for the central one, its Sun 696,000 km, against the IAU's 1737.4 km and
+     * 695,700 km here (~2 s). Measured 8.86 s (2024-04-08, Florida).
+     */
+    localContactS: 12,
+    /**
+     * The Sun's altitude at the contacts beyond EclipseWise's rounding (0.1°, a whole degree
+     * in 2017), after refracting its geometric values as astronomy-engine does: what remains
+     * is the contact times' difference, the Sun moving up to 0.004° a second. Measured 0.
+     */
+    localAltDeg: 0.05,
+    /**
+     * 2024-04-08 path width at greatest eclipse vs NASA's 198 km (rounded to the km). The IAU
+     * radii make the umbra 1.5 km larger in radius than NASA's (Moon +0.8 km, Sun −300 km
+     * × 0.0024): +3 km in width. Measured +2.58 km.
+     */
+    pathWidthKm: 4,
+    /**
+     * 2024-04-08 totality on the central line vs NASA's 268 s: the same radii make the
+     * Moon's disk outreach the Sun's by 0.86″ more, at 0.4″/s: +4.2 s. Measured +3.7 s.
+     */
+    centralDurationS: 5.5,
+  },
 } as const;
 
 export { ARCSEC_RAD, MAS_RAD };

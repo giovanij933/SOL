@@ -2,11 +2,11 @@
 
 Outputs (tests/fixtures/usno/):
 - riseset.json   Sun/Moon rise and set times (USNO "Rise/Set/Transit tables", minute precision)
-- twilight.json  civil/nautical/astronomical dawn and dusk (USNO)
+- twilight.json  civil/nautical/astronomical dawn and dusk at one place on six days (a table
+                 of unstated origin: its places and days seed events_de440.py)
 - moonPhases.json new/first quarter/full/last quarter instants 1900–2100 (USNO)
 - seasons.json   equinoxes, solstices, perihelion, aphelion 1900–2100 (USNO)
 - apsides.json   lunar perigee/apogee and Earth perihelion/aphelion with distances
-- oppositions.json planet oppositions in 2018
 """
 
 from __future__ import annotations
@@ -56,11 +56,13 @@ def twilight() -> dict[str, Any]:
     return {
         "meta": meta(
             "usno.py",
-            SOURCE,
+            "Twilight table from the astronomy-engine test suite; its origin is not stated",
             note=(
                 "columns: latDeg, lonDeg, searchStartUtc, astronomicalDawn, nauticalDawn, "
                 "civilDawn, civilDusk, nauticalDusk, astronomicalDusk (Sun centre at −18°, "
-                "−12°, −6°; geometric altitude; minute precision)."
+                "−12°, −6°; geometric altitude). Against DE440 its times are truncated to the "
+                "minute, and nautical dusk 2022-04-16 is a minute late: the tests use "
+                "events/de440.json, which recomputes these places and days."
             ),
         ),
         "rows": rows,
@@ -78,7 +80,10 @@ def moon_phases() -> dict[str, Any]:
         "meta": meta(
             "usno.py",
             SOURCE,
-            note="columns: quarter (0 new, 1 first quarter, 2 full, 3 last quarter), utc.",
+            note=(
+                "columns: quarter (0 new, 1 first quarter, 2 full, 3 last quarter), utc "
+                "(rounded to the minute)."
+            ),
         ),
         "rows": rows,
     }
@@ -120,26 +125,9 @@ def apsides() -> dict[str, Any]:
     }
 
 
-def oppositions() -> dict[str, Any]:
-    rows = []
-    for line in (GEN / "longitude" / "opposition_2018.txt").read_text().splitlines():
-        parts = line.split()
-        if len(parts) == 2:
-            rows.append([parts[0], parts[1]])
-    return {
-        "meta": meta(
-            "usno.py",
-            "Planet oppositions 2018 (astronomy-engine test suite)",
-            note="columns: utc, planet",
-        ),
-        "rows": rows,
-    }
-
-
 def main() -> None:
     write_fixture("usno/riseset.json", riseset())
     write_fixture("usno/twilight.json", twilight())
     write_fixture("usno/moonPhases.json", moon_phases())
     write_fixture("usno/seasons.json", seasons())
     write_fixture("usno/apsides.json", apsides())
-    write_fixture("usno/oppositions.json", oppositions())
