@@ -11,17 +11,22 @@
  * tests/accuracy/topocentric.test.ts; here it is the whole app: URL, clock, world, view,
  * projection, shaders, readout and controls.
  *
+ * The constellation figures, the alt-az grid, the compass points and the constellations'
+ * names are checked the same way: the figures against the stars as astronomy-engine sees
+ * them, the grid and the compass points against the horizon frame, in pixels.
+ *
  * For the guessed Paris (48.853° N, 2.349° E) at 12:00 UTC on 11 December 2026,
  * astronomy-engine puts the Sun 18.035° up at azimuth 183.905° without air (18.084° with
  * it); at 19:00 UTC, Saturn 41.955° up at 179.425° (41.974° with the air), with the Moon,
  * Venus, Mars and Jupiter below the horizon.
  */
 
+import { readFileSync } from 'node:fs';
 import * as Astronomy from 'astronomy-engine';
 import { expect, test, type Page } from '@playwright/test';
 import { refractionRad } from '@/core/frames/apparent';
 import { AU_KM } from '@/core/units/constants';
-import { SUN_CENTRE_LUMINANCE } from '@/sim/exposure';
+import { darkExposure, SUN_CENTRE_LUMINANCE } from '@/sim/exposure';
 import {
   clearScreen,
   decode,
@@ -29,6 +34,7 @@ import {
   hideInterface,
   openApp,
   waitFrames,
+  type Gray,
 } from './helpers';
 
 const NOON = 't=2026-12-11T12:00:00Z';
@@ -184,9 +190,9 @@ test('stands at the place, true to scale, looking at the Sun', async ({ page }) 
   await expect(modes.getByRole('radio', { name: 'Sky' })).toHaveAttribute('aria-checked', 'true');
   for (const r of await page.getByRole('radiogroup', { name: 'Scale' }).getByRole('radio').all())
     await expect(r).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Orbits' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Belts' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Labels' })).toBeEnabled();
+  // The toolbar offers the layers the sky view draws: no orbits or belts here.
+  const layers = page.getByRole('group', { name: 'Layers' }).getByRole('button');
+  await expect(layers).toHaveText(['Labels', 'Constellations', 'Grid']);
   // With no body chosen, the panel shows what is up today.
   await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
   expect(await labels(page)).toContain('Sun');
@@ -259,11 +265,20 @@ test('from space to the ground and back: the Sky button, G and 4', async ({ page
   // Straight above the place, on its zenith seen from Earth's centre.
   expect(up.offZenithRad).toBeLessThan(1e-9);
   expect(up.place.heightKm).toBeGreaterThan(10_000);
-  await expect(page.getByRole('button', { name: 'Orbits' })).toBeEnabled();
+  // The figures and the grid belong to the sky view: off in space, whatever the settings.
+  const layers = page.getByRole('group', { name: 'Layers' }).getByRole('button');
+  await expect(layers).toHaveText(['Labels', 'Orbits', 'Belts']);
+  expect(
+    await page.evaluate(() => {
+      const a = window.__orrery!;
+      return [a.store.getState().settings.showConstellations, a.scene!.figures.lines.visible];
+    }),
+  ).toEqual([true, false]);
 
   // 4 goes down again; another camera mode leaves.
   await page.keyboard.press('4');
   await expect.poll(async () => (await where(page)).inSky).toBe(true);
+  await expect(layers).toHaveText(['Labels', 'Constellations', 'Grid']);
   await modes.getByRole('radio', { name: 'Track' }).click();
   await expect.poll(async () => (await where(page)).mode).toBe('track');
   expect((await where(page)).inSky).toBe(false);
@@ -408,5 +423,322 @@ test('the air lifts the low Sun and flattens its disk', async ({ page }) => {
   const flat = (vertical.end - vertical.start) / (across.end - across.start);
   expect(flat).toBeGreaterThan(0.85);
   expect(flat).toBeLessThan(0.89);
+  expectNoProblems(app);
+});
+
+interface Look {
+  azDeg: number;
+  altDeg: number;
+  fovDeg: number;
+}
+
+/**
+ * Where a direction seen from the place (azimuth and altitude, degrees) falls on the screen,
+ * in CSS pixels from the top left corner: the camera looks along the look with its up
+ * towards the zenith, the field of view vertical.
+ */
+function screenOf(azDeg: number, altDeg: number, look: Look): { x: number; y: number } {
+  const a = azDeg * DEG;
+  const h = altDeg * DEG;
+  const az = look.azDeg * DEG;
+  const alt = look.altDeg * DEG;
+  const f = H / 2 / Math.tan((look.fovDeg / 2) * DEG);
+  // East, north, up.
+  const d = [Math.sin(a) * Math.cos(h), Math.cos(a) * Math.cos(h), Math.sin(h)];
+  const ahead = [Math.sin(az) * Math.cos(alt), Math.cos(az) * Math.cos(alt), Math.sin(alt)];
+  const right = [Math.cos(az), -Math.sin(az), 0];
+  const up = [-Math.sin(az) * Math.sin(alt), -Math.cos(az) * Math.sin(alt), Math.cos(alt)];
+  const dot = (p: number[], q: number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
+  const z = dot(d, ahead);
+  return { x: W / 2 + (f * dot(d, right)) / z, y: H / 2 - (f * dot(d, up)) / z };
+}
+
+/** Where `fn` changes sign between `lo` and `hi` (bisection). */
+function root(fn: (v: number) => number, lo: number, hi: number): number {
+  const below = fn(lo) < 0;
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (fn(mid) < 0 === below) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/**
+ * The light-weighted centre of the pixels within `half` of the one holding `at`, along a row
+ * or a column (`sample(i)`, linear light); pixel i spans [i, i + 1).
+ */
+function centre(sample: (i: number) => number, at: number, half: number): number {
+  let sum = 0;
+  let moment = 0;
+  for (let i = Math.floor(at) - half; i <= Math.floor(at) + half; i++) {
+    const v = sample(i);
+    sum += v;
+    moment += v * (i + 0.5);
+  }
+  return sum > 0 ? moment / sum : Number.NaN;
+}
+
+/** A star's centre: the light-weighted centre of the 11 × 11 pixels about the brightest one near `at`. */
+function spot(img: Gray, at: { x: number; y: number }): { x: number; y: number } {
+  const v = (x: number, y: number) => linear(img.value[y * img.width + x]!);
+  let best = -1;
+  let bx = 0;
+  let by = 0;
+  for (let y = Math.floor(at.y) - 6; y <= Math.floor(at.y) + 6; y++)
+    for (let x = Math.floor(at.x) - 6; x <= Math.floor(at.x) + 6; x++)
+      if (v(x, y) > best) [best, bx, by] = [v(x, y), x, y];
+  let sum = 0;
+  let mx = 0;
+  let my = 0;
+  for (let y = by - 5; y <= by + 5; y++)
+    for (let x = bx - 5; x <= bx + 5; x++) {
+      sum += v(x, y);
+      mx += v(x, y) * (x + 0.5);
+      my += v(x, y) * (y + 0.5);
+    }
+  return { x: mx / sum, y: my / sum };
+}
+
+/**
+ * Mean and largest size of a set of residuals (pixels); NaN if a line was not found within
+ * the window searched (6 px either side).
+ */
+function spread(r: number[]): { mean: number; max: number; n: number } {
+  return {
+    mean: r.reduce((s, v) => s + v, 0) / r.length,
+    max: Math.max(...r.map(Math.abs)),
+    n: r.length,
+  };
+}
+
+/** Where astronomy-engine sees a catalogue star (J2000 place) from the place, as `expected`. */
+function starSeen(raHours: number, decDeg: number, iso: string) {
+  Astronomy.DefineStar(Astronomy.Body.Star1, raHours, decDeg, 1000);
+  return expected(Astronomy.Body.Star1, iso);
+}
+
+test('the figures meet the stars where they appear; the grid and compass points stand on the horizon', async ({
+  page,
+}) => {
+  // 11 December 2026, 19:00 UTC: Orion rising in the east. Betelgeuse 11.4° up, Bellatrix
+  // 15.5°, lifted 4.7′ and 3.4′ by the air: at a 10° field (72″ a pixel) a figure that missed
+  // the refraction would miss the stars by 4 and 3 pixels.
+  const ISO = '2026-12-11T19:00:00Z';
+  const app = await openApp(page, `?gl=1&mode=sky&t=${ISO}`);
+  await geometryOnly(page);
+  await clearScreen(page);
+  await hideInterface(page);
+  const LOOK: Look = { azDeg: 95, altDeg: 13.5, fovDeg: 10 };
+  await page.evaluate(
+    ({ iso, exposure }) => {
+      const a = window.__orrery!;
+      a.clock.pause();
+      // Back to the instant exactly: loading took real seconds, the stars 15″ a second.
+      a.jumpTo(a.clock.instant.plusSeconds((Date.parse(iso) - a.clock.instant.toUnixMs()) / 1000));
+      // The stars as the dark sky draws them, held; no dither.
+      a.engine!.hdr.fixedExposure = exposure;
+      a.engine!.hdr.dither = false;
+    },
+    { iso: ISO, exposure: darkExposure(LOOK.fovDeg * DEG, H) },
+  );
+  const view = async (
+    look: Look,
+    layers: {
+      showStars: boolean;
+      showConstellations: boolean;
+      showGrid: boolean;
+      showLabels: boolean;
+    },
+  ): Promise<Gray> => {
+    await page.evaluate(
+      ({ look, layers }) => {
+        const a = window.__orrery!;
+        a.store.setState({ settings: { ...a.store.getState().settings, ...layers } });
+        a.sky.setLook(look);
+      },
+      { look, layers },
+    );
+    await waitFrames(page, 3);
+    const png = await page.screenshot();
+    await test
+      .info()
+      .attach(JSON.stringify({ look, layers }), { body: png, contentType: 'image/png' });
+    return decode(page, png, { x: 0, y: 0, w: W, h: H });
+  };
+  const at = (img: Gray) => (x: number, y: number) => linear(img.value[y * W + x]!);
+  const measured: string[] = [];
+
+  // Hipparcos places (J2000); their proper motions move them under 1″ by 2026.
+  const betelgeuse = starSeen(5.9195293, 7.407064, ISO);
+  const bellatrix = starSeen(5.4188509, 6.3497032, ISO);
+  const a = screenOf(betelgeuse.azDeg, betelgeuse.altDeg, LOOK);
+  const b = screenOf(bellatrix.azDeg, bellatrix.altDeg, LOOK);
+
+  // The two stars are drawn where astronomy-engine sees them (measured: 0.01 and 0.03 px,
+  // 1″ and 2″).
+  const stars = await view(LOOK, {
+    showStars: true,
+    showConstellations: false,
+    showGrid: false,
+    showLabels: false,
+  });
+  for (const [name, p] of [
+    ['Betelgeuse', a],
+    ['Bellatrix', b],
+  ] as const) {
+    const m = spot(stars, p);
+    measured.push(`${name} off by ${Math.hypot(m.x - p.x, m.y - p.y).toFixed(2)} px`);
+    expect(Math.hypot(m.x - p.x, m.y - p.y), name).toBeLessThan(0.5);
+  }
+
+  // Orion's shoulders, alone: the figure's line runs straight between where the two stars
+  // appear (a great circle is straight in this projection; the air bends it by 0.1 px).
+  // Down each column of its middle 60 %, the line's light-weighted centre against the chord:
+  // measured 0.08 px off on average, 0.28 px at most. Drawn without the air's lift, the line
+  // was 3.5 px off.
+  const figure = await view(LOOK, {
+    showStars: false,
+    showConstellations: true,
+    showGrid: false,
+    showLabels: false,
+  });
+  const lit = at(figure);
+  const slope = (b.y - a.y) / (b.x - a.x);
+  const onLine: number[] = [];
+  for (let x = Math.ceil(a.x + 0.2 * (b.x - a.x)); x < a.x + 0.8 * (b.x - a.x); x++) {
+    const y = a.y + slope * (x + 0.5 - a.x);
+    onLine.push(centre((j) => lit(x, j), y, 6) - y);
+  }
+  const line = spread(onLine);
+  measured.push(
+    `shoulders: mean ${line.mean.toFixed(2)}, max ${line.max.toFixed(2)} px over ${line.n}`,
+  );
+  expect(line.n).toBeGreaterThan(150);
+  expect(Math.abs(line.mean)).toBeLessThan(0.2);
+  expect(line.max).toBeLessThan(0.75);
+
+  // The grid alone: the 10° circle down each column, the line to the east across each row
+  // (measured: −0.03 and 0.01 px on average, 0.25 px at most).
+  const grid = await view(LOOK, {
+    showStars: false,
+    showConstellations: false,
+    showGrid: true,
+    showLabels: false,
+  });
+  const g = at(grid);
+  const circle: number[] = [];
+  for (let x = 200; x < W - 40; x += 4) {
+    const az = root((v) => screenOf(v, 10, LOOK).x - (x + 0.5), LOOK.azDeg - 30, LOOK.azDeg + 30);
+    const y = screenOf(az, 10, LOOK).y;
+    circle.push(centre((j) => g(x, j), y, 6) - y);
+  }
+  const east: number[] = [];
+  for (let y = 20; y < 390; y += 4) {
+    const alt = root((v) => screenOf(90, v, LOOK).y - (y + 0.5), 0, 40);
+    const x = screenOf(90, alt, LOOK).x;
+    east.push(centre((i) => g(i, y), x, 6) - x);
+  }
+  for (const [name, r] of [
+    ['10° circle', spread(circle)],
+    ['east line', spread(east)],
+  ] as const) {
+    measured.push(`${name}: mean ${r.mean.toFixed(2)}, max ${r.max.toFixed(2)} px over ${r.n}`);
+    expect(Math.abs(r.mean), name).toBeLessThan(0.2);
+    expect(r.max, name).toBeLessThan(0.75);
+  }
+
+  // Due east, 2° up: the horizon line (measured 0.12 px high) and the compass point E
+  // standing on it.
+  const LOW: Look = { azDeg: 90, altDeg: 2, fovDeg: 10 };
+  const horizon = await view(LOW, {
+    showStars: false,
+    showConstellations: false,
+    showGrid: true,
+    showLabels: true,
+  });
+  const h = at(horizon);
+  const row = screenOf(90, 0, LOW).y;
+  const level: number[] = [];
+  for (let x = 20; x < W - 20; x += 8)
+    if (Math.abs(x - W / 2) > 8) level.push(centre((j) => h(x, j), row, 6) - row);
+  const flat = spread(level);
+  measured.push(
+    `horizon: mean ${flat.mean.toFixed(2)}, max ${flat.max.toFixed(2)} px over ${flat.n}`,
+  );
+  expect(Math.abs(flat.mean)).toBeLessThan(0.2);
+  expect(flat.max).toBeLessThan(0.75);
+  const compass = await page.evaluate(() => window.__orrery!.scene!.compass.placed);
+  const e = compass.find((p) => p.text === 'E')!;
+  expect(e, 'E is placed').toBeTruthy();
+  // Centred on azimuth 90°, its foot 4 px above the horizon.
+  expect((e.rect[0] + e.rect[2]) / 2).toBeCloseTo(W / 2, 3);
+  expect(e.rect[3]).toBeCloseTo(row - 4, 3);
+  test.info().annotations.push({ type: 'measured', description: measured.join('; ') });
+
+  // The constellations' names, over a wide view half below the horizon: each one placed sits
+  // where its point appears; none whose point has set is shown. Names keep clear of the
+  // interface's panels, which take the top of so small a window: out of the layout here
+  // (they are measured twice a second).
+  const WIDE: Look = { azDeg: 140, altDeg: 0, fovDeg: 90 };
+  await page.addStyleTag({ content: '[data-chrome] { display: none !important }' });
+  await view(WIDE, {
+    showStars: true,
+    showConstellations: true,
+    showGrid: false,
+    showLabels: true,
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.__orrery!.scene!.figureNames.placed.map((p) => p.text)))
+    .toEqual(expect.arrayContaining(['Orion', 'Taurus']));
+  const doc = JSON.parse(
+    readFileSync(new URL('../../public/data/constellations.json', import.meta.url), 'utf8'),
+  ) as { constellations: { name: string; labels: [number, number][] }[] };
+  const points = doc.constellations.flatMap((c) =>
+    c.labels.map(([ra, dec]) => {
+      const s = starSeen(ra / 15, dec, ISO);
+      return { name: c.name, altDeg: s.altDeg, ...screenOf(s.azDeg, s.altDeg, WIDE) };
+    }),
+  );
+  const inView = (p: { x: number; y: number }) => p.x > 0 && p.x < W && p.y > 0 && p.y < H;
+  const set = points.filter((p) => inView(p) && p.altDeg < -0.2);
+  expect(set.length, 'names whose points have set, in view').toBeGreaterThan(5);
+  const placed = await page.evaluate(() => window.__orrery!.scene!.figureNames.placed);
+  for (const { text, rect } of placed) {
+    const x = (rect[0] + rect[2]) / 2;
+    const y = (rect[1] + rect[3]) / 2;
+    const p = points
+      .filter((q) => q.name === text)
+      .sort((q, r) => Math.hypot(q.x - x, q.y - y) - Math.hypot(r.x - x, r.y - y))[0]!;
+    expect(p.altDeg, `${text} is up`).toBeGreaterThan(0);
+    // At this field a pixel is 0.18°: the app and astronomy-engine agree far better.
+    expect(Math.hypot(p.x - x, p.y - y), text).toBeLessThan(0.5);
+  }
+  for (const p of set) expect(placed.map((q) => q.text)).not.toContain(p.name);
+  const shown = await page
+    .locator('.sky-name.is-visible')
+    .evaluateAll((els) => els.map((el) => el.textContent));
+  expect(shown.sort()).toEqual(placed.map((p) => p.text).sort());
+
+  // C and Z switch the figures (and their names) and the grid; so do the toolbar's buttons.
+  const layers = () =>
+    page.evaluate(() => {
+      const s = window.__orrery!.scene!;
+      return [s.figures.lines.visible, s.figureNames.placed.length > 0, s.grid.lines.visible];
+    });
+  expect(await layers()).toEqual([true, true, false]);
+  const button = (name: string) =>
+    page.getByRole('button', { name, exact: true, includeHidden: true });
+  await expect(button('Constellations')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('c');
+  await page.keyboard.press('z');
+  await waitFrames(page, 2);
+  expect(await layers()).toEqual([false, false, true]);
+  await expect(button('Constellations')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button('Grid')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('c');
+  await page.keyboard.press('z');
+  await waitFrames(page, 2);
+  expect(await layers()).toEqual([true, true, false]);
   expectNoProblems(app);
 });

@@ -158,6 +158,12 @@ SOURCES: tuple[Source, ...] = (
         description="Constellation names and label positions",
     ),
     Source(
+        name="d3-celestial/LICENSE",
+        urls=(f"{GH}/ofrohn/d3-celestial/{D3_CELESTIAL}/LICENSE",),
+        license="BSD-3-Clause (Olaf Frohn)",
+        description="d3-celestial's licence, whose notice ships with the figures derived from it",
+    ),
+    Source(
         name="d3-celestial/mw.json",
         urls=(f"{GH}/ofrohn/d3-celestial/{D3_CELESTIAL}/data/mw.json",),
         license="BSD-3-Clause (Olaf Frohn)",

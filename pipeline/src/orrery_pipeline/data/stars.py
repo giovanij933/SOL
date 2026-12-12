@@ -132,12 +132,18 @@ def decode(data: bytes) -> list[tuple[float, float, float, float]]:
     return [(ra[i], dec[i], mag[i] / 20 - 1.5, bv[i] / 50) for i in range(n)]
 
 
+def tiers(stars: list[Star]) -> list[list[Star]]:
+    """Each tier's stars in file order: brightest first (ties keep the catalogue's order)."""
+    return [
+        sorted((s for s in stars if lo < s.vmag <= hi), key=lambda s: s.vmag) for lo, hi in TIERS
+    ]
+
+
 def main() -> None:
     stars = read_hyg()
     PUBLIC_DATA_DIR.mkdir(parents=True, exist_ok=True)
     names: list[dict[str, object]] = []
-    for tier, (lo, hi) in enumerate(TIERS):
-        chosen = sorted((s for s in stars if lo < s.vmag <= hi), key=lambda s: s.vmag)
+    for tier, ((lo, hi), chosen) in enumerate(zip(TIERS, tiers(stars), strict=True)):
         (PUBLIC_DATA_DIR / f"stars-{tier}.bin").write_bytes(encode(chosen))
         for index, s in enumerate(chosen):
             if s.name:

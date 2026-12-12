@@ -9,9 +9,9 @@ on the present moment and shows where everything is, to stated and tested tolera
 > renderer and the explorer work, with physical light, Earth's sky, Saturn's rings, eclipse
 > shadows, the belts and comets' tails. For daily use there is now an almanac tested
 > against the US Naval Observatory and NASA, your place and time zone, a Today panel, and a
-> sky view from the ground that shows everything where you would see it, through the air.
-> Next come constellations and a bluer sky there, then shareable links and curated
-> moments, then offline install. See
+> sky view from the ground that shows everything where you would see it, through the air,
+> with the constellations. Next come a bluer sky and darker nights there, then shareable
+> links and curated moments, then offline install. See
 > [ROADMAP.md](ROADMAP.md).
 
 ## What it does today
@@ -89,8 +89,10 @@ on the present moment and shows where everything is, to stated and tested tolera
   light's travel time, the eye's motion and the air's refraction are applied, so the
   setting Sun is lifted half a degree and drawn flattened. Altitudes and azimuths agree
   with JPL Horizons' to under 1″ for the Moon and Sun (2018–2019) and within the
-  ephemeris's own error over 1900–2099. Not yet: constellations, and the blue of the sky
-  (the colours are still single scattering without ozone).
+  ephemeris's own error over 1900–2099. The constellations' figures and names, compass
+  points and an altitude–azimuth grid (C, Z) are drawn over the sky, the figures meeting
+  the stars where they appear. Not yet: the blue of the sky (the colours are still single
+  scattering without ozone).
 - **Runs on WebGPU or WebGL 2**, and recovers by itself if the graphics driver resets.
 
 |                                                                    |                                                               |
@@ -156,6 +158,7 @@ Press **?** in the app for every control. The main ones:
 | 1 2 3 4                         | Camera: orbit, track, lock, sky               |
 | G                               | Sky view from your place, and back            |
 | S · O · L                       | Scale · orbits · labels                       |
+| C · Z                           | Sky view: constellations · alt-az grid        |
 | T · P · I                       | Today · your place · the body's data          |
 
 URL options: `?t=2024-04-08T18:17:00Z` (a moment, UTC), `focus=moon`,

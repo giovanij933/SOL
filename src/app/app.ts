@@ -481,8 +481,11 @@ export class OrreryApp {
   private skyContext(): SkyContext | null {
     if (!this.skyActive) return null;
     const ap = this.apparent;
+    const frame = skyFrame(this.sky.place, this.earthNow());
     return {
-      zenith: skyFrame(this.sky.place, this.earthNow()).up,
+      zenith: frame.up,
+      east: frame.east,
+      north: frame.north,
       fovDeg: this.sky.getLook().fovDeg,
       groundId: 'earth',
       k: ap.active ? ap.k : 0,

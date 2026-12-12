@@ -148,3 +148,10 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   and `overlayAlpha('keep')`): metered, a comet's few bright core pixels would set the
   exposure and the stars and tails would vanish. Light from many small sources that must
   not move the exposure follows the same pattern.
+- A three.js node material compiled on a geometry that lacks an attribute it reads logs
+  "Vertex attribute … not found" and draws nothing, even once the attribute arrives. A layer
+  whose data loads later starts with empty attributes (`render/skyLines.ts`).
+- The constellation figures, the alt-az grid, the constellations' names and the compass
+  points are drawn only in the sky view. Names and compass points keep clear of the
+  interface's panels (`[data-chrome]`, measured twice a second): a test that checks where
+  they go takes the panels out of the layout (`tests/e2e/sky.spec.ts`).

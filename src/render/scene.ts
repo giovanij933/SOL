@@ -8,14 +8,17 @@
  * Everything positional is camera-relative.
  */
 
-import { Quaternion, Vector3 } from 'three';
+import { Color, Quaternion, Vector3 } from 'three';
 import type { CameraPose } from '@/sim/camera';
 import type { OrbitSampler } from '@/sim/orbits';
 import type { ScaleModel } from '@/sim/scale';
 import { ShadowPlan } from '@/sim/shadows';
 import type { Settings } from '@/sim/store';
 import type { BodyRuntime, World } from '@/sim/world';
+import { refract } from '@/core/frames/apparent';
 import type { Vec3 } from '@/core/math/vec3';
+import { altAzGrid, COMPASS_POINTS, enu } from '@/sim/altAzGrid';
+import { direction, figurePieces, parseConstellations } from '@/sim/constellations';
 import type { Instant } from '@/core/time';
 import { darkExposure, pointMagnitudeShift } from '@/sim/exposure';
 import { decodeBelt } from '@/core/belts';
@@ -25,12 +28,14 @@ import { BodyLayer } from './bodies';
 import { BodyPointLayer } from './bodyPoints';
 import { CometLayer } from './comets';
 import type { Engine } from './engine';
-import { cameraQuaternion, icrfToRender } from './frame';
+import { cameraQuaternion, ICRF_TO_RENDER, icrfToRender, toRender } from './frame';
 import { LabelLayer } from './labels';
 import { OrbitLayer } from './orbits';
 import { RingLayer } from './rings';
+import { SkyLineLayer } from './skyLines';
 import { SkyOptics } from './skyOptics';
-import { decodeStars, StarLayer } from './stars';
+import { SkyTextLayer, type SkyTextProjector } from './skyText';
+import { decodeStars, StarLayer, type StarRecord } from './stars';
 import { GlareLayer } from './glare';
 import { MAX_MAGNIFIED, type MagnifiedDisk } from './postprocess';
 import { TextureStore } from './textures';
@@ -39,6 +44,9 @@ import { TextureStore } from './textures';
 export interface SkyContext {
   /** The observer's zenith (ICRF unit vector). */
   readonly zenith: Vec3;
+  /** The horizon's east and north (ICRF unit vectors): with the zenith, the place's frame. */
+  readonly east: Vec3;
+  readonly north: Vec3;
   /** Field of view across the screen's shorter side (degrees): narrower shows fainter. */
   readonly fovDeg: number;
   /** The body the observer stands on: never labelled, never refracted. */
@@ -95,6 +103,12 @@ export class SceneRenderer {
   readonly shadows: ShadowPlan;
   /** The sky view's refraction and aberration, shared by the shaders. */
   readonly optics = new SkyOptics();
+  /** The sky view's constellation figures (sim/constellations.ts) and their names. */
+  readonly figures: SkyLineLayer;
+  readonly figureNames: SkyTextLayer;
+  /** The sky view's alt-az grid (sim/altAzGrid.ts) and the compass points on its horizon. */
+  readonly grid: SkyLineLayer;
+  readonly compass: SkyTextLayer;
   readonly textures: TextureStore;
   private cssWidth = 1;
   private cssHeight = 1;
@@ -120,6 +134,30 @@ export class SceneRenderer {
     this.stars = new StarLayer(45_000, depth, this.optics);
     this.labels = new LabelLayer(d.labelContainer, d.world, d.scale, d.onPick);
     this.glare = new GlareLayer(d.world, d.scale);
+    this.figures = new SkyLineLayer({
+      name: 'constellations',
+      depth,
+      color: new Color(0.1, 0.16, 0.27),
+      optics: this.optics,
+    });
+    this.figures.setRotation(ICRF_TO_RENDER);
+    this.grid = new SkyLineLayer({
+      name: 'alt-az grid',
+      depth,
+      color: new Color(0.24, 0.19, 0.11),
+    });
+    const grid = altAzGrid();
+    this.grid.setPieces(grid.pieces, grid.weights);
+    this.figureNames = new SkyTextLayer(d.labelContainer, 'sky-name', 'centre');
+    this.compass = new SkyTextLayer(d.labelContainer, 'compass-point', 'above');
+    this.compass.setItems(
+      COMPASS_POINTS.map((c) => ({
+        text: c.text,
+        dir: enu((c.azDeg * Math.PI) / 180, 0),
+        // The cardinal points before the others.
+        rank: c.azDeg % 90 === 0 ? 0 : 1,
+      })),
+    );
     const scene = d.engine.scene;
     scene.add(
       this.stars.batch.mesh,
@@ -130,6 +168,8 @@ export class SceneRenderer {
       this.belts.group,
       this.comets.batch.mesh,
       this.points.batch.mesh,
+      this.figures.lines,
+      this.grid.lines,
     );
     d.engine.hdr.setOverlay(this.glare.node);
   }
@@ -146,10 +186,30 @@ export class SceneRenderer {
       try {
         const res = await fetch(`${this.d.baseUrl}data/stars-${tier}.bin`);
         if (!res.ok) continue;
-        this.stars.add(decodeStars(await res.arrayBuffer(), epochYear));
+        const stars = decodeStars(await res.arrayBuffer(), epochYear);
+        this.stars.add(stars);
+        // The figures join the naked-eye stars, as drawn (proper motion included).
+        if (tier === 0) void this.loadConstellations(stars);
       } catch {
         // Offline before the first cache fill: the sky stays empty, nothing else breaks.
       }
+    }
+  }
+
+  /** The constellation figures and names, on the naked-eye stars as drawn. */
+  private async loadConstellations(stars: readonly StarRecord[]): Promise<void> {
+    try {
+      const res = await fetch(`${this.d.baseUrl}data/constellations.json`);
+      if (!res.ok) return;
+      const figures = parseConstellations(await res.json(), stars.length);
+      this.figures.setPieces(figurePieces(figures, stars));
+      this.figureNames.setItems(
+        figures.flatMap((f) =>
+          f.labels.map(([ra, dec]) => ({ text: f.name, dir: direction(ra, dec), rank: f.rank })),
+        ),
+      );
+    } catch {
+      // Offline, or a file this build cannot read: the sky without figures.
     }
   }
 
@@ -218,6 +278,7 @@ export class SceneRenderer {
       settings.showLabels,
       sky ? { allow: this.skyLabels(pose, sky, focusId), groundId: sky.groundId } : null,
     );
+    this.updateSky(pose, settings, sky);
 
     // Camera: at the origin, oriented in the render frame; near plane follows the nearest
     // displayed surface so a camera 1 m above the ground still sees it.
@@ -267,6 +328,71 @@ export class SceneRenderer {
       const up =
         (disp[o]! - c[0]) * z[0] + (disp[o + 1]! - c[1]) * z[1] + (disp[o + 2]! - c[2]) * z[2];
       return up > 0 && mag[b.index]! <= faintest;
+    };
+  }
+
+  /**
+   * The sky view's figures, grid, names and compass points; hidden in space. Compass points
+   * go first and keep their place; names then avoid them and the bodies' labels.
+   */
+  private updateSky(pose: CameraPose, settings: Settings, sky: SkyContext | null): void {
+    const figures = sky !== null && settings.showConstellations;
+    this.figures.lines.visible = figures;
+    this.grid.lines.visible = sky !== null && settings.showGrid;
+    if (!sky || !settings.showLabels) {
+      this.compass.update(null);
+      this.figureNames.update(null);
+    }
+    if (!sky) return;
+    const e = toRender(sky.east);
+    const n = toRender(sky.north);
+    const u = toRender(sky.zenith);
+    // Columns: east, north and up in the render frame.
+    this.grid.setRotation([e[0], n[0], u[0], e[1], n[1], u[1], e[2], n[2], u[2]]);
+    if (!settings.showLabels) return;
+    const onScreen = this.screenProjector(pose);
+    const { east, north, zenith, beta, k } = sky;
+    const horizon: SkyTextProjector = (d) =>
+      onScreen([
+        d[0] * east[0] + d[1] * north[0] + d[2] * zenith[0],
+        d[0] * east[1] + d[1] * north[1] + d[2] * zenith[1],
+        d[0] * east[2] + d[1] * north[2] + d[2] * zenith[2],
+      ]);
+    // A name where its point appears: aberrated (to first order, as the stars) and lifted.
+    const seen: SkyTextProjector = (d) => {
+      const a: Vec3 = [d[0] + beta[0], d[1] + beta[1], d[2] + beta[2]];
+      const len = Math.hypot(...a);
+      const s = refract([a[0] / len, a[1] / len, a[2] / len], zenith, k);
+      if (s[0] * zenith[0] + s[1] * zenith[1] + s[2] * zenith[2] < 0) return null;
+      return onScreen(s);
+    };
+    const [w, h] = [this.cssWidth, this.cssHeight];
+    this.compass.update(horizon, this.labels.placed, w, h);
+    this.figureNames.update(
+      figures ? seen : null,
+      [...this.labels.placed, ...this.compass.placed.map((p) => p.rect)],
+      w,
+      h,
+    );
+  }
+
+  /** A direction (ICRF, unit) → CSS pixels for this frame's pose, or null if off screen. */
+  private screenProjector(pose: CameraPose): (d: Vec3) => { x: number; y: number } | null {
+    const { forward: f, up: u } = pose;
+    const r: Vec3 = [
+      f[1] * u[2] - f[2] * u[1],
+      f[2] * u[0] - f[0] * u[2],
+      f[0] * u[1] - f[1] * u[0],
+    ];
+    const w = this.cssWidth;
+    const h = this.cssHeight;
+    const scale = h / 2 / Math.tan(pose.fovY / 2);
+    return (d) => {
+      const z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2];
+      if (z <= 1e-6) return null;
+      const x = w / 2 + ((d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / z) * scale;
+      const y = h / 2 - ((d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z) * scale;
+      return x > -40 && x < w + 40 && y > -20 && y < h + 20 ? { x, y } : null;
     };
   }
 

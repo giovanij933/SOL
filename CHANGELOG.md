@@ -37,8 +37,16 @@ versions follow [Semantic Versioning](https://semver.org/).
     to under 1″ for the Moon and Sun in 2018–2019, and within the ephemeris's own error
     (about 20″ for Saturn, Uranus and Neptune) over 1900–2099; with astronomy-engine's to
     1″.
-  - Not yet: compass points and constellations; and the sky's colours, still single
-    scattering without ozone, so the sky above twilight is grey-green instead of deep blue.
+  - The 88 constellations' stick figures and names, the compass points on the horizon
+    and, with Grid or Z, a grid of altitude and azimuth. The figures (from d3-celestial)
+    join the stars as drawn, so they meet the stars wherever the stars appear, the air's
+    lift included: measured within 0.3 px of where astronomy-engine sees Orion's
+    shoulders, at 72″ a pixel. A constellation's name shows while its point is above the
+    horizon and clear of other labels and the panels. C turns the figures off.
+  - The toolbar offers the layers each view draws: orbits and belts in space, the
+    constellations and the grid from the ground.
+  - Not yet: the sky's colours, still single scattering without ozone, so the sky above
+    twilight is grey-green instead of deep blue.
 
 - **Today, where you are** (the Today tab of the right-hand panel, or T). For the place
   and the simulated day:

@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view camera and apparent places done; exit tests pass) · next: alt-az grid, compass points and constellations
+## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid and compass points done; exit tests pass) · next: Earth's sky (night metering, ozone, multiple scattering)
 
 ### M1 exit criteria
 
@@ -13,7 +13,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | `pnpm test` green with documented tolerances        | 147 unit and accuracy tests pass (`pnpm check`, which also runs typecheck, lint and format). Every tolerance has its measured maximum and reason in `tests/accuracy/tolerances.ts`.                                                                                                                                                                                                                                                            |
 | The app shows every v1 body at its correct position | Ephemeris accuracy tests per tier; `tests/e2e/placement.spec.ts`: planets drawn within 0.1 px of their float64 projected positions.                                                                                                                                                                                                                                                                                                            |
 | No jitter at 1 m and at 100 AU                      | `tests/e2e/precision.spec.ts`, both depth modes: the horizon reading 1 m above Earth varies by 0.0002 px over 4 frames with time running, 0.0000 px above Eris (96 AU), 0.0000 px on WebGPU; at 100 AU < 0.05 % of pixels change. Resolution (re-measured 2026-12-06): about ⅓ px, since 4× MSAA antialiases a level edge in quarter steps; each run tilts the camera by 0.64 px and checks the reading follows (0.63 px Earth, 0.82 px Eris). |
-| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). On GitHub, the default branch is `claude/orrery`; the Pages deploy runs from it once the web checks pass. CI's e2e job runs the functional tests only (`pnpm test:e2e:ci`, 30 tests; 21 took 13 minutes there); the rendering suite runs locally (see Environment notes).                                                                                                    |
+| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). On GitHub, the default branch is `claude/orrery`; the Pages deploy runs from it once the web checks pass. CI's e2e job runs the functional tests only (`pnpm test:e2e:ci`, 31 tests; 21 took 13 minutes there); the rendering suite runs locally (see Environment notes).                                                                                                    |
 
 ### M2 exit criteria
 
@@ -23,13 +23,13 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-12)
 
-- Vitest: 486 tests in 40 files (unit + accuracy + optics twins).
-- Pipeline (pytest): 51 tests; ruff and mypy --strict clean. The Triton calibration test
+- Vitest: 499 tests in 43 files (unit + accuracy + optics twins).
+- Pipeline (pytest): 58 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 62 tests (53 on WebGL 2, 9 on WebGPU). The whole suite last ran with all
-  62, 19.7 minutes on 2 workers; the two 1 m-above-Earth precision tests take about 3
+- Playwright: 63 tests (54 on WebGL 2, 9 on WebGPU). The whole suite last ran with all
+  63, 20.4 minutes on 2 workers; the two 1 m-above-Earth precision tests take about 3
   minutes each on the software renderer. The place spec's 6 tests take 1.8 minutes, the
-  Today spec's 4 about a minute, the sky spec's 5 75 s.
+  Today spec's 4 about a minute, the sky spec's 6 1.9 minutes.
 
 ## Done
 
@@ -296,9 +296,9 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | USNO rise, set and phase times ±1 min | `tests/accuracy/events.test.ts`: 5,909 rises and sets (all but one within 0.96 min; the last, the Sun grazing the South Pole's horizon, within 1.0″ of altitude), 1,038 Moon phases (0.65 min where ΔT is observed, 1.34 min by 2100). |
 | The 2024-04-08 eclipse path           | Same file: the point of greatest eclipse 4.1 km from NASA's, the path 200.6 km wide (NASA 198), totality 271.7 s on the central line (NASA 268), each difference explained by the radii NASA uses (tolerances.ts).                     |
 
-Place and time zones, the Today panel, the sky view's camera and apparent places are done;
-the rest of sky mode (the grid, compass points and constellations, Earth's sky) and
-shareable URLs remain.
+Place and time zones, the Today panel, the sky view's camera, apparent places,
+constellations, grid and compass points are done; the rest of sky mode (Earth's sky, with
+the night's metering) and shareable URLs remain.
 
 ### Done
 
@@ -500,6 +500,42 @@ shareable URLs remain.
     Not this step's doing: the frame drawn with the shaders' optics switched off shows the
     same 5 stars at the same exposure; it is the metering (ROADMAP.md, known issues), for
     Earth's sky to fix.
+- **Sky view, constellations, grid and compass points** (`src/sim/constellations.ts` and
+  `src/sim/altAzGrid.ts`, pure; `src/render/skyLines.ts`, `src/render/skyText.ts`; data
+  `public/data/constellations.json` from `pipeline/src/orrery_pipeline/data/constellations.py`).
+  - The 88 figures of d3-celestial (Olaf Frohn, BSD-3; its notice ships in the file and is
+    in CREDITS.md), each vertex replaced by the brightest naked-eye star within 1′: 751 of
+    757 within 1″ of their star. The other six are named and measured in the step: five
+    doubles whose fainter star d3-celestial chose (up to 30.6″, ι Cancri), and ξ UMa
+    (7.3″), which HYG places from another catalogue. 743 segments, the longest 25.6°
+    (Carina). The file holds star indices, not positions, so the figures move with the
+    stars, proper motion included.
+  - Drawn in pieces of at most 1° along great circles between the stars as drawn, each end
+    through the stars' optics (aberration, refraction): the figures meet the stars wherever
+    they appear. Names sit at d3-celestial's label points (each within 7.9° of its figure;
+    Puppis the farthest), aberrated and refracted the same way, shown while the point is
+    above the horizon, clear of the bodies' labels, the compass points and the panels, and
+    whole on screen. The grid: altitude circles every 10° to 80°, azimuth lines every 15°
+    (to the zenith for the cardinal points), the horizon brightest; the compass points N
+    to NW stand on the horizon whenever labels are on.
+  - Sky view only: C toggles the figures (on by default), Z the grid (off). The toolbar now
+    offers only the layers each view draws (orbits and belts in space, the constellations
+    and the grid from the ground); with every button, a phone's toolbar ran over the
+    place line.
+  - e2e (`tests/e2e/sky.spec.ts`, now 6 tests). Paris, 11 December 2026, 19:00 UTC, Orion
+    rising, a 10° field (72″ a pixel): Betelgeuse and Bellatrix drawn 0.01 and 0.03 px
+    from astronomy-engine's apparent places; the line between them, alone, 0.08 px off the
+    chord through those places on average and 0.28 px at most over 189 columns. Drawn
+    without the air's lift, the line was 3.5 px off and the test failed. The 10° circle
+    and the line to the east within 0.25 px of the horizon frame's projection, the horizon
+    0.12 px; the compass point E centred on azimuth 90° and standing 4 px above the
+    horizon. Over a 90° view half below the horizon, every name placed lies within 0.5 px
+    of its point as astronomy-engine sees it, and none of the 12 whose points have set is
+    shown. C, Z and the toolbar switch the layers.
+  - Reviewed in screenshots (night from Paris at 70° and 90°, the 390 × 844 phone). Found
+    and fixed: lines too bright for a dark sky, names cut by the screen's edge, the phone's
+    toolbar over the place line. Still: at night from the ground the meter draws few stars
+    (known issue, the next step), so a figure can join stars that are not drawn.
 - **Provenance corrected.** The twilight table in astronomy-engine's test suite does not
   state its source; against DE440 its times are truncated to the minute and one is a minute
   late. It now seeds the DE440 twilight times only. The 2018 opposition list (geometric
@@ -509,9 +545,9 @@ shareable URLs remain.
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Sky mode, the rest: the alt-az grid, compass points and constellations (d3-celestial,
-   BSD-3); Earth's sky with ozone and multiple scattering from lookup tables, which should
-   also make the ground view cheap to draw.
+1. Sky mode, the rest: metering the night sky as a dark-adapted eye would (few stars show
+   from the ground at night now); Earth's sky with ozone and multiple scattering from
+   lookup tables, which should also make the ground view cheap to draw.
 2. Shareable URLs for the full view state, favourites, curated moments.
 
 ## Environment notes

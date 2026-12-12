@@ -31,7 +31,8 @@ backlog for after v1's milestones, in order of value.
   photometry: a single view can be 40 % brighter or darker than the map's mean, which is
   what the albedo calibration matches (ADR-0010). Calibrated mosaics (USGS, from Voyager,
   Cassini, MESSENGER, LRO) would make every view right.
-- Milky Way and constellation lines; star colours and twinkle-free point spread.
+- Milky Way; constellation figures in space (they are drawn in the sky view); star colours
+  and twinkle-free point spread.
 - Comets: forward scattering by dust (tails seen with the Sun behind them brighten many
   times), and a user exposure control, a long exposure that shows faint tails. Comae and
   tails are done (ADR-0013, PROGRESS.md).
@@ -48,9 +49,10 @@ Exit: USNO rise/set/phase tests within ±1 min; the 2024-04-08 eclipse path test
 - Events engine: done (`src/events/`, PROGRESS.md), tested against DE440, USNO and NASA.
   Meteor showers need a source whose radiants, dates and rates can be checked; without
   one they are cut.
-- Sky mode: the camera at your place and apparent places (light time, aberration,
-  refraction, with the low Sun flattened) are done (PROGRESS.md). Still to come: the
-  alt-az grid, compass points and constellations; time-lapse. Its twilight needs ozone
+- Sky mode: the camera at your place, apparent places (light time, aberration,
+  refraction, with the low Sun flattened), the alt-az grid, compass points and the
+  constellations are done (PROGRESS.md). Still to come: metering the night sky as a
+  dark-adapted eye would (see Known issues); time-lapse. Its twilight needs ozone
   absorption and multiple scattering in Earth's sky (ADR-0009): with neither, the sky
   above the sunset glow is olive-grey where a real one is blue, and too dark; the day sky
   is too pale around the Sun.

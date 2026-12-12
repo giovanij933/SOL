@@ -31,6 +31,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: 'G · 4', action: 'Sky view: stand at your place and look at the sky' },
   { keys: 'S', action: 'True ↔ readable scale' },
   { keys: 'O · L · B', action: 'Orbits · labels · asteroid and Kuiper belts' },
+  { keys: 'C · Z', action: 'Sky view: constellations · alt-az grid' },
   { keys: 'I', action: 'Info panel' },
   { keys: 'T', action: 'Today: Sun, Moon, planets and events at your place' },
   { keys: 'P', action: 'Your place and time zone' },
@@ -186,6 +187,16 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
         case 'b':
         case 'B':
           actions.updateSettings(store, { showBelts: !store.getState().settings.showBelts });
+          return true;
+        case 'c':
+        case 'C': {
+          const show = !store.getState().settings.showConstellations;
+          actions.updateSettings(store, { showConstellations: show });
+          return true;
+        }
+        case 'z':
+        case 'Z':
+          actions.updateSettings(store, { showGrid: !store.getState().settings.showGrid });
           return true;
         case 'i':
         case 'I':

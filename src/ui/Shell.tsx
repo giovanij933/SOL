@@ -186,17 +186,9 @@ function Toolbar() {
           </button>
         ))}
       </div>
-      <div className="seg glass" role="group" aria-label="Layers and units">
-        <button
-          type="button"
-          aria-pressed={settings.showOrbits}
-          className={settings.showOrbits ? 'is-on' : undefined}
-          disabled={mode === 'sky'}
-          onClick={() => actions.updateSettings(app.store, { showOrbits: !settings.showOrbits })}
-          title={mode === 'sky' ? 'Orbits are not drawn in the sky view' : 'Orbits (O)'}
-        >
-          Orbits
-        </button>
+      {/* Only the layers the view draws: orbits and belts in space, the figures and the grid
+          from the ground. Disabled buttons would cost a phone's toolbar a row. */}
+      <div className="seg glass" role="group" aria-label="Layers">
         <button
           type="button"
           aria-pressed={settings.showLabels}
@@ -206,20 +198,57 @@ function Toolbar() {
         >
           Labels
         </button>
-        <button
-          type="button"
-          aria-pressed={settings.showBelts}
-          className={settings.showBelts ? 'is-on' : undefined}
-          disabled={mode === 'sky'}
-          onClick={() => actions.updateSettings(app.store, { showBelts: !settings.showBelts })}
-          title={
-            mode === 'sky'
-              ? 'The belts are not drawn in the sky view'
-              : 'Asteroid and Kuiper belts (B)'
-          }
-        >
-          Belts
-        </button>
+        {mode === 'sky' ? (
+          <>
+            <button
+              type="button"
+              aria-pressed={settings.showConstellations}
+              className={settings.showConstellations ? 'is-on' : undefined}
+              onClick={() =>
+                actions.updateSettings(app.store, {
+                  showConstellations: !settings.showConstellations,
+                })
+              }
+              title="Constellations (C)"
+            >
+              Constellations
+            </button>
+            <button
+              type="button"
+              aria-pressed={settings.showGrid}
+              className={settings.showGrid ? 'is-on' : undefined}
+              onClick={() => actions.updateSettings(app.store, { showGrid: !settings.showGrid })}
+              title="Altitude and azimuth grid (Z)"
+            >
+              Grid
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              aria-pressed={settings.showOrbits}
+              className={settings.showOrbits ? 'is-on' : undefined}
+              onClick={() =>
+                actions.updateSettings(app.store, { showOrbits: !settings.showOrbits })
+              }
+              title="Orbits (O)"
+            >
+              Orbits
+            </button>
+            <button
+              type="button"
+              aria-pressed={settings.showBelts}
+              className={settings.showBelts ? 'is-on' : undefined}
+              onClick={() => actions.updateSettings(app.store, { showBelts: !settings.showBelts })}
+              title="Asteroid and Kuiper belts (B)"
+            >
+              Belts
+            </button>
+          </>
+        )}
+      </div>
+      <div className="seg glass" role="group" aria-label="Units">
         <button
           type="button"
           onClick={() =>
@@ -381,8 +410,11 @@ function Help() {
             <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) and NASA / USGS /
             JPL (public domain), resized for the web. Stars: derived from the{' '}
             <a href="https://github.com/astronexus/HYG-Database">HYG Database</a> v4.1 by David Nash
-            (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). Cities:{' '}
-            <a href="https://www.geonames.org/">GeoNames</a> (
+            (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>).
+            Constellation figures and names: derived from{' '}
+            <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a>, © 2015 Olaf Frohn
+            (BSD 3-Clause; the notice ships in full in <code>data/constellations.json</code>).
+            Cities: <a href="https://www.geonames.org/">GeoNames</a> (
             <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Type: IBM Plex
             (SIL OFL 1.1).
           </p>

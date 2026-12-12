@@ -196,6 +196,43 @@ button {
   color: #fff;
 }
 
+/* Text on the sky (render/skyText.ts): under the bodies' labels, never picked. */
+.sky-name,
+.compass-point {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms var(--ease);
+  will-change: transform;
+  text-shadow:
+    0 0 2px #000,
+    0 0 6px rgb(0 0 0 / 0.8);
+}
+
+.sky-name {
+  font: 500 10px/14px var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgb(122 150 196);
+}
+
+.compass-point {
+  font: 600 12px/14px var(--sans);
+  letter-spacing: 0.06em;
+  color: rgb(222 186 128);
+}
+
+.sky-name.is-visible {
+  opacity: 0.75;
+}
+
+.compass-point.is-visible {
+  opacity: 1;
+}
+
 /* ---------------------------------------------------------------- clock (top-left) */
 
 .clock {

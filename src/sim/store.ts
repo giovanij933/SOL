@@ -30,6 +30,10 @@ export interface Settings {
   readonly showStars: boolean;
   /** The asteroid belt, Trojans, Hildas and the Kuiper belt as dots. */
   readonly showBelts: boolean;
+  /** The sky view: constellation figures and names. */
+  readonly showConstellations: boolean;
+  /** The sky view: the alt-az grid. */
+  readonly showGrid: boolean;
 }
 
 export interface RendererInfo {
@@ -66,6 +70,8 @@ export const DEFAULT_SETTINGS: Settings = {
   showLabels: true,
   showStars: true,
   showBelts: true,
+  showConstellations: true,
+  showGrid: false,
 };
 
 export type AppStore = StoreApi<AppState>;

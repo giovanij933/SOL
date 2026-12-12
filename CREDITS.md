@@ -38,6 +38,42 @@ right ascensions of the Hipparcos stars corrected. HYG v4.1 moved them from the 
 epoch (J1991.25) to J2000 without the 1/cos δ factor, which put them up to 15″ from their
 J2000 places; the pipeline restores it (`pipeline/src/orrery_pipeline/data/stars.py`).
 
+### Constellation figures
+
+`public/data/constellations.json` is derived from
+[d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn (data files
+`constellations.lines.json` and `constellations.json`), under the BSD 3-Clause licence.
+
+Changes from the original: each vertex of the stick figures replaced by the index of the
+brightest naked-eye star within 1′ of it (`pipeline/src/orrery_pipeline/data/constellations.py`);
+names, ranks and label points kept. The file carries the notice below in full, as the
+licence asks.
+
+> Copyright (c) 2015, Olaf Frohn
+> All rights reserved.
+>
+> Redistribution and use in source and binary forms, with or without modification, are
+> permitted provided that the following conditions are met:
+>
+> 1. Redistributions of source code must retain the above copyright notice, this list of
+>    conditions and the following disclaimer.
+> 2. Redistributions in binary form must reproduce the above copyright notice, this list of
+>    conditions and the following disclaimer in the documentation and/or other materials
+>    provided with the distribution.
+> 3. Neither the name of the copyright holder nor the names of its contributors may be used
+>    to endorse or promote products derived from this software without specific prior
+>    written permission.
+>
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS
+> OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+> MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+> COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+> EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+> SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+> HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
+> TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+> SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 ### Minor-planet belts
 
 `public/data/belts-0.bin` and `belts-1.bin` hold the orbits of 150 000 asteroids, Trojans,

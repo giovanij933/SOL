@@ -12,6 +12,16 @@ import type { GlareState } from '../../src/render/glare';
 import type { ExposureState } from '../../src/render/postprocess';
 
 /** What the tests read from `window.__orrery` (a structural subset of OrreryApp). */
+export interface DebugSkyLines {
+  lines: { visible: boolean };
+  pieceCount: number;
+}
+
+export interface DebugSkyText {
+  text: string;
+  rect: [number, number, number, number];
+}
+
 export interface DebugApp {
   frames: number;
   engine: {
@@ -107,6 +117,12 @@ export interface DebugApp {
     /** Bodies' disks (render/bodies.ts) and atmospheres (render/atmosphere.ts). */
     bodies: { group: { visible: boolean } };
     atmospheres: { group: { visible: boolean } };
+    /** The sky view's constellation figures and alt-az grid (render/skyLines.ts). */
+    figures: DebugSkyLines;
+    grid: DebugSkyLines;
+    /** Their texts (render/skyText.ts): what was placed in the last frame, CSS px. */
+    figureNames: { placed: DebugSkyText[] };
+    compass: { placed: DebugSkyText[] };
     /** Eclipse shadows (sim/shadows.ts), recomputed every frame. */
     shadows: {
       /** Switched off, no body shadows another. */
@@ -221,14 +237,22 @@ export async function settleExposure(
 
 /**
  * Hide every panel and the labels, so only the scene is on screen; the belts too unless asked
- * for (tests that measure bodies from afar would find their dots in the way).
+ * for (tests that measure bodies from afar would find their dots in the way), and the sky
+ * view's constellations and grid (lines across what a test measures).
  */
 export async function clearScreen(
   page: Page,
-  opts: { labels?: boolean; orbits?: boolean; stars?: boolean; belts?: boolean } = {},
+  opts: {
+    labels?: boolean;
+    orbits?: boolean;
+    stars?: boolean;
+    belts?: boolean;
+    constellations?: boolean;
+    grid?: boolean;
+  } = {},
 ): Promise<void> {
   await page.evaluate(
-    ({ labels, orbits, stars, belts }) => {
+    ({ labels, orbits, stars, belts, constellations, grid }) => {
       const a = window.__orrery!;
       const s = a.store.getState();
       a.store.setState({
@@ -239,6 +263,8 @@ export async function clearScreen(
           showOrbits: orbits,
           showStars: stars,
           showBelts: belts,
+          showConstellations: constellations,
+          showGrid: grid,
         },
       });
     },
@@ -247,6 +273,8 @@ export async function clearScreen(
       orbits: opts.orbits ?? true,
       stars: opts.stars ?? true,
       belts: opts.belts ?? false,
+      constellations: opts.constellations ?? false,
+      grid: opts.grid ?? false,
     },
   );
 }

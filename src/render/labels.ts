@@ -145,6 +145,9 @@ export class LabelLayer {
    */
   obstacles: [number, number, number, number][] = [];
 
+  /** Every rectangle taken this frame (CSS px): the obstacles and the labels placed. */
+  readonly placed: [number, number, number, number][] = [];
+
   /** The sky view's filter, or null in space. */
   private sky: SkyLabelFilter | null = null;
   private allow: ((b: BodyRuntime) => boolean) | null = null;
@@ -213,6 +216,8 @@ export class LabelLayer {
       }
       lab.el.classList.toggle('is-focus', lab.body.id === focusId);
     }
+    this.placed.length = 0;
+    this.placed.push(...placed);
   }
 
   /** The body under a CSS-pixel position, preferring the nearest disk that contains it. */
