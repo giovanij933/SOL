@@ -377,6 +377,28 @@ export const TOL = {
      */
     centralDurationS: 5.5,
   },
+  sky: {
+    /**
+     * The twin's first order vs the reference's, relative, all 99 radiances: the Earth's
+     * curvature (under 1 % with the Sun and the eye 20° or more up), the Chapman function's
+     * closed form along sunlight's path and 20 steps along the eye's (2,000 differ by 0.1–0.3 %).
+     * Measured 0.83 % (Sun 70°, blue), mean 0.27 %.
+     */
+    singleScatteringRel: 0.012,
+    /**
+     * The sky as drawn vs all orders. What remains is the method's (Hillaire 2020), measured by
+     * replaying its two approximations inside the reference (successive orders split, M3d-4b):
+     * scattering the diffuse light isotropically towards the eye makes the sky up to 20 % too
+     * bright opposite a low Sun (red, the aerosols' forward peak) and 6 % too dark near the
+     * horizon (blue); the series' estimate of the mean diffuse light is 3–20 % low. The two
+     * partly cancel. Measured 14.8 % (Sun 60°, eye 30° from the zenith opposite it, red); single
+     * scattering alone is 53 % off. A table of the diffuse light's moments would remove most of
+     * it (ROADMAP).
+     */
+    radianceRel: 0.16,
+    /** Mean of the same. Measured 4.5 % (single scattering alone: 31 %). */
+    radianceMeanRel: 0.05,
+  },
 } as const;
 
 export { ARCSEC_RAD, MAS_RAD };

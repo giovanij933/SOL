@@ -22,7 +22,7 @@ import type { CameraPose } from '@/sim/camera';
 import { GLARE, glareEnergy, glareExtentPx, glareStrength } from '@/sim/glare';
 import type { ScaleModel } from '@/sim/scale';
 import type { BodyRuntime, World } from '@/sim/world';
-import { atmosphereOf, ScaledAtmosphere } from './atmosphere';
+import type { Airs, ScaledAtmosphere } from './atmosphere';
 
 /** What the glare did in the last frame (for tests and debugging). */
 export interface GlareState {
@@ -81,6 +81,7 @@ export class GlareLayer {
   constructor(
     private readonly world: World,
     private readonly scale: ScaleModel,
+    airs: Airs,
   ) {
     this.sun = world.has('sun') ? world.get('sun') : null;
     if (this.sun) {
@@ -89,8 +90,8 @@ export class GlareLayer {
       if (y > 0) this.tint.multiplyScalar(1 / y);
     }
     for (const b of world.bodies) {
-      const spec = b.body.render.atmosphere;
-      if (spec) this.airs.set(b.index, new ScaledAtmosphere(atmosphereOf(spec)));
+      const air = airs.get(b.id);
+      if (air) this.airs.set(b.index, air);
     }
     this.node = Fn(() => {
       // Distance from the Sun's centre and outside its disk, CSS px (screenUV runs from the

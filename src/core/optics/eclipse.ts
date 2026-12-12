@@ -17,7 +17,7 @@
 
 import { gaussLegendre, integrate } from '@/core/math/quadrature';
 import type { Vec3 } from '@/core/math/vec3';
-import { type Atmosphere, opticalDepthToSpace } from './atmosphere';
+import { type Atmosphere, opticalDepthToSpace, ozoneAirMass } from './atmosphere';
 
 /**
  * The Sun's limb darkening, quadratic law with V-band coefficients (after Neckel & Labs
@@ -197,7 +197,8 @@ export interface SunPastAtmosphere {
  * angle at the observer is −cos θ), and the planet blocks it below θ = asin(R/r). So the disk
  * is cut into rings about the planet's centre: the light of a ring is a difference of
  * `sunVisibleFraction` at its two radii (exact, limb darkening included) and is dimmed by
- * the transmittance of the ring's middle ray. A single ray to the Sun's centre would not do:
+ * the transmittance of the ring's middle ray (through the ozone too, once the air has its sky
+ * table). A single ray to the Sun's centre would not do:
  * from orbit the disk spans many scale heights of the air, and the ray to the centre of a
  * Sun half set behind the limb crosses the whole atmosphere while the half above it is
  * clear. The rings run from the limb (or the disk's near edge) to the top of the air (or the
@@ -215,7 +216,8 @@ export function sunPastAtmosphere(
   ld: readonly [number, number] = SUN_LIMB_DARKENING,
 ): SunPastAtmosphere {
   const transmittance = (theta: number): Vec3 => {
-    const tau = opticalDepthToSpace(air, r, -Math.cos(theta), R);
+    const mu = -Math.cos(theta);
+    const tau = opticalDepthToSpace(air, r, mu, R, ozoneAirMass(air, r, mu, R));
     return [Math.exp(-tau[0]), Math.exp(-tau[1]), Math.exp(-tau[2])];
   };
   if (!(r > R) || !(a > 0)) return { visible: 0, transmittance: [0, 0, 0] };

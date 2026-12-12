@@ -117,6 +117,9 @@ export interface DebugApp {
     /** Bodies' disks (render/bodies.ts) and atmospheres (render/atmosphere.ts). */
     bodies: { group: { visible: boolean } };
     atmospheres: { group: { visible: boolean } };
+    /** Each body's atmosphere (render/atmosphere.ts `Airs`) and whether its table is in. */
+    airs: { get(id: string): { atmosphere: { table: unknown } } | null };
+    skyTablesSettled: boolean;
     /** The sky view's constellation figures and alt-az grid (render/skyLines.ts). */
     figures: DebugSkyLines;
     grid: DebugSkyLines;
@@ -198,6 +201,10 @@ export async function openApp(page: Page, query: string, minFrames = 3): Promise
   const sep = query.includes('?') ? '&' : '?';
   await page.goto(`/${query}${sep}debug=1`);
   await waitFrames(page, minFrames, 90_000);
+  // The sky tables change the air's light when they land: let them land first.
+  await page.waitForFunction(() => window.__orrery?.scene?.skyTablesSettled === true, undefined, {
+    timeout: 30_000,
+  });
   return { problems };
 }
 

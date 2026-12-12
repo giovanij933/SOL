@@ -14,8 +14,8 @@ backlog for after v1's milestones, in order of value.
   (only the Sun has a glare). Rings as occulters of the Sun's glare: they do not dim it
   yet. HDR, automatic exposure, the Sun's glare, stars hidden by a bright sky and
   dithering are done (ADR-0010, PROGRESS.md).
-- Earth's atmosphere is done (PROGRESS.md); its twilight (ozone, multiple scattering) moves
-  to sky mode in M3; the other atmospheres are moved past v1 (see Cuts).
+- Earth's atmosphere is done, its twilight included (ozone, multiple scattering; PROGRESS.md);
+  the other atmospheres are moved past v1 (see Cuts).
 - Faint rings for Jupiter, Uranus and Neptune (narrow and dark; each needs its own radial
   profile). Saturn's rings are done (PROGRESS.md); still to add there: the opposition
   surge, planetshine on the rings and ringshine on the planet's night side.
@@ -52,11 +52,9 @@ Exit: USNO rise/set/phase tests within ±1 min; the 2024-04-08 eclipse path test
 - Sky mode: the camera at your place, apparent places (light time, aberration,
   refraction, with the low Sun flattened), the alt-az grid, compass points, the
   constellations and the night's metering (the Moon apart from the sky) are done
-  (PROGRESS.md). Still to come: time-lapse; the night sky's own light (airglow, and
-  moonlight in the air, which should thin the stars on a moonlit night). Its twilight
-  needs ozone absorption and multiple scattering in Earth's sky (ADR-0009): with neither,
-  the sky above the sunset glow is olive-grey where a real one is blue, and too dark; the
-  day sky is too pale around the Sun.
+  (PROGRESS.md), and so are the sky's colours: ozone and multiple scattering (ADR-0009).
+  Still to come: time-lapse; the night sky's own light (airglow, and moonlight in the air,
+  which should thin the stars on a moonlit night).
 - Location from geolocation, an offline city list, or by hand; time zones: done
   (`src/core/place/`, PROGRESS.md).
 - Shareable URLs for the full view state; favourites; curated moments (2024 eclipse,
@@ -120,11 +118,16 @@ Exit: P-tier tests within 1 m of DE440.
 - **Ring radii** come from the NSSDCA fact sheets as tabulated by planetmapper (NSSDCA was
   unreachable from the build sandbox); marked provisional until checked at the source.
 
-- **Earth's sky is single scattering** (ADR-0009): twilight and the night side of the
-  terminator are too dark, and the sky just above the horizon darkens slightly where real
-  skies stay bright. No ozone (the twilight sky's deep blue). Refraction moves what is
-  seen through the air (the bodies, the stars), but the scattered light is computed along
-  straight rays.
+- **Earth's sky approximates its multiple scattering** (Hillaire 2020; ADR-0009): within
+  15 % of an exact solution with the Sun 20–90° up (4.5 % on average), too bright opposite
+  a low Sun and too dark near the horizon. A table of the diffuse light's angular moments
+  from an exact solution in a spherical atmosphere would remove most of it; a check
+  against an independent solver (DISORT) would confirm the pipeline's own reference, and a
+  spherical one (Monte Carlo) would reach twilight, which the flat reference cannot: the
+  civil-twilight sky looks too violet.
+  Refraction moves what is seen through the air (the bodies, the stars), but the scattered
+  light is computed along straight rays. The sky does not light the ground or the clouds,
+  and the umbra's colour on an eclipsed Moon lacks ozone's blue fringe.
 - **Clouds are one deck at 5 km** with an illustrative albedo (0.7, provisional); the
   map's coverage scales it. No cloud thickness, no cloud tops in sunrise light.
 - **The sea reflects only the Sun**, not the sky: at grazing angles it stays dark where a

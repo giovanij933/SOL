@@ -14,7 +14,7 @@ import { SUN_CENTRE_LUMINANCE } from '@/sim/exposure';
 import { lambertAlbedo } from '@/sim/photometry';
 import type { ScaleModel } from '@/sim/scale';
 import type { BodyRuntime, World } from '@/sim/world';
-import { atmosphereOf, ScaledAtmosphere } from './atmosphere';
+import type { Airs, ScaledAtmosphere } from './atmosphere';
 import { setAtmosphere } from './atmosphereOptics';
 import {
   createBodyMaterial,
@@ -87,6 +87,7 @@ export class BodyLayer {
     private readonly textures: TextureStore,
     private readonly shadows: ShadowPlan,
     optics: SkyOptics,
+    airs: Airs,
   ) {
     this.group.name = 'bodies';
     const box = new BoxGeometry(2, 2, 2);
@@ -156,9 +157,7 @@ export class BodyLayer {
         radii: rt.radiiKm,
         textureKey: key,
         ringRadiiKm,
-        atmosphere: render.atmosphere
-          ? new ScaledAtmosphere(atmosphereOf(render.atmosphere))
-          : null,
+        atmosphere: airs.get(rt.id),
         extraKeys,
         cloudAltitudeKm: clouds ? clouds.altitudeKm.value : null,
         emissive,

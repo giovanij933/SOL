@@ -21,7 +21,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "fixtures": ("orrery_pipeline.fixtures.run", "Generate reference fixtures for accuracy tests"),
     "data": (
         "orrery_pipeline.data.run",
-        "Generate app data: stars, constellations, small bodies, cities",
+        "Generate app data: stars, constellations, small bodies, cities, sky tables",
     ),
     "textures": ("orrery_pipeline.data.textures", "Generate multi-resolution textures"),
     "de": ("orrery_pipeline.de.chunks", "Generate DE440 Chebyshev chunks for the precision tier"),

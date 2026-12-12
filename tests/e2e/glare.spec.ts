@@ -250,7 +250,10 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
 
     if (backend === 'webgl2') {
       // Setting behind the limb: half the disk is hidden, and its light crosses the upper
-      // air, dimmed and reddened (the mean over the part seen, core/optics/eclipse.ts).
+      // air, dimmed and reddened (the mean over the part seen, core/optics/eclipse.ts). Red
+      // gets through best; green need not beat blue: ozone's Chappuis band absorbs 550 nm 27
+      // times more than 440 nm, and the grazing path crosses the stratosphere's ozone.
+      // Measured 0.837/0.766/0.776 (R > B > G) once ozone was added; 0.889/0.837/0.778 before.
       await page.evaluate(() => {
         const a = window.__orrery!;
         a.engine!.hdr.fixedExposure = null;
@@ -266,8 +269,8 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
       expect(limb.state.visible).toBeGreaterThan(0.2);
       expect(limb.state.visible).toBeLessThan(0.8);
       expect(t[0], 'reddened').toBeGreaterThan(t[1]);
-      expect(t[1], 'reddened').toBeGreaterThan(t[2]);
-      expect(t[2]).toBeGreaterThan(0.3);
+      expect(t[0], 'reddened').toBeGreaterThan(t[2]);
+      expect(Math.min(...t)).toBeGreaterThan(0.3);
       expectMatch(limb, rl);
     }
     expectNoProblems(app);

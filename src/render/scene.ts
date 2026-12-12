@@ -22,7 +22,9 @@ import { direction, figurePieces, parseConstellations } from '@/sim/constellatio
 import type { Instant } from '@/core/time';
 import { darkExposure, pointMagnitudeShift } from '@/sim/exposure';
 import { decodeBelt } from '@/core/belts';
-import { AtmosphereLayer } from './atmosphere';
+import { parseSkyTable } from '@/core/optics/skyTable';
+import { expectedSkyTableParameters } from '@/sim/atmosphereSpec';
+import { Airs, AtmosphereLayer } from './atmosphere';
 import { BeltLayer, beltFade } from './belts';
 import { BodyLayer } from './bodies';
 import { BodyPointLayer } from './bodyPoints';
@@ -96,6 +98,8 @@ export class SceneRenderer {
   readonly bodies: BodyLayer;
   readonly rings: RingLayer;
   readonly atmospheres: AtmosphereLayer;
+  /** Every body's atmosphere, shared by the layers that draw with it. */
+  readonly airs: Airs;
   readonly points: BodyPointLayer;
   readonly orbits: OrbitLayer;
   /** The minor-planet belts, loaded the first time they are shown. */
@@ -130,16 +134,32 @@ export class SceneRenderer {
     const depth = d.engine.info.depth;
     this.textures = textures;
     this.shadows = new ShadowPlan(d.world);
-    this.bodies = new BodyLayer(d.world, d.scale, depth, textures, this.shadows, this.optics);
+    this.airs = new Airs(d.world);
+    this.bodies = new BodyLayer(
+      d.world,
+      d.scale,
+      depth,
+      textures,
+      this.shadows,
+      this.optics,
+      this.airs,
+    );
     this.rings = new RingLayer(d.world, d.scale, depth, textures, this.optics);
-    this.atmospheres = new AtmosphereLayer(d.world, d.scale, depth, textures, this.shadows);
+    this.atmospheres = new AtmosphereLayer(
+      d.world,
+      d.scale,
+      depth,
+      textures,
+      this.shadows,
+      this.airs,
+    );
     this.points = new BodyPointLayer(d.world, d.scale, depth, this.shadows);
     this.orbits = new OrbitLayer(d.sampler, d.scale);
     this.belts = new BeltLayer(depth);
     this.comets = new CometLayer(d.world, d.scale, depth);
     this.stars = new StarLayer(45_000, depth, this.optics);
     this.labels = new LabelLayer(d.labelContainer, d.world, d.scale, d.onPick);
-    this.glare = new GlareLayer(d.world, d.scale);
+    this.glare = new GlareLayer(d.world, d.scale, this.airs);
     this.figures = new SkyLineLayer({
       name: 'constellations',
       depth,
@@ -200,6 +220,42 @@ export class SceneRenderer {
         // Offline before the first cache fill: the sky stays empty, nothing else breaks.
       }
     }
+  }
+
+  /**
+   * Each atmosphere's sky table (orrery_pipeline/data/sky.py): its multiple scattering and
+   * the ozone on sunlight's path. Until it arrives, and if it fails to, or was built for other
+   * values than the catalogue's, the air scatters sunlight once and the sky is darker.
+   */
+  async loadSkyTables(): Promise<void> {
+    try {
+      await this.fetchSkyTables();
+    } finally {
+      this.skyTablesSettled = true;
+    }
+  }
+
+  /** True once every sky table has arrived or failed to (end-to-end tests wait for it). */
+  skyTablesSettled = false;
+
+  private async fetchSkyTables(): Promise<void> {
+    await Promise.all(
+      this.airs.ids().map(async (id) => {
+        try {
+          const res = await fetch(`${this.d.baseUrl}data/sky-${id}.bin`);
+          if (!res.ok) return;
+          const file = parseSkyTable(await res.arrayBuffer());
+          const want = expectedSkyTableParameters(this.d.world.get(id).body);
+          if (!want || want.some((v, k) => v !== file.parameters[k])) {
+            console.warn(`sky-${id}.bin is out of date: regenerate it (pipeline: sky)`);
+            return;
+          }
+          this.airs.setTable(id, file.table);
+        } catch {
+          // Offline before the first cache fill, or a file this build cannot read.
+        }
+      }),
+    );
   }
 
   /** The constellation figures and names, on the naked-eye stars as drawn. */

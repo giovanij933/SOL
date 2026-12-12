@@ -6,20 +6,31 @@ import {
   integrateSegment,
   makeAtmosphere,
   miePhase,
+  opticalDepthToSpace,
+  ozoneCumulative,
+  ozoneDensity,
+  ozoneSegmentColumn,
+  ozoneVerticalDepth,
   rayleighPhase,
+  sampleSkyTable,
   scaleAtmosphere,
   segmentNodes,
   segmentNodeU,
+  skyTableAt,
+  skyTableUv,
   slantColumn,
   STEPS,
   sunTransmittance,
   sunVisibility,
+  withSkyTable,
   type Atmosphere,
+  type AtmosphereInputs,
+  type SkyTable,
 } from './atmosphere';
 
 // An Earth-like atmosphere: Rayleigh optical depths at 680/550/440 nm from Hansen & Travis
 // (1974) with an 8 km scale height; clean-continental aerosols (τ 0.064 at 550 nm).
-const EARTH = makeAtmosphere({
+const EARTH_INPUTS: AtmosphereInputs = {
   rayleighOpticalDepth: [0.0411, 0.0973, 0.2428],
   rayleighScaleHeightKm: 8,
   mie: {
@@ -28,6 +39,13 @@ const EARTH = makeAtmosphere({
     asymmetry: 0.8,
     scaleHeightKm: 1.2,
   },
+};
+const EARTH = makeAtmosphere(EARTH_INPUTS);
+// The same with 300 DU of ozone in a tent 10–40 km up (the catalogue's values).
+const OZONE_TAU: Vec3 = [0.01081, 0.02657, 0.0009782];
+const EARTH_O3 = makeAtmosphere({
+  ...EARTH_INPUTS,
+  ozone: { opticalDepth: OZONE_TAU, centreKm: 25, halfWidthKm: 15 },
 });
 const R = 6371;
 const SPHERE: Vec3 = [R, R, R];
@@ -455,3 +473,163 @@ function bruteForce(a: Atmosphere, o: Vec3, d: Vec3, sun: Vec3, t0: number, t1: 
   }
   return [L[0]! * Math.PI, L[1]! * Math.PI, L[2]! * Math.PI];
 }
+
+describe('ozone', () => {
+  const c = 25;
+  const w = 15;
+
+  it('the tent holds the vertical optical depth given, and the top rises to clear it', () => {
+    const t = ozoneVerticalDepth(EARTH_O3);
+    for (let k = 0; k < 3; k++) expect(t[k]).toBeCloseTo(OZONE_TAU[k]!, 15);
+    expect(ozoneVerticalDepth(EARTH)).toEqual([0, 0, 0]);
+    expect(EARTH_O3.topKm).toBe(80); // 10 scale heights of 8 km clear the layer's 40 km
+    const thin = makeAtmosphere({
+      rayleighOpticalDepth: EARTH_INPUTS.rayleighOpticalDepth,
+      rayleighScaleHeightKm: 3,
+      ozone: { opticalDepth: OZONE_TAU, centreKm: 25, halfWidthKm: 15 },
+    });
+    expect(thin.topKm).toBe(40);
+  });
+
+  it('its cumulative column is the integral of the density: 0 below, w/2 at the peak, w above', () => {
+    expect(ozoneCumulative(0, c, w)).toBe(0);
+    expect(ozoneCumulative(c, c, w)).toBeCloseTo(w / 2, 12);
+    expect(ozoneCumulative(100, c, w)).toBeCloseTo(w, 12);
+    for (const h of [12, 20, 25, 31, 39.9]) {
+      const n = 20000;
+      let sum = 0;
+      for (let i = 0; i < n; i++) sum += ozoneDensity(((i + 0.5) / n) * h, c, w) * (h / n);
+      expect(ozoneCumulative(h, c, w)).toBeCloseTo(sum, 6);
+    }
+  });
+
+  it('a segment holds the exact column when its height changes linearly, either way', () => {
+    expect(ozoneSegmentColumn(5, 45, c, w, 40)).toBeCloseTo(w, 12);
+    expect(ozoneSegmentColumn(45, 5, c, w, 80)).toBeCloseTo(2 * w, 12);
+    expect(ozoneSegmentColumn(25, 25, c, w, 7)).toBeCloseTo(7, 12);
+    // Level segments switch to the density at the middle without a jump.
+    const a = ozoneSegmentColumn(20, 20 + 1.0001e-3 * w, c, w, 1);
+    const b = ozoneSegmentColumn(20, 20 + 0.9999e-3 * w, c, w, 1);
+    expect(Math.abs(a - b)).toBeLessThan(1e-6);
+  });
+
+  it('dims a slant view ray as brute force does', () => {
+    const view = dir(10);
+    const got = sky(EARTH_O3, 0, view, 30).transmittance;
+    const ref = sky(EARTH, 0, view, 30).transmittance;
+    // The ozone's share of the optical depth along the ray, by brute force.
+    const seg = atmosphereSegment([0, 0, R], view, SPHERE, EARTH_O3.topKm)!;
+    const n = 200000;
+    const ds = (seg.t1 - seg.t0) / n;
+    let col = 0;
+    for (let i = 0; i < n; i++) {
+      const t = seg.t0 + (i + 0.5) * ds;
+      const h = Math.hypot(view[0] * t, view[1] * t, R + view[2] * t) - R;
+      col += ozoneDensity(h, c, w) * ds;
+    }
+    for (let k = 0; k < 3; k++) {
+      const tauO3 = Math.log(ref[k]! / got[k]!);
+      expect(relErr(tauO3, (OZONE_TAU[k]! / w) * col)).toBeLessThan(2e-3);
+    }
+  });
+
+  it('dims sunlight by its vertical optical depth times the air mass given', () => {
+    const t0 = opticalDepthToSpace(EARTH_O3, R, 0.5, R);
+    const t2 = opticalDepthToSpace(EARTH_O3, R, 0.5, R, 2.5);
+    for (let k = 0; k < 3; k++) expect(t2[k]! - t0[k]!).toBeCloseTo(2.5 * OZONE_TAU[k]!, 12);
+    // Without a table there is no air mass: sunlight crosses no ozone.
+    expect(sunTransmittance(EARTH_O3, R, 0.5, R, SUN_RADIUS)).toEqual(
+      sunTransmittance(EARTH, R, 0.5, R, SUN_RADIUS),
+    );
+  });
+});
+
+/** A small table whose values are a known function of the sample's indices. */
+function indexTable(width: number, height: number): SkyTable {
+  const data = new Float32Array(width * height * 4);
+  for (let j = 0; j < height; j++)
+    for (let i = 0; i < width; i++)
+      for (let k = 0; k < 4; k++) data[4 * (j * width + i) + k] = k + 10 * i + 100 * j;
+  return { width, height, data };
+}
+
+/** A smooth table: Ψ_ms brighter with the Sun higher and lower down; air mass ≥ 1. */
+function smoothTable(width = 33, height = 17): SkyTable {
+  const data = new Float32Array(width * height * 4);
+  for (let j = 0; j < height; j++)
+    for (let i = 0; i < width; i++) {
+      const u = i / (width - 1);
+      const v = j / (height - 1);
+      const sunUp = Math.max(0, 2 * u - 1);
+      const base = 4 * (j * width + i);
+      data[base] = 0.02 * (0.2 + sunUp) * (1 - 0.5 * v);
+      data[base + 1] = 0.03 * (0.2 + sunUp) * (1 - 0.5 * v);
+      data[base + 2] = 0.04 * (0.2 + sunUp) * (1 - 0.5 * v);
+      data[base + 3] = 1 + 10 * (1 - u) * (1 - v);
+    }
+  return { width, height, data };
+}
+
+describe('sky table', () => {
+  it('maps heights and Sun angles to its axes, fine near the ground and the horizon', () => {
+    expect(skyTableUv(0, -1)).toEqual([0, 0]);
+    expect(skyTableUv(1, 1)).toEqual([1, 1]);
+    expect(skyTableUv(0.25, 0)).toEqual([0.5, 0.5]);
+    expect(skyTableUv(0.25, 0.25)[0]).toBeCloseTo(0.75, 12);
+    expect(skyTableUv(0.25, -0.25)[0]).toBeCloseTo(0.25, 12);
+    expect(skyTableUv(2, 3)).toEqual([1, 1]);
+    expect(skyTableUv(-1, -3)).toEqual([0, 0]);
+  });
+
+  it('returns the samples at its nodes and blends linearly between them', () => {
+    const t = indexTable(5, 3);
+    expect(sampleSkyTable(t, 0, 0)).toEqual([0, 1, 2, 3]);
+    expect(sampleSkyTable(t, 1, 1)).toEqual([240, 241, 242, 243]);
+    expect(sampleSkyTable(t, 0.5, 0.5)).toEqual([120, 121, 122, 123]);
+    const mid = sampleSkyTable(t, 0.375, 0.25); // x = 1.5, y = 0.5
+    for (let k = 0; k < 4; k++) expect(mid[k]).toBeCloseTo(k + 15 + 50, 4);
+    expect(sampleSkyTable(t, 2, -1)).toEqual([40, 41, 42, 43]); // clamped
+    expect(skyTableAt(EARTH, 0, 1)).toBeNull();
+    expect(skyTableAt(withSkyTable(EARTH, t), EARTH.topKm / 4, 0)).toEqual([120, 121, 122, 123]);
+  });
+
+  it('adds multiple scattering to the sky and ozone to the sunlight', () => {
+    const view = dir(30, 180);
+    const bare = sky(EARTH_O3, 0, view, 20);
+    const zeros: SkyTable = { width: 2, height: 2, data: new Float32Array(16) };
+    expect(sky(withSkyTable(EARTH_O3, zeros), 0, view, 20)).toEqual(bare);
+    // Ozone alone (air mass from the table, no Ψ): sunlight loses about τ·m on its way in.
+    const ozoneOnly: SkyTable = {
+      width: 2,
+      height: 2,
+      data: new Float32Array([0, 0, 0, 3, 0, 0, 0, 3, 0, 0, 0, 3, 0, 0, 0, 3]),
+    };
+    const dimmed = sky(withSkyTable(EARTH_O3, ozoneOnly), 0, view, 20).inScatter;
+    for (let k = 0; k < 3; k++) {
+      expect(dimmed[k]! / bare.inScatter[k]!).toBeCloseTo(Math.exp(-3 * OZONE_TAU[k]!), 3);
+    }
+    const lit = sky(withSkyTable(EARTH_O3, smoothTable()), 0, view, 20);
+    for (let k = 0; k < 3; k++) expect(lit.inScatter[k]).toBeGreaterThan(bare.inScatter[k]!);
+    expect(lit.transmittance).toEqual(bare.transmittance);
+  });
+
+  it('with ozone and the table, the sky is unchanged when drawn S times larger', () => {
+    const S = 1000;
+    const atm = withSkyTable(EARTH_O3, smoothTable());
+    const big = scaleAtmosphere(atm, S);
+    const radii: Vec3 = [R * S, R * S, R * S];
+    for (const [h, el, sunEl] of [
+      [0, 20, 10],
+      [30, 5, -3],
+      [400, -19, 0], // a limb ray, grazing 31 km up
+    ] as const) {
+      const o: Vec3 = [0, 0, (R + h) * S];
+      const view = dir(el, 90);
+      const seg = atmosphereSegment(o, view, radii, big.topKm)!;
+      const got = integrateSegment(big, radii, dir(sunEl), SUN_RADIUS, o, view, seg.t0, seg.t1);
+      const ref = sky(atm, h, view, sunEl);
+      expect(maxRelErr(got.inScatter, ref.inScatter)).toBeLessThan(1e-6);
+      expect(maxRelErr(got.transmittance, ref.transmittance)).toBeLessThan(1e-6);
+    }
+  });
+});

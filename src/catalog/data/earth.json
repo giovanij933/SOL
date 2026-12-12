@@ -86,6 +86,26 @@
             "singleScatteringAlbedo": { "value": 0.9, "source": "bruneton-2017" },
             "asymmetry": { "value": 0.8, "source": "bruneton-2017" },
             "scaleHeightKm": { "value": 1.2, "source": "bruneton-2017" }
+          },
+          "ozone": {
+            "opticalDepth": {
+              "value": [0.01081, 0.02657, 0.0009782],
+              "source": "serdyuchenko-2014",
+              "provisional": true,
+              "note": "300 Dobson units (8.061 × 10²² molecules/m², the global mean; 220–500 by place and season) × the absorption cross-section at 233 K over 675–685, 545–555 and 435–445 nm, the mean of the two 10-nm bins either side in Bruneton's table: 1.341 × 10⁻²⁵, 3.296 × 10⁻²⁵ and 1.214 × 10⁻²⁶ m²"
+            },
+            "centreKm": {
+              "value": 25,
+              "source": "bruneton-2017",
+              "note": "A tent from 10 to 40 km, an approximation of the measured profile, which peaks at 20–25 km"
+            },
+            "halfWidthKm": { "value": 15, "source": "bruneton-2017" }
+          },
+          "groundAlbedo": {
+            "value": 0.1,
+            "source": "bruneton-2017",
+            "provisional": true,
+            "note": "One value for all ground; real surfaces range from about 0.06 (open ocean) to 0.9 (fresh snow)"
           }
         }
       },

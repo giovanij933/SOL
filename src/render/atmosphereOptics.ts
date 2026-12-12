@@ -6,7 +6,7 @@
  * coefficients, by the same factor; see `scaleAtmosphere`).
  */
 
-import { Vector3 } from 'three';
+import { DataTexture, FloatType, NearestFilter, RGBAFormat, Vector2, Vector3 } from 'three';
 import {
   abs,
   clamp,
@@ -15,21 +15,33 @@ import {
   float,
   floor,
   int,
+  ivec2,
   length,
   Loop,
   max,
   min,
+  mix,
   select,
+  sign,
   smoothstep,
   sqrt,
+  texture,
   uniform,
   vec3,
 } from 'three/tsl';
-import type { Node } from 'three/webgpu';
-import { type Atmosphere, EXP_MAX, STEPS } from '@/core/optics/atmosphere';
+import type { Node, TextureNode } from 'three/webgpu';
+import {
+  type Atmosphere,
+  EXP_MAX,
+  ozoneVerticalDepth,
+  type SkyTable,
+  STEPS,
+} from '@/core/optics/atmosphere';
 
 type F = Node<'float'>;
+type V2 = Node<'vec2'>;
 type V3 = Node<'vec3'>;
+type V4 = Node<'vec4'>;
 
 /** One body's atmosphere as uniforms (displayed units), set each frame by `setAtmosphere`. */
 export interface AtmosphereUniforms {
@@ -46,6 +58,17 @@ export interface AtmosphereUniforms {
   /** Unit vector towards the Sun, body frame. */
   readonly sunDir: { value: Vector3 };
   readonly sunAngularRadius: { value: number };
+  /** Ozone absorption per km at the tent's peak (zero without ozone), its height, half-width. */
+  readonly betaO: { value: Vector3 };
+  readonly ozoneCentre: { value: number };
+  readonly ozoneHalfWidth: { value: number };
+  /** The ozone's vertical optical depth, which the table's air mass multiplies. */
+  readonly tauO: { value: Vector3 };
+  /** Height of the top above the surface: the table's height axis runs to it. */
+  readonly top: { value: number };
+  /** The sky table (`skyTableTexture`), and its width and height in samples. */
+  readonly table: { value: DataTexture };
+  readonly tableSize: { value: Vector2 };
 }
 
 /** Uniform nodes, for building shaders. */
@@ -59,6 +82,38 @@ export interface AtmosphereNodes {
   readonly invRadii: V3;
   readonly sunDir: V3;
   readonly sunAngularRadius: F;
+  readonly betaO: V3;
+  readonly ozoneCentre: F;
+  readonly ozoneHalfWidth: F;
+  readonly tauO: V3;
+  readonly top: F;
+  readonly table: TextureNode;
+  readonly tableSize: V2;
+}
+
+/** Until an atmosphere's table loads: zeros, which add no light and no ozone air mass. */
+const NO_TABLE = rgbaFloatTexture(new Float32Array(16), 2, 2);
+const textures = new WeakMap<SkyTable, DataTexture>();
+
+function rgbaFloatTexture(data: Float32Array, width: number, height: number): DataTexture {
+  const t = new DataTexture(data, width, height, RGBAFormat, FloatType);
+  // Read texel by texel and blended in the shader (`skyTable`), like the twin.
+  t.magFilter = NearestFilter;
+  t.minFilter = NearestFilter;
+  t.generateMipmaps = false;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** The GPU texture of a sky table (one per table, shared by every material). */
+export function skyTableTexture(table: SkyTable | null): DataTexture {
+  if (!table) return NO_TABLE;
+  let t = textures.get(table);
+  if (!t) {
+    t = rgbaFloatTexture(table.data, table.width, table.height);
+    textures.set(table, t);
+  }
+  return t;
 }
 
 export function createAtmosphereUniforms(): {
@@ -75,12 +130,39 @@ export function createAtmosphereUniforms(): {
     invRadii: uniform(new Vector3(1, 1, 1)),
     sunDir: uniform(new Vector3(1, 0, 0)),
     sunAngularRadius: uniform(0.00465),
+    betaO: uniform(new Vector3()),
+    ozoneCentre: uniform(0),
+    ozoneHalfWidth: uniform(1),
+    tauO: uniform(new Vector3()),
+    top: uniform(80),
+    table: texture(NO_TABLE),
+    tableSize: uniform(new Vector2(2, 2)),
   };
-  return { uniforms: n, nodes: n };
+  return {
+    uniforms: n as unknown as AtmosphereUniforms,
+    nodes: n,
+  };
 }
 
 /** Copy an (already scaled) atmosphere into uniforms. */
 export function setAtmosphere(u: AtmosphereUniforms, a: Atmosphere): void {
+  const o = a.ozone;
+  if (o) {
+    u.betaO.value.set(...o.absorptionPerKm);
+    u.ozoneCentre.value = o.centreKm;
+    u.ozoneHalfWidth.value = o.halfWidthKm;
+  } else {
+    u.betaO.value.set(0, 0, 0);
+    u.ozoneCentre.value = 0;
+    u.ozoneHalfWidth.value = 1;
+  }
+  u.tauO.value.set(...ozoneVerticalDepth(a));
+  u.top.value = a.topKm;
+  const t = skyTableTexture(a.table);
+  if (u.table.value !== t) {
+    u.table.value = t;
+    u.tableSize.value.set(t.image.width, t.image.height);
+  }
   const r = a.rayleigh;
   u.betaR.value.set(...r.extinctionPerKm);
   u.hR.value = r.scaleHeightKm;
@@ -129,12 +211,71 @@ export function sunVisibility(r: F, mu: F, R: F, theta: F): F {
   return smoothstep(w.negate(), w, x);
 }
 
-/** Sunlight reaching radius r, per channel (twin: `sunTransmittance`). */
-export function sunTransmittance(n: AtmosphereNodes, r: F, mu: F, R: F): V3 {
+/** Sunlight reaching radius r for a given ozone air mass (twin: inside `sunTransmittance`). */
+function sunThrough(n: AtmosphereNodes, r: F, mu: F, R: F, ozoneAirMass: F): V3 {
   const tau = n.betaR
     .mul(slantColumn(r, mu, R, n.hR))
-    .add(n.betaMe.mul(slantColumn(r, mu, R, n.hM)));
+    .add(n.betaMe.mul(slantColumn(r, mu, R, n.hM)))
+    .add(n.tauO.mul(ozoneAirMass));
   return exp(tau.negate()).mul(sunVisibility(r, mu, R, n.sunAngularRadius));
+}
+
+/**
+ * Sunlight reaching radius r within the atmosphere, per channel, through the ozone once the
+ * table is loaded (twin: `sunTransmittance`).
+ */
+export function sunTransmittance(n: AtmosphereNodes, r: F, mu: F, R: F): V3 {
+  return sunThrough(n, r, mu, R, skyTable(n, r.sub(R), mu).w);
+}
+
+/**
+ * The sky table at height h with the Sun at cosine zenith μ: Ψ_ms (rgb) and the ozone air
+ * mass (w). The four samples around the point are read exactly and blended here, as the
+ * twin does (`skyTableAt`, `sampleSkyTable`), rather than by the GPU's filtering, whose
+ * precision varies.
+ */
+export function skyTable(n: AtmosphereNodes, h: F, mu: F): V4 {
+  const m = clamp(mu, -1, 1);
+  const u = sign(m)
+    .mul(sqrt(abs(m)))
+    .mul(0.5)
+    .add(0.5);
+  const v = sqrt(clamp(h.div(n.top), 0, 1));
+  const x = u.mul(n.tableSize.x.sub(1));
+  const y = v.mul(n.tableSize.y.sub(1));
+  const i = min(floor(x), n.tableSize.x.sub(2));
+  const j = min(floor(y), n.tableSize.y.sub(2));
+  const fx = x.sub(i);
+  const fy = y.sub(j);
+  const at = (di: number, dj: number): V4 => n.table.load(ivec2(int(i).add(di), int(j).add(dj)));
+  return mix(mix(at(0, 0), at(1, 0), fx), mix(at(0, 1), at(1, 1), fx), fy);
+}
+
+/** Ozone density relative to its peak (twin: `ozoneDensity`). */
+export function ozoneDensity(h: F, c: F, w: F): F {
+  return max(float(1).sub(abs(h.sub(c)).div(w)), 0);
+}
+
+/** ∫ ozoneDensity up to height h (twin: `ozoneCumulative`). */
+export function ozoneCumulative(h: F, c: F, w: F): F {
+  const x = clamp(h.sub(c).div(w), -1, 1);
+  const lo = x.add(1);
+  const hi = float(1).sub(x);
+  return select(
+    x.lessThanEqual(0),
+    w.mul(lo.mul(lo)).mul(0.5),
+    w.mul(float(1).sub(hi.mul(hi).mul(0.5))),
+  );
+}
+
+/** Ozone column over a segment (twin: `ozoneSegmentColumn`). */
+export function ozoneSegmentColumn(ha: F, hb: F, c: F, w: F, ds: F): F {
+  const dh = hb.sub(ha);
+  return select(
+    abs(dh).greaterThan(w.mul(1e-3)),
+    ds.mul(ozoneCumulative(hb, c, w).sub(ozoneCumulative(ha, c, w))).div(dh),
+    ds.mul(ozoneDensity(ha.add(hb).mul(0.5), c, w)),
+  );
 }
 
 /** Rayleigh phase function (twin: `rayleighPhase`). */
@@ -182,11 +323,13 @@ export interface ScatterNodes {
 }
 
 /**
- * Single scattering along o + t·d for t ∈ [t0, t1] (twin: `integrateSegment`, with the same
- * split points; body frame, displayed km, d a unit vector). Must be called inside a TSL `Fn`.
+ * Scattering along o + t·d for t ∈ [t0, t1] (twin: `integrateSegment`, with the same split
+ * points; body frame, displayed km, d a unit vector): single scattering, and multiple
+ * scattering from the sky table (zero until it loads). Must be called inside a TSL `Fn`.
  * With `light` false only transmittances are computed (for the multiplicative pass).
- * `shadow`, if given, scales the sunlight reaching each step's midpoint (other bodies'
- * shadows, eclipseOptics.ts); the twin has none, which equals a shadow of 1.
+ * `shadow`, if given, scales the light of each step's midpoint (other bodies' shadows,
+ * eclipseOptics.ts), the multiply scattered light with the sunlight: under the Moon's
+ * shadow the air is lit only from beyond it. The twin has none, which equals a shadow of 1.
  */
 export function integrateAtmosphere(
   n: AtmosphereNodes,
@@ -233,16 +376,20 @@ export function integrateAtmosphere(
     const ds = tb.sub(ta);
     const colR = segmentColumn(ha, hb, n.hR, ds);
     const colM = segmentColumn(ha, hb, n.hM, ds);
-    const tau = n.betaR.mul(colR).add(n.betaMe.mul(colM));
+    const colO = ozoneSegmentColumn(ha, hb, n.ozoneCentre, n.ozoneHalfWidth, ds);
+    const tau = n.betaR.mul(colR).add(n.betaMe.mul(colM)).add(n.betaO.mul(colO));
     if (light) {
+      // Sunlight and the multiply scattered light at the step's midpoint: one table read.
       const pm = o.add(d.mul(ta.add(tb).mul(0.5)));
       const rm = length(pm);
       const Rm = localRadius(pm, n.invRadii);
       const mu = dot(pm, n.sunDir).div(rm);
-      const through = sunTransmittance(n, max(rm, Rm), mu, Rm);
-      const sun = shadow ? through.mul(shadow(pm)) : through;
+      const tab = skyTable(n, max(rm.sub(Rm), 0), mu);
+      const sun = sunThrough(n, max(rm, Rm), mu, Rm, tab.w);
       const scatter = n.betaR.mul(colR.mul(pR)).add(n.betaMs.mul(colM.mul(pM)));
-      L.addAssign(T.mul(scatter).mul(sun).mul(withinSegment(tau)));
+      const multiple = n.betaR.mul(colR).add(n.betaMs.mul(colM)).mul(tab.xyz);
+      const lit = scatter.mul(sun).add(multiple);
+      L.addAssign(T.mul(shadow ? lit.mul(shadow(pm)) : lit).mul(withinSegment(tau)));
     }
     T.mulAssign(exp(tau.negate()));
   };

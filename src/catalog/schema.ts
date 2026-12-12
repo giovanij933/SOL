@@ -162,7 +162,9 @@ export type ChannelQuantity = z.infer<typeof ChannelQuantity>;
 /**
  * An atmosphere for rendering (model and units: core/optics/atmosphere.ts): exponential
  * molecular and aerosol layers, each given by its vertical optical depth per colour channel
- * (at 680, 550 and 440 nm) and its scale height.
+ * (at 680, 550 and 440 nm) and its scale height, and an absorbing ozone layer. The pipeline
+ * builds each atmosphere's sky table (multiple scattering, ozone air mass) from these values
+ * (orrery_pipeline/data/sky.py): change one, and regenerate it.
  */
 export const AtmosphereSpec = z.object({
   rayleigh: z.object({ opticalDepth: ChannelQuantity, scaleHeightKm: Quantity }),
@@ -176,6 +178,23 @@ export const AtmosphereSpec = z.object({
       scaleHeightKm: Quantity,
     })
     .optional(),
+  ozone: z
+    .object({
+      /** Vertical absorption optical depth. */
+      opticalDepth: ChannelQuantity,
+      /**
+       * Height of the layer's peak and its half-width: the density rises linearly from zero
+       * at centre − halfWidth and falls back to zero at centre + halfWidth.
+       */
+      centreKm: Quantity,
+      halfWidthKm: Quantity,
+    })
+    .optional(),
+  /**
+   * Lambertian albedo of the ground under the air, for the light it reflects back into the
+   * sky (multiple scattering only: the ground itself is drawn from its maps).
+   */
+  groundAlbedo: Quantity.optional(),
 });
 export type AtmosphereSpec = z.infer<typeof AtmosphereSpec>;
 

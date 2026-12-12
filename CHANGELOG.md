@@ -48,9 +48,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   - The night is exposed for the stars when the Moon is up: the Moon and the planets are
     metered apart from the sky, so a small Moon no longer sets the exposure. Zoom in until
     the Moon is some 40 px across and the exposure keys on it, showing its face.
-  - Not yet: the sky's colours, still single scattering without ozone, so the sky above
-    twilight is grey-green instead of deep blue; and no airglow or moonlight in the air, so
-    a moonlit night shows as many stars as a moonless one.
+  - Earth's sky has its colours: ozone, which absorbs orange light and turns the sky
+    above a sunset blue (it was olive-grey), and the light the air scatters more than
+    once, up to half of the sky's light near the horizon. Checked against an exact
+    solution of every order of scattering: within 15 % (4.5 % on average) for the Sun
+    20–90° up, where the sky had been up to 53 % too dark.
+  - Not yet: no airglow or moonlight in the air, so a moonlit night shows as many stars as
+    a moonless one.
 
 - **Today, where you are** (the Today tab of the right-hand panel, or T). For the place
   and the simulated day:

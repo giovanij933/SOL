@@ -257,6 +257,7 @@ export class OrreryApp {
       this.scene = scene;
       this.resize();
       void scene.loadStars(decimalYear(this.clock.instant.tt));
+      void scene.loadSkyTables();
       this.lastTime = performance.now();
       engine.setAnimationLoop((t) => this.frame(t));
     } catch (e) {

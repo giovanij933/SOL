@@ -91,8 +91,9 @@ on the present moment and shows where everything is, to stated and tested tolera
   with JPL Horizons' to under 1″ for the Moon and Sun (2018–2019) and within the
   ephemeris's own error over 1900–2099. The constellations' figures and names, compass
   points and an altitude–azimuth grid (C, Z) are drawn over the sky, the figures meeting
-  the stars where they appear. Not yet: the blue of the sky (the colours are still single
-  scattering without ozone).
+  the stars where they appear. The sky's colours come from the air's molecules, aerosols
+  and ozone, with every order of scattering (within 15 % of an exact solution by day): the
+  blue overhead after sunset is ozone's.
 - **Runs on WebGPU or WebGL 2**, and recovers by itself if the graphics driver resets.
 
 |                                                                    |                                                               |

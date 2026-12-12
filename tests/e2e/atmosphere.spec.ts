@@ -1,5 +1,6 @@
 /**
- * The sky shader against its plain-math twin (src/core/optics/atmosphere.ts).
+ * The sky shader against its plain-math twin (src/core/optics/atmosphere.ts), both with the
+ * shipped sky table (public/data/sky-earth.bin): ozone, and multiple scattering.
  *
  * With tone mapping and dither off and the exposure held at 1, a pixel of clear sky in front
  * of black space is the light the air scatters towards the camera along that pixel's ray: in
@@ -10,6 +11,7 @@
  * the twin's own unit tests and by eye, not here. Stars, orbits and the interface are hidden.
  */
 
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { AtmosphereSpec } from '../../src/catalog/schema';
 import {
@@ -17,7 +19,10 @@ import {
   integrateSegment,
   makeAtmosphere,
   rayEllipsoid,
+  withSkyTable,
 } from '../../src/core/optics/atmosphere';
+import { parseSkyTable } from '../../src/core/optics/skyTable';
+import { atmosphereInputsOf } from '../../src/sim/atmosphereSpec';
 import { sunlightAt } from '../../src/sim/exposure';
 import {
   clearScreen,
@@ -35,12 +40,18 @@ const T = 't=2026-12-05T13:00:00Z';
 /** Rays must pass at least this high above the surface: clear of the deck (5 km) and the limb. */
 const CLEARANCE_KM = 8;
 /**
- * Largest difference allowed per channel, in 8-bit sRGB levels. Measured worst: 0.96 from
- * low orbit (WebGL 2 and WebGPU alike) and 0.57 from inside the air; 8-bit rounding alone
- * accounts for 0.5. A real disagreement (a wrong phase function, a missed factor, a swapped
- * channel) shows up as tens of levels.
+ * Largest difference allowed per channel, in 8-bit sRGB levels. Measured worst, with the sky
+ * table: 0.81 (WebGL 2) and 0.88 (WebGPU) from low orbit, 0.53 from inside the air; 8-bit
+ * rounding alone accounts for 0.5. A real disagreement (a wrong phase function, a missed
+ * factor, a swapped channel, the table not read) shows up as tens of levels: the table alone
+ * moves these pixels by up to 30.
  */
 const TOLERANCE = 2;
+
+const tableBytes = readFileSync(new URL('../../public/data/sky-earth.bin', import.meta.url));
+const skyTable = parseSkyTable(
+  tableBytes.buffer.slice(tableBytes.byteOffset, tableBytes.byteOffset + tableBytes.length),
+).table;
 
 test.use({ viewport: VIEW, deviceScaleFactor: 1 });
 
@@ -71,6 +82,8 @@ interface Probe {
   radii: V3;
   scale: number;
   atmosphere: AtmosphereSpec;
+  /** The page's atmosphere has its sky table. */
+  table: boolean;
 }
 
 async function probe(page: Page): Promise<Probe> {
@@ -101,6 +114,7 @@ async function probe(page: Page): Promise<Probe> {
       radii: e.radiiKm!,
       scale: a.scale.radiusScale[i]!,
       atmosphere: e.body.render.atmosphere!,
+      table: !!a.scene?.airs.get('earth')?.atmosphere.table,
     };
   });
 }
@@ -143,22 +157,11 @@ async function compareSky(page: Page) {
   expect(p.forward).toEqual(before.forward);
   await test.info().attach('sky', { body: png, contentType: 'image/png' });
   expect(p.scale, 'true scale: the atmosphere is drawn at its real size').toBe(1);
+  expect(p.table, 'the page has loaded the sky table').toBe(true);
 
-  const spec = p.atmosphere;
-  const m = spec.mie;
-  // As render/atmosphere.ts (atmosphereOf) turns the catalogue entry into coefficients.
-  const atm = makeAtmosphere({
-    rayleighOpticalDepth: spec.rayleigh.opticalDepth.value,
-    rayleighScaleHeightKm: spec.rayleigh.scaleHeightKm.value,
-    ...(m && {
-      mie: {
-        opticalDepth: m.opticalDepth.value,
-        singleScatteringAlbedo: m.singleScatteringAlbedo.value,
-        asymmetry: m.asymmetry.value,
-        scaleHeightKm: m.scaleHeightKm.value,
-      },
-    }),
-  });
+  // As render/atmosphere.ts (atmosphereOf, Airs) turns the catalogue entry into coefficients.
+  const single = makeAtmosphere(atmosphereInputsOf(p.atmosphere));
+  const atm = withSkyTable(single, skyTable);
   const img = await decode(page, png, { x: 0, y: 0, w: VIEW.width, h: VIEW.height });
   // Display value per unit I/F: the sunlight at Earth times the exposure (held at 1).
   const light = sunlightAt(p.sunDistKm);
@@ -173,6 +176,8 @@ async function compareSky(page: Page) {
   ];
   let n = 0;
   let bright = 0;
+  // How far the table moves the twin's pixels: what the comparison holds the shader to.
+  let tableEffect = 0;
   let worst = { err: 0, x: 0, y: 0, got: [0, 0, 0], want: [0, 0, 0] };
   for (let y = 1; y < VIEW.height; y += 2) {
     for (let x = 1; x < VIEW.width; x += 2) {
@@ -187,17 +192,14 @@ async function compareSky(page: Page) {
       if (!seg || seg.ground) continue;
       const low = rayEllipsoid(p.o, d, clear);
       if (low && low[1] > 0) continue;
-      const L = integrateSegment(
-        atm,
-        p.radii,
-        p.sunDir,
-        p.sunAngularRadius,
-        p.o,
-        d,
-        seg.t0,
-        seg.t1,
-      ).inScatter;
-      const want = L.map((v) => srgb(Math.min(v * light, 1)));
+      const trace = (a: typeof atm) =>
+        integrateSegment(a, p.radii, p.sunDir, p.sunAngularRadius, p.o, d, seg.t0, seg.t1)
+          .inScatter;
+      const want = trace(atm).map((v) => srgb(Math.min(v * light, 1)));
+      if ((x & 7) === 1 && (y & 7) === 1) {
+        const once = trace(single).map((v) => srgb(Math.min(v * light, 1)));
+        tableEffect = Math.max(tableEffect, ...want.map((w, c) => Math.abs(w - once[c]!)));
+      }
       const at = 3 * (y * VIEW.width + x);
       const got = [img.rgb[at]!, img.rgb[at + 1]!, img.rgb[at + 2]!];
       const err = Math.max(...want.map((w, c) => Math.abs(w - got[c]!)));
@@ -208,9 +210,9 @@ async function compareSky(page: Page) {
   }
   test.info().annotations.push({
     type: 'sky vs twin',
-    description: `${n} pixels (${bright} bright), worst ${worst.err.toFixed(2)} levels at (${worst.x}, ${worst.y}): got ${worst.got.join(',')} want ${worst.want.join(',')}`,
+    description: `${n} pixels (${bright} bright), worst ${worst.err.toFixed(2)} levels at (${worst.x}, ${worst.y}): got ${worst.got.join(',')} want ${worst.want.join(',')}; the table moves pixels by up to ${tableEffect.toFixed(1)} levels`,
   });
-  return { n, bright, worst };
+  return { n, bright, worst, tableEffect };
 }
 
 for (const backend of ['webgl2', 'webgpu'] as const) {
@@ -226,6 +228,7 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
     await overSubsolarPoint(page, 400, 70);
     const s = await compareSky(page);
     expect(s.bright, 'enough of the glow is in view to test').toBeGreaterThan(300);
+    expect(s.tableEffect, 'the table matters here').toBeGreaterThan(5 * TOLERANCE);
     expect(s.worst.err, JSON.stringify(s.worst)).toBeLessThanOrEqual(TOLERANCE);
     expectNoProblems(app);
   });
@@ -238,6 +241,7 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
       await overSubsolarPoint(page, 20, 80);
       const s = await compareSky(page);
       expect(s.bright, 'enough sky is in view to test').toBeGreaterThan(5000);
+      expect(s.tableEffect, 'the table matters here').toBeGreaterThan(5 * TOLERANCE);
       expect(s.worst.err, JSON.stringify(s.worst)).toBeLessThanOrEqual(TOLERANCE);
       expectNoProblems(app);
     });

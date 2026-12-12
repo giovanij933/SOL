@@ -13,9 +13,16 @@
 import { BoxGeometry, Group, Mesh, Vector3 } from 'three';
 import type { AtmosphereSpec } from '@/catalog/schema';
 import type { Mat3 } from '@/core/math/mat3';
-import { type Atmosphere, makeAtmosphere, scaleAtmosphere } from '@/core/optics/atmosphere';
+import {
+  type Atmosphere,
+  makeAtmosphere,
+  scaleAtmosphere,
+  type SkyTable,
+  withSkyTable,
+} from '@/core/optics/atmosphere';
 import type { CameraPose } from '@/sim/camera';
 import type { ScaleModel } from '@/sim/scale';
+import { atmosphereInputsOf } from '@/sim/atmosphereSpec';
 import type { ShadowPlan } from '@/sim/shadows';
 import type { BodyRuntime, World } from '@/sim/world';
 import { createAtmosphereMaterials, type AtmosphereMaterials } from './atmosphereMaterial';
@@ -27,41 +34,69 @@ import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
 import { sunFromBody, sunlightOn } from './sunlight';
 import type { TextureStore } from './textures';
 
-/** The catalogue's atmosphere as optical coefficients (true size). */
+/** The catalogue's atmosphere as optical coefficients (true size), without its sky table. */
 export function atmosphereOf(spec: AtmosphereSpec): Atmosphere {
-  const m = spec.mie;
-  return makeAtmosphere({
-    rayleighOpticalDepth: spec.rayleigh.opticalDepth.value,
-    rayleighScaleHeightKm: spec.rayleigh.scaleHeightKm.value,
-    ...(m && {
-      mie: {
-        opticalDepth: m.opticalDepth.value,
-        singleScatteringAlbedo: m.singleScatteringAlbedo.value,
-        asymmetry: m.asymmetry.value,
-        scaleHeightKm: m.scaleHeightKm.value,
-      },
-    }),
-  });
+  return makeAtmosphere(atmosphereInputsOf(spec));
 }
 
 /**
  * An atmosphere at the display scale S, recomputed only when S changes (readable scale
- * animates it; otherwise it is constant).
+ * animates it; otherwise it is constant) or its sky table arrives.
  */
 export class ScaledAtmosphere {
   private s = NaN;
+  private base: Atmosphere;
   private scaled: Atmosphere;
 
-  constructor(readonly atmosphere: Atmosphere) {
+  constructor(atmosphere: Atmosphere) {
+    this.base = atmosphere;
     this.scaled = atmosphere;
+  }
+
+  /** At true size. */
+  get atmosphere(): Atmosphere {
+    return this.base;
+  }
+
+  setTable(table: SkyTable | null): void {
+    this.base = withSkyTable(this.base, table);
+    this.s = NaN;
   }
 
   at(s: number): Atmosphere {
     if (s !== this.s) {
       this.s = s;
-      this.scaled = scaleAtmosphere(this.atmosphere, s);
+      this.scaled = scaleAtmosphere(this.base, s);
     }
     return this.scaled;
+  }
+}
+
+/**
+ * Every body's atmosphere, shared by the layers that draw with it (the shell and its clouds,
+ * the lit surface, the Sun's glare), so a sky table, once loaded, reaches them all.
+ */
+export class Airs {
+  private readonly byId = new Map<string, ScaledAtmosphere>();
+
+  constructor(world: World) {
+    for (const rt of world.bodies) {
+      const spec = rt.body.render.atmosphere;
+      if (spec) this.byId.set(rt.id, new ScaledAtmosphere(atmosphereOf(spec)));
+    }
+  }
+
+  get(id: string): ScaledAtmosphere | null {
+    return this.byId.get(id) ?? null;
+  }
+
+  ids(): string[] {
+    return [...this.byId.keys()];
+  }
+
+  /** Give body `id` its sky table: multiple scattering, and ozone on sunlight's path. */
+  setTable(id: string, table: SkyTable | null): void {
+    this.byId.get(id)?.setTable(table);
   }
 }
 
@@ -101,13 +136,14 @@ export class AtmosphereLayer {
     depth: DepthMode,
     private readonly textures: TextureStore,
     private readonly shadows: ShadowPlan,
+    airs: Airs,
   ) {
     this.group.name = 'atmospheres';
     this.sun = world.has('sun') ? world.get('sun') : null;
     const box = new BoxGeometry(2, 2, 2);
     for (const rt of world.bodies) {
-      const spec = rt.body.render.atmosphere;
-      if (!spec || !rt.renderable || !rt.radiiKm) continue;
+      const atmosphere = airs.get(rt.id);
+      if (!atmosphere || !rt.renderable || !rt.radiiKm) continue;
       const deck = rt.body.render.clouds;
       const clouds =
         deck && textures.has(deck.texture)
@@ -134,7 +170,7 @@ export class AtmosphereLayer {
         multiply,
         add,
         mats,
-        atmosphere: new ScaledAtmosphere(atmosphereOf(spec)),
+        atmosphere,
         clouds,
       });
     }

@@ -5,15 +5,29 @@
  * integration and published optical depths.
  *
  * Model
- * - Two species, each with an exponential density profile over the planet's ellipsoid,
- *   ρ(h) = e^(−h/H): molecules (Rayleigh: pure scattering, phase 3/16π·(1 + cos²θ)) and
- *   aerosols or haze (Mie: extinction, single-scattering albedo ϖ, Cornette–Shanks phase
- *   with asymmetry g). The catalogue gives each as a vertical optical depth per colour
- *   channel (at CHANNEL_WAVELENGTHS_NM) and a scale height.
- * - Single scattering. Sunlight reaching a point is attenuated along the slant path to the
- *   Sun, whose column is closed-form (`slantColumn`, a Chapman-function approximation)
- *   rather than a second loop; below the horizon the planet hides the Sun, with a smooth
- *   step across its disk.
+ * - Two scattering species, each with an exponential density profile over the planet's
+ *   ellipsoid, ρ(h) = e^(−h/H): molecules (Rayleigh: pure scattering, phase
+ *   3/16π·(1 + cos²θ)) and aerosols or haze (Mie: extinction, single-scattering albedo ϖ,
+ *   Cornette–Shanks phase with asymmetry g). The catalogue gives each as a vertical optical
+ *   depth per colour channel (at CHANNEL_WAVELENGTHS_NM) and a scale height.
+ * - Ozone, if the atmosphere has it: absorption only, in a layer whose density rises
+ *   linearly from zero to a peak and falls back (a tent, `ozoneDensity`), given as a vertical
+ *   optical depth, the peak's height and the half-width. Faint overhead, it is what keeps
+ *   the twilight sky blue: sunlight reaching the sky after sunset crosses the layer
+ *   edgewise and loses its orange and red (Hulburt 1953).
+ * - Sunlight reaching a point is attenuated along the slant path to the Sun, whose column
+ *   is closed-form for the exponential species (`slantColumn`, a Chapman-function
+ *   approximation) rather than a second loop; ozone's comes from the sky table (below).
+ *   Below the horizon the planet hides the Sun, with a smooth step across its disk.
+ * - Multiple scattering (Hillaire 2020, "A Scalable and Production Ready Sky and Atmosphere
+ *   Rendering Technique"): light scattered more than once is taken as isotropic at each
+ *   point, so its source depends only on the point's height and the Sun's zenith angle
+ *   there, Ψ_ms(h, μ), precomputed per atmosphere by the pipeline (`SkyTable`,
+ *   orrery_pipeline/data/sky.py) with the ozone air mass. Each step adds σ_s·Ψ_ms to the
+ *   sunlight it scatters once. Ψ_ms holds the light that reaches a point after one
+ *   scattering anywhere around it (the true phase functions; the ground's albedo), and the
+ *   higher orders as the geometric series 1/(1 − f_ms) of the share an isotropic field
+ *   scatters back to the point; where the Sun has set it is what lights the sky.
  * - The view ray is integrated in `STEPS` segments, spaced quadratically about the ray's
  *   lowest point (where the air is densest: the camera's end of a ray looking up, the
  *   ground's end of one looking down, the tangent point of one through the limb). Within a
@@ -25,11 +39,14 @@
  * Units: radiances are I/F, π·L/E☉, the surfaces' unit (a white Lambertian surface lit
  * face-on is 1).
  *
- * Not modelled: multiple scattering (twilight and the night side of the terminator are too
- * dark), ozone absorption, refraction, a full spectrum instead of three wavelengths.
+ * Not modelled: refraction, a full spectrum instead of three wavelengths, polarisation
+ * (multiple scattering is scalar), the light of the sky on the ground.
  */
 
 import type { Vec3 } from '@/core/math/vec3';
+
+/** RGBA. */
+export type Vec4 = [number, number, number, number];
 
 /** Wavelengths (nm) of the red, green and blue channels the coefficients refer to. */
 export const CHANNEL_WAVELENGTHS_NM: Vec3 = [680, 550, 440];
@@ -52,12 +69,43 @@ export interface ScatteringSpecies {
   readonly scaleHeightKm: number;
 }
 
+/** An absorbing layer whose density rises linearly to a peak and falls back to zero. */
+export interface OzoneLayer {
+  /** Absorption coefficient at the peak, per km, per channel. */
+  readonly absorptionPerKm: Vec3;
+  /** Height of the peak above the surface (km). */
+  readonly centreKm: number;
+  /** The density is zero below centre − halfWidth and above centre + halfWidth (km). */
+  readonly halfWidthKm: number;
+}
+
+/**
+ * The precomputed sky table of an atmosphere (pipeline: orrery_pipeline/data/sky.py), on a
+ * grid of the height h ∈ [0, top] and the Sun's cosine zenith angle μ ∈ [−1, 1] there:
+ * per sample, RGBA, the multiple-scattering source Ψ_ms per channel (radiance per unit
+ * solar irradiance, sr⁻¹) and the ozone air mass (the ozone column towards the Sun over the
+ * vertical column; below the horizon, the grazing value). Both are ratios, so the table
+ * serves the atmosphere at any display scale. Axes (`skyTableUv`): u = (1 + sign(μ)·√|μ|)/2,
+ * fine near the horizon, and v = √(h/top), fine near the ground; sample (i, j) lies at
+ * u = i/(width − 1), v = j/(height − 1).
+ */
+export interface SkyTable {
+  readonly width: number;
+  readonly height: number;
+  /** width × height RGBA samples, row by row from v = 0. */
+  readonly data: Float32Array;
+}
+
 export interface Atmosphere {
   readonly rayleigh: ScatteringSpecies;
   /** Aerosols or haze, with the Cornette–Shanks asymmetry parameter g. */
   readonly mie: (ScatteringSpecies & { readonly g: number }) | null;
+  /** Ozone, absorption only. */
+  readonly ozone: OzoneLayer | null;
   /** Height of the modelled top above the surface (km). */
   readonly topKm: number;
+  /** Ozone air mass and multiple scattering, once the table is loaded (`withSkyTable`). */
+  readonly table: SkyTable | null;
 }
 
 /** The catalogue's description of an atmosphere (values only). */
@@ -72,17 +120,29 @@ export interface AtmosphereInputs {
     readonly asymmetry: number;
     readonly scaleHeightKm: number;
   };
+  readonly ozone?: {
+    /** Vertical absorption optical depth, per channel. */
+    readonly opticalDepth: Vec3;
+    readonly centreKm: number;
+    readonly halfWidthKm: number;
+  };
 }
 
 const div3 = (v: Vec3, s: number): Vec3 => [v[0] / s, v[1] / s, v[2] / s];
 const mul3 = (v: Vec3, s: number): Vec3 => [v[0] * s, v[1] * s, v[2] * s];
 
-/** Coefficients from vertical optical depths: β = τ/H (the column of e^(−h/H) is H). */
+/**
+ * Coefficients from vertical optical depths: β = τ/H (the column of e^(−h/H) is H), and for
+ * ozone β = τ/w at the peak (the column of the tent is its half-width w). The top lies
+ * TOP_SCALE_HEIGHTS scale heights up, or at the top of the ozone layer if that is higher;
+ * the pipeline's sky table is built with the same rule.
+ */
 export function makeAtmosphere(i: AtmosphereInputs): Atmosphere {
   const hR = i.rayleighScaleHeightKm;
   const rBeta = div3(i.rayleighOpticalDepth, hR);
   const m = i.mie;
   const mBeta = m ? div3(m.opticalDepth, m.scaleHeightKm) : null;
+  const o = i.ozone;
   return {
     rayleigh: { extinctionPerKm: rBeta, scatteringPerKm: rBeta, scaleHeightKm: hR },
     mie:
@@ -94,13 +154,30 @@ export function makeAtmosphere(i: AtmosphereInputs): Atmosphere {
             g: m.asymmetry,
           }
         : null,
-    topKm: TOP_SCALE_HEIGHTS * Math.max(hR, m?.scaleHeightKm ?? 0),
+    ozone: o
+      ? {
+          absorptionPerKm: div3(o.opticalDepth, o.halfWidthKm),
+          centreKm: o.centreKm,
+          halfWidthKm: o.halfWidthKm,
+        }
+      : null,
+    topKm: Math.max(
+      TOP_SCALE_HEIGHTS * Math.max(hR, m?.scaleHeightKm ?? 0),
+      o ? o.centreKm + o.halfWidthKm : 0,
+    ),
+    table: null,
   };
+}
+
+/** The atmosphere with its sky table. */
+export function withSkyTable(a: Atmosphere, table: SkyTable | null): Atmosphere {
+  return { ...a, table };
 }
 
 /**
  * The same atmosphere drawn S times larger (readable scale): lengths × S, coefficients ÷ S,
- * so every optical depth, and so every colour, is unchanged.
+ * so every optical depth, and so every colour, is unchanged. The sky table holds ratios on
+ * axes relative to the top, and serves any scale.
  */
 export function scaleAtmosphere(a: Atmosphere, s: number): Atmosphere {
   const sp = <T extends ScatteringSpecies>(x: T): T => ({
@@ -109,7 +186,110 @@ export function scaleAtmosphere(a: Atmosphere, s: number): Atmosphere {
     scatteringPerKm: div3(x.scatteringPerKm, s),
     scaleHeightKm: x.scaleHeightKm * s,
   });
-  return { rayleigh: sp(a.rayleigh), mie: a.mie ? sp(a.mie) : null, topKm: a.topKm * s };
+  const o = a.ozone;
+  return {
+    rayleigh: sp(a.rayleigh),
+    mie: a.mie ? sp(a.mie) : null,
+    ozone: o
+      ? {
+          absorptionPerKm: div3(o.absorptionPerKm, s),
+          centreKm: o.centreKm * s,
+          halfWidthKm: o.halfWidthKm * s,
+        }
+      : null,
+    topKm: a.topKm * s,
+    table: a.table,
+  };
+}
+
+/** Vertical optical depth of the ozone layer, per channel (zero without ozone). */
+export function ozoneVerticalDepth(a: Atmosphere): Vec3 {
+  const o = a.ozone;
+  return o ? mul3(o.absorptionPerKm, o.halfWidthKm) : [0, 0, 0];
+}
+
+/** Ozone density relative to its peak at height h: a tent of half-width w about c. */
+export function ozoneDensity(h: number, c: number, w: number): number {
+  return Math.max(0, 1 - Math.abs(h - c) / w);
+}
+
+/** ∫ ozoneDensity from below the layer up to height h (km): 0 below it, w above it. */
+export function ozoneCumulative(h: number, c: number, w: number): number {
+  const x = Math.min(Math.max((h - c) / w, -1), 1);
+  return x <= 0 ? (w * (x + 1) * (x + 1)) / 2 : w * (1 - ((1 - x) * (1 - x)) / 2);
+}
+
+/**
+ * Column (km at peak density) of the ozone tent over a segment of length ds whose ends are
+ * at heights ha and hb: the mean density between the two heights times ds, exact when the
+ * height changes linearly along the segment (as `segmentColumn` assumes); the density at
+ * the middle when the ends are within 10⁻³ w of each other, where float32 would lose the
+ * difference.
+ */
+export function ozoneSegmentColumn(
+  ha: number,
+  hb: number,
+  c: number,
+  w: number,
+  ds: number,
+): number {
+  const dh = hb - ha;
+  if (Math.abs(dh) > 1e-3 * w) {
+    return (ds * (ozoneCumulative(hb, c, w) - ozoneCumulative(ha, c, w))) / dh;
+  }
+  return ds * ozoneDensity((ha + hb) / 2, c, w);
+}
+
+/** Table coordinates of a height (as a fraction of the top) and a cosine zenith angle. */
+export function skyTableUv(hOverTop: number, mu: number): [number, number] {
+  const m = Math.min(Math.max(mu, -1), 1);
+  const u = 0.5 + 0.5 * Math.sign(m) * Math.sqrt(Math.abs(m));
+  const v = Math.sqrt(Math.min(Math.max(hOverTop, 0), 1));
+  return [u, v];
+}
+
+/**
+ * Bilinear interpolation of the table at (u, v) ∈ [0, 1]², written out (the shaders fetch
+ * the four samples and blend them the same way, rather than trust a GPU's filtering
+ * precision): RGBA.
+ */
+export function sampleSkyTable(t: SkyTable, u: number, v: number): Vec4 {
+  const x = Math.min(Math.max(u, 0), 1) * (t.width - 1);
+  const y = Math.min(Math.max(v, 0), 1) * (t.height - 1);
+  const i = Math.min(Math.floor(x), t.width - 2);
+  const j = Math.min(Math.floor(y), t.height - 2);
+  const fx = x - i;
+  const fy = y - j;
+  const d = t.data;
+  const at = (ii: number, jj: number, k: number) => d[4 * (jj * t.width + ii) + k]!;
+  const out: Vec4 = [0, 0, 0, 0];
+  for (let k = 0; k < 4; k++) {
+    const a = at(i, j, k) + (at(i + 1, j, k) - at(i, j, k)) * fx;
+    const b = at(i, j + 1, k) + (at(i + 1, j + 1, k) - at(i, j + 1, k)) * fx;
+    out[k] = a + (b - a) * fy;
+  }
+  return out;
+}
+
+/** The table at a point of height h above the ground with the Sun at cosine zenith μ. */
+export function skyTableAt(a: Atmosphere, h: number, mu: number): Vec4 | null {
+  if (!a.table) return null;
+  const [u, v] = skyTableUv(h / a.topKm, mu);
+  return sampleSkyTable(a.table, u, v);
+}
+
+/**
+ * Ozone air mass along the ray from radius r towards cos zenith μ, out of the atmosphere (the
+ * table's fourth channel; 0 without the table): from a point above the top, that of the point
+ * where the ray enters the atmosphere, or 0 if the ray misses it.
+ */
+export function ozoneAirMass(a: Atmosphere, r: number, mu: number, R: number): number {
+  if (!a.table || !a.ozone) return 0;
+  const top = R + a.topKm;
+  if (r <= top) return skyTableAt(a, r - R, mu)![3];
+  const p2 = r * r * (1 - mu * mu);
+  if (mu >= 0 || p2 >= top * top) return 0;
+  return skyTableAt(a, a.topKm, -Math.sqrt(1 - p2 / (top * top)))![3];
 }
 
 /**
@@ -155,16 +335,34 @@ export function sunVisibility(r: number, mu: number, R: number, theta: number): 
   return s * s * (3 - 2 * s);
 }
 
-/** Optical depth (per channel) from radius r towards cos zenith μ, out of the atmosphere. */
-export function opticalDepthToSpace(a: Atmosphere, r: number, mu: number, R: number): Vec3 {
+/**
+ * Optical depth (per channel) from radius r towards cos zenith μ, out of the atmosphere:
+ * the scattering species', plus the ozone's for an ozone air mass (from the sky table; 0
+ * leaves ozone out).
+ */
+export function opticalDepthToSpace(
+  a: Atmosphere,
+  r: number,
+  mu: number,
+  R: number,
+  ozoneAirMass = 0,
+): Vec3 {
   const cR = slantColumn(r, mu, R, a.rayleigh.scaleHeightKm);
   const cM = a.mie ? slantColumn(r, mu, R, a.mie.scaleHeightKm) : 0;
   const bR = a.rayleigh.extinctionPerKm;
   const bM = a.mie?.extinctionPerKm ?? [0, 0, 0];
-  return [bR[0] * cR + bM[0] * cM, bR[1] * cR + bM[1] * cM, bR[2] * cR + bM[2] * cM];
+  const tO = ozoneVerticalDepth(a);
+  return [
+    bR[0] * cR + bM[0] * cM + tO[0] * ozoneAirMass,
+    bR[1] * cR + bM[1] * cM + tO[1] * ozoneAirMass,
+    bR[2] * cR + bM[2] * cM + tO[2] * ozoneAirMass,
+  ];
 }
 
-/** Sunlight reaching radius r (per channel, fraction of the top-of-atmosphere value). */
+/**
+ * Sunlight reaching radius r within the atmosphere (per channel, fraction of the
+ * top-of-atmosphere value), through the ozone too once the table is loaded.
+ */
 export function sunTransmittance(
   a: Atmosphere,
   r: number,
@@ -172,7 +370,19 @@ export function sunTransmittance(
   R: number,
   sunAngularRadius: number,
 ): Vec3 {
-  const t = opticalDepthToSpace(a, r, mu, R);
+  return sunThrough(a, r, mu, R, sunAngularRadius, skyTableAt(a, r - R, mu)?.[3] ?? 0);
+}
+
+/** `sunTransmittance` for a given ozone air mass. */
+function sunThrough(
+  a: Atmosphere,
+  r: number,
+  mu: number,
+  R: number,
+  sunAngularRadius: number,
+  ozoneAirMass: number,
+): Vec3 {
+  const t = opticalDepthToSpace(a, r, mu, R, ozoneAirMass);
   const v = sunVisibility(r, mu, R, sunAngularRadius);
   return [Math.exp(-t[0]) * v, Math.exp(-t[1]) * v, Math.exp(-t[2]) * v];
 }
@@ -249,8 +459,10 @@ export interface SplitScatterResult extends ScatterResult {
 }
 
 /**
- * Single scattering along o + t·d, t ∈ [t0, t1] (body frame, km; d a unit vector), for a
- * planet with semi-axes `radii` lit by the Sun in direction `sunDir`.
+ * Scattering along o + t·d, t ∈ [t0, t1] (body frame, km; d a unit vector), for a planet
+ * with semi-axes `radii` lit by the Sun in direction `sunDir`: single scattering, and
+ * multiple scattering once the atmosphere has its sky table. Each step's midpoint reads the
+ * table once, for both its ozone air mass and Ψ_ms.
  *
  * `splits` are distances along the ray (clamped to [t0, t1]) at which the cumulative
  * in-scatter and transmittance are also wanted, as if the integration had stopped there: at a
@@ -281,6 +493,8 @@ export function integrateSegment(
   const bRs = a.rayleigh.scatteringPerKm;
   const bMe = a.mie?.extinctionPerKm ?? [0, 0, 0];
   const bMs = a.mie?.scatteringPerKm ?? [0, 0, 0];
+  const oz = a.ozone;
+  const bO = oz?.absorptionPerKm ?? [0, 0, 0];
   const cosTheta = d[0] * sunDir[0] + d[1] * sunDir[1] + d[2] * sunDir[2];
   const pR = rayleighPhase(cosTheta);
   const pM = a.mie ? miePhase(a.mie.g, cosTheta) : 0;
@@ -297,18 +511,21 @@ export function integrateSegment(
     const ds = tb - ta;
     const colR = segmentColumn(ha, hb, hR, ds);
     const colM = a.mie ? segmentColumn(ha, hb, hM, ds) : 0;
-    // Sunlight at the step's midpoint.
+    const colO = oz ? ozoneSegmentColumn(ha, hb, oz.centreKm, oz.halfWidthKm, ds) : 0;
+    // Sunlight and the multiply scattered light at the step's midpoint.
     const pm = at((ta + tb) / 2);
     const m = height(pm);
     const mu = (pm[0] * sunDir[0] + pm[1] * sunDir[1] + pm[2] * sunDir[2]) / m.r;
-    const sun = sunTransmittance(a, Math.max(m.r, m.R), mu, m.R, sunAngularRadius);
+    const tab = skyTableAt(a, m.h, mu);
+    const sun = sunThrough(a, Math.max(m.r, m.R), mu, m.R, sunAngularRadius, tab?.[3] ?? 0);
     for (let k = 0; k < 3; k++) {
-      const tau = bRe[k]! * colR + bMe[k]! * colM;
+      const tau = bRe[k]! * colR + bMe[k]! * colM + bO[k]! * colO;
       const scatter = bRs[k]! * colR * pR + bMs[k]! * colM * pM;
+      const multiple = tab ? (bRs[k]! * colR + bMs[k]! * colM) * tab[k]! : 0;
       // (1 − e^(−τ))/τ; τ is held ≥ 10⁻⁴, where float32 still resolves 1 − e^(−τ).
       const tc = Math.max(tau, 1e-4);
       const within = (1 - Math.exp(-tc)) / tc;
-      L[k]! += T[k]! * scatter * sun[k]! * within;
+      L[k]! += T[k]! * (scatter * sun[k]! + multiple) * within;
       T[k]! *= Math.exp(-tau);
     }
   };

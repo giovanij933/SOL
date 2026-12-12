@@ -203,10 +203,14 @@ via Stellarium, with epoch and provenance).
   atmosphere, drawn in two transparent passes after the opaque bodies: the first
   multiplies what is behind (ground or stars) by the transmittance along the view ray,
   the second adds the light scattered towards the camera. Single scattering by two
-  exponential species, 20 steps per ray, the path to the Sun in closed form. One
-  integration also returns the values at the cloud deck and at the limb's tangent point:
-  the clouds are composited exactly between the air in front of them and the air behind,
-  and a limb pixel mixes its ground and sky parts by the ground's analytic coverage.
+  exponential species, 20 steps per ray, the path to the Sun in closed form; an ozone layer
+  that absorbs; and the light of every later order from the body's sky table (Hillaire's
+  multiple-scattering source and the ozone air mass, `public/data/sky-<id>.bin`), read once
+  per step. Until the table loads (`SceneRenderer.loadSkyTables`, shared by the layers
+  through `Airs`) the air scatters once. One integration also returns the values at the
+  cloud deck and at the limb's tangent point: the clouds are composited exactly between
+  the air in front of them and the air behind, and a limb pixel mixes its ground and sky
+  parts by the ground's analytic coverage.
 - **Eclipse shadows** (`eclipseOptics.ts`; which and where in `sim/shadows.ts`; twin
   `tabulatedEllipsoidFraction` in `core/optics/shadow.ts`; ADR-0011). Once per frame the
   CPU finds, for every body, the bodies whose penumbral cone reaches it (at most four, the
@@ -321,7 +325,7 @@ React state.
 | `scripts/fetch-assets`     | raw inputs in `.cache/raw/` (gitignored), primary sources first, then mirrors pinned by commit; provenance and SHA-256 in `.cache/raw/fetch-log.json` |
 | `orrery-pipeline tables`   | `src/**/generated/`: nutation series, leap seconds, ΔT, moon-theory coefficients, small-body elements                                                 |
 | `orrery-pipeline fixtures` | `tests/fixtures/`: ERFA, DE440, Horizons, USNO, eclipse and C-reference fixtures                                                                      |
-| `orrery-pipeline data`     | `public/data/`: star catalogue and names, constellation figures, minor-planet belts, cities (and `src/core/place/generated/`)                         |
+| `orrery-pipeline data`     | `public/data/`: star catalogue and names, constellation figures, minor-planet belts, cities (and `src/core/place/generated/`), sky tables             |
 | `orrery-pipeline textures` | `public/textures/`: resized textures and `manifest.json` (source, licence)                                                                            |
 
 From the same raw inputs the outputs are byte-for-byte reproducible.
@@ -372,6 +376,28 @@ the brightest naked-eye star within 1′ and fails on a vertex with none
 (`pipeline/src/orrery_pipeline/data/constellations.py`); the parser,
 `src/sim/constellations.ts`, refuses a file for another star tier or with an index out of
 range.
+
+### Sky table format (`public/data/sky-<id>.bin`)
+
+One per catalogue atmosphere, built from its catalogue values by
+`pipeline/src/orrery_pipeline/data/sky.py` (method in its docstring, ADR-0009), read by
+`src/core/optics/skyTable.ts`. Little-endian:
+
+| Offset  | Type       | Field                                                                    |
+| ------- | ---------- | ------------------------------------------------------------------------ |
+| 0       | 4 bytes    | magic `ORSK`                                                             |
+| 4       | u16        | version = 1                                                              |
+| 6       | u16        | number of parameters P (19)                                              |
+| 8       | u32        | width W (samples of the Sun's cosine zenith angle μ), 256                |
+| 12      | u32        | height H (samples of the height h), 64                                   |
+| 16      | f64[P]     | the values it was built from, in `SKY_TABLE_PARAMETERS` order            |
+| 16 + 8P | f32[4·W·H] | RGBA per sample, row by row from h = 0: Ψ_ms per channel, ozone air mass |
+
+Sample (i, j) lies at u = i/(W − 1), v = j/(H − 1), with u = (1 + sign μ·√|μ|)/2 and
+v = √(h/top). Ψ_ms is radiance per unit solar irradiance (sr⁻¹); the ozone air mass is the
+ozone column towards the Sun over the vertical column (below the horizon, the grazing
+value). The app uses a table only if its parameters equal the catalogue's
+(`expectedSkyTableParameters`), and `tests/accuracy/sky.test.ts` fails if they do not.
 
 ### Belt format (`public/data/belts-{0,1}.bin`)
 

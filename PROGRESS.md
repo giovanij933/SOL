@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points and night metering done; exit tests pass) · next: Earth's sky (ozone, multiple scattering, the night sky's own light)
+## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering and Earth's sky with ozone and multiple scattering done; exit tests pass) · next: the night sky's own light, then shareable URLs
 
 ### M1 exit criteria
 
@@ -23,11 +23,13 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-12)
 
-- Vitest: 504 tests in 43 files (unit + accuracy + optics twins).
-- Pipeline (pytest): 58 tests; ruff and mypy --strict clean. The Triton calibration test
+- Vitest: 521 tests in 45 files (unit + accuracy + optics twins).
+- Pipeline (pytest): 72 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 64 tests (55 on WebGL 2, 9 on WebGPU). The whole suite last ran with all
-  64, 15.9 minutes on 2 workers; the two 1 m-above-Earth precision tests take about 3
+- Playwright: 64 tests (55 on WebGL 2, 9 on WebGPU). The whole suite last ran on
+  2026-12-12, 17.5 minutes on 2 workers: 63 passed; the glare test's limb colour assertion
+  predated ozone (green, not blue, is now dimmed most), was corrected, and the glare spec
+  passes on its own (3 tests). The two 1 m-above-Earth precision tests take about 3
   minutes each on the software renderer, the Moon-from-the-ground exposure test about
   1.5. The place spec's 6 tests take 1.8 minutes, the Today spec's 4 about a minute, the
   sky spec's 6 1.9 minutes.
@@ -134,7 +136,8 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
     without it and compared with the model: energy equal to the state's, brightness per
     channel within 3·10⁻⁴, rms 0.5 % (8-bit rounding), centroid within 0.002 px, colour
     within 10⁻⁴. Beside Earth on WebGL 2 and WebGPU; half set behind Earth's limb from
-    30,000 km (visible 0.501, transmittance 0.889/0.837/0.778); half behind the Moon (the
+    30,000 km (visible 0.501, transmittance 0.837/0.766/0.776 with ozone, 0.889/0.837/0.778
+    before it); half behind the Moon (the
     app, the sphere formula and the ellipsoid agree to 10⁻⁶); none at all when hidden.
   - Found on the way and fixed: magnified planets in readable scale set a distant
     planet's exposure (the meter now weighs them 1/S²); orbit lines' antialiased fringes
@@ -298,8 +301,8 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | The 2024-04-08 eclipse path           | Same file: the point of greatest eclipse 4.1 km from NASA's, the path 200.6 km wide (NASA 198), totality 271.7 s on the central line (NASA 268), each difference explained by the radii NASA uses (tolerances.ts).                     |
 
 Place and time zones, the Today panel, the sky view's camera, apparent places,
-constellations, grid and compass points are done; the rest of sky mode (Earth's sky, with
-the night's metering) and shareable URLs remain.
+constellations, grid, compass points, the night's metering and Earth's sky (ozone, multiple
+scattering) are done; the night sky's own light and shareable URLs remain.
 
 ### Done
 
@@ -574,6 +577,49 @@ the night's metering) and shareable URLs remain.
   - Still: the night sky has no light of its own (no airglow, no moonlight in the air), so
     a moonlit night shows as many stars as a moonless one; the Moon burns out white until
     it is some 40 px across.
+- **Earth's sky: ozone and multiple scattering** (`core/optics/atmosphere.ts` and its
+  shader half `render/atmosphereOptics.ts`, the table from `pipeline/.../data/sky.py`,
+  `public/data/sky-earth.bin`; ADR-0009 amended).
+  - Ozone is catalogue data: 300 DU in a tent from 10 to 40 km, vertical optical depths
+    0.0108, 0.0266 and 0.00098 at 680, 550 and 440 nm (Serdyuchenko et al. 2014's cross
+    sections). Exact along view rays; along sunlight's path, the table's ozone air mass.
+  - Multiple scattering: Hillaire's (2020) Ψ_ms = L₂/(1 − f_ms), with the true phase
+    functions at the first scattering and the ground's reflection (albedo 0.1), tabulated
+    over the Sun's cosine zenith angle and the height (256 × 64, 262 kB, 5 minutes to
+    build) and read once per step; dimmed with the sunlight under another body's shadow.
+    The file records the catalogue values it was built from: the app ignores a stale one
+    and a test fails. One `Airs` registry gives the table to the shell, the lit ground, the
+    clouds and the Sun's glare colour at once.
+  - Reference: the pipeline's own solver of successive orders of scattering in a flat
+    atmosphere (`fixtures/sky_reference.py`, 14 pytest tests: energy conserved to 2 × 10⁻⁵,
+    a white ground, the single-scattering closed form, grid convergence). Against it
+    (`tests/accuracy/sky.test.ts`, 33 directions × 3 channels, the Sun 0–70° from the
+    zenith): single scattering within 0.83 %; the sky as drawn within 14.8 %, 4.5 % on
+    average, where single scattering alone was 53 % off (31 %). Replaying the method's two
+    approximations inside the reference accounts for what remains: the isotropic source
+    (up to +20 % opposite a low Sun, −6 % near the horizon) and the series (−3 to −20 %),
+    which partly cancel.
+  - Shaders against the twin with the table (`tests/e2e/atmosphere.spec.ts`): within 0.81
+    of 255 levels on WebGL 2 and 0.88 on WebGPU from low orbit, 0.53 from inside the air;
+    the table moves those pixels by up to 30 levels. End-to-end tests wait for the tables
+    (`openApp`), so pixels are not compared across their arrival.
+  - The Sun setting behind Earth's limb from 30,000 km now lets through 0.837/0.766/0.776
+    (red, green, blue; 0.889/0.837/0.778 before): green, which ozone absorbs 27 times more
+    than blue, is now dimmed most. `tests/e2e/glare.spec.ts` asserted green above blue and
+    now asserts only red above both.
+  - Unit tests (12 new): the tent's columns and air mass, the table's axes and reads, a
+    zero table changes nothing, ozone alone dims sunlight by e^(−τm), scale invariance
+    with ozone and the table, the file's reader.
+  - Reviewed in screenshots from Paris on 11 December 2026, each with and without the
+    table: by day the sky away from the Sun is blue and pales towards the horizon (it was
+    teal over a grey band); at sunset the sky above the glow is blue to violet over gold
+    and pink (it was olive-grey), and the east blue over a peach band (teal over yellow);
+    in civil twilight, the Sun 5° down, the west shades from orange through pink to violet
+    (it was olive-brown). That violet is likely too red: photographs show a deeper blue
+    above the purple glow, the method's isotropic source is too red opposite a low Sun, and
+    the reference does not reach a Sun below the horizon (ROADMAP).
+  - Still: no airglow or moonlight in the air; the remaining 15 % above; the cost per sky
+    pixel rose by four texel reads per step, so the ground view is no cheaper.
 - **Provenance corrected.** The twilight table in astronomy-engine's test suite does not
   state its source; against DE440 its times are truncated to the minute and one is a minute
   late. It now seeds the DE440 twilight times only. The 2018 opposition list (geometric
@@ -583,9 +629,7 @@ the night's metering) and shareable URLs remain.
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Sky mode, the rest: Earth's sky with ozone and multiple scattering from lookup tables,
-   which should also make the ground view cheap to draw; the night sky's own light
-   (airglow, moonlight in the air).
+1. Sky mode, the rest: the night sky's own light (airglow, moonlight in the air).
 2. Shareable URLs for the full view state, favourites, curated moments.
 
 ## Environment notes
