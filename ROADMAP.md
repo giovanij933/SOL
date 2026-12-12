@@ -42,11 +42,12 @@ backlog for after v1's milestones, in order of value.
 Exit: USNO rise/set/phase tests within ±1 min; the 2024-04-08 eclipse path test. Both pass
 (`tests/accuracy/events.test.ts`); the features below remain.
 
-- Today panel on start: Sun, Moon and planets for your location (rise, set, transit,
-  phase, visibility), upcoming events.
-- Events engine: done (`src/events/`, PROGRESS.md), tested against DE440, USNO and NASA;
-  it moves into a worker with the Today panel. Meteor showers need a source whose radiants,
-  dates and rates can be checked; without one they are cut.
+- Today panel: done. The Sun, the Moon and the planets for your place (rise, set,
+  transit, phase, tonight's visibility), the month's events and the next eclipses, built
+  in a worker; a tab beside the body's data, remembered between visits.
+- Events engine: done (`src/events/`, PROGRESS.md), tested against DE440, USNO and NASA.
+  Meteor showers need a source whose radiants, dates and rates can be checked; without
+  one they are cut.
 - Sky mode: the sky from a place on Earth, with horizon, refraction, alt-az grid,
   constellations; time-lapse. Its twilight needs ozone absorption and multiple scattering
   in Earth's sky (ADR-0009): with neither, the sky above the sunset glow is olive-grey

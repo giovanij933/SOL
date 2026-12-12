@@ -42,6 +42,8 @@ export interface DebugApp {
         timeZone: string;
         source: 'device' | 'city' | 'manual' | 'zone';
       };
+      panels: { info: boolean; search: boolean; help: boolean; place: boolean };
+      infoTab: 'body' | 'today';
     };
     setState(patch: Record<string, unknown>): void;
   };
@@ -103,7 +105,7 @@ export interface DebugApp {
   clock: {
     pause(): void;
     /** The simulated instant; `tt` is a two-part Julian date. */
-    instant: { tt: { jd1: number; jd2: number } };
+    instant: { tt: { jd1: number; jd2: number }; toIsoUtc(): string };
   };
 }
 

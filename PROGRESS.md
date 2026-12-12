@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use in progress (events engine, place and time zones done; exit tests pass) · next: the Today panel
+## Status: M3 Daily use in progress (events engine, place and time zones, Today panel done; exit tests pass) · next: sky mode
 
 ### M1 exit criteria
 
@@ -13,7 +13,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | `pnpm test` green with documented tolerances        | 147 unit and accuracy tests pass (`pnpm check`, which also runs typecheck, lint and format). Every tolerance has its measured maximum and reason in `tests/accuracy/tolerances.ts`.                                                                                                                                                                                                                                                            |
 | The app shows every v1 body at its correct position | Ephemeris accuracy tests per tier; `tests/e2e/placement.spec.ts`: planets drawn within 0.1 px of their float64 projected positions.                                                                                                                                                                                                                                                                                                            |
 | No jitter at 1 m and at 100 AU                      | `tests/e2e/precision.spec.ts`, both depth modes: the horizon reading 1 m above Earth varies by 0.0002 px over 4 frames with time running, 0.0000 px above Eris (96 AU), 0.0000 px on WebGPU; at 100 AU < 0.05 % of pixels change. Resolution (re-measured 2026-12-06): about ⅓ px, since 4× MSAA antialiases a level edge in quarter steps; each run tilts the camera by 0.64 px and checks the reading follows (0.63 px Earth, 0.82 px Eris). |
-| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). On GitHub, the default branch is `claude/orrery`; the Pages deploy runs from it once the web checks pass. CI's e2e job runs the functional tests only (`pnpm test:e2e:ci`, 15 tests, 5 minutes there); the rendering suite runs locally (see Environment notes).                                                                                                             |
+| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). On GitHub, the default branch is `claude/orrery`; the Pages deploy runs from it once the web checks pass. CI's e2e job runs the functional tests only (`pnpm test:e2e:ci`, 25 tests; 21 took 13 minutes there); the rendering suite runs locally (see Environment notes).                                                                                                    |
 
 ### M2 exit criteria
 
@@ -23,12 +23,13 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-11)
 
-- Vitest: 414 tests in 32 files (unit + accuracy + optics twins).
+- Vitest: 437 tests in 35 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 51 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 53 tests (44 on WebGL 2, 9 on WebGPU). The whole suite last ran with 47 of
+- Playwright: 57 tests (48 on WebGL 2, 9 on WebGPU). The whole suite last ran with 47 of
   them, 19.4 minutes on 2 workers; the two 1 m-above-Earth precision tests take about 3
-  minutes each on the software renderer. The place spec's 6 tests take 1.8 minutes.
+  minutes each on the software renderer. The place spec's 6 tests take 1.8 minutes, the
+  Today spec's 4 about a minute.
 
 ## Done
 
@@ -295,7 +296,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | USNO rise, set and phase times ±1 min | `tests/accuracy/events.test.ts`: 5,909 rises and sets (all but one within 0.96 min; the last, the Sun grazing the South Pole's horizon, within 1.0″ of altitude), 1,038 Moon phases (0.65 min where ΔT is observed, 1.34 min by 2100). |
 | The 2024-04-08 eclipse path           | Same file: the point of greatest eclipse 4.1 km from NASA's, the path 200.6 km wide (NASA 198), totality 271.7 s on the central line (NASA 268), each difference explained by the radii NASA uses (tolerances.ts).                     |
 
-Place and time zones are done; the Today panel, sky mode and shareable URLs remain.
+Place and time zones and the Today panel are done; sky mode and shareable URLs remain.
 
 ### Done
 
@@ -372,6 +373,47 @@ Place and time zones are done; the Today panel, sky mode and shareable URLs rema
   - Found on review and fixed: the phone layout's rule that turns toolbar buttons into
     icons also emptied the dialog's buttons and the error screen's Reload; dialogs were
     translucent enough that the info sheet showed through their text (now 97 % opaque).
+- **Today panel** (`src/events/today.ts`, pure; `src/events/eventsWorker.ts`;
+  `src/app/today.ts`; `ui/TodayPanel.tsx`, `ui/todayText.ts`). A second tab in the info
+  panel (T) for the place and the simulated day, in the place's time zone:
+  - The Sun: rise and set, highest altitude, length of daylight, the three twilights
+    ("none today" where the Sun does not sink that far). The Moon: its phase drawn and
+    named (mirrored south of the equator), the fraction lit, its age, rise, set, highest.
+  - Tonight runs from civil dusk to civil dawn. Where the Sun stays below −6° all day
+    (polar night) the panel describes the local day; where it never gets below −6° it says
+    there is no dark sky.
+  - Each planet's time above 5° in the dark (sampled every 5 minutes, the crossings
+    interpolated), its highest point with a compass direction, its magnitude and
+    constellation, and whether binoculars or a telescope is needed; otherwise why it
+    cannot be seen: no dark sky, within 15° of the Sun, up only in daylight, or below the
+    horizon.
+  - The next 30 days: Moon phases; equinoxes and solstices, worded for the hemisphere
+    ("Longest day of the year" in Sydney); Earth's perihelion and aphelion; oppositions,
+    conjunctions and greatest elongations; the Moon within 4° of a bright planet, two bright
+    planets within 3°. Then the next solar and lunar eclipses, and the next ones seen from
+    the place if those differ, with what it sees (the share of the Sun covered, whether the
+    Sun sets or the Moon is up).
+  - Times are shown to the precision measured for them: Moon phases, seasons and eclipses
+    to the minute; conjunctions, oppositions, elongations and close approaches to the hour
+    ("≈ 18:00"); Earth's apsides to the date.
+  - A planet flies the camera there; an event sets the clock to its time and flies to the
+    body concerned.
+  - Built in a second worker (`eventsWorker.ts`, 118 kB): about 200 ms a report in Node,
+    mostly the search for close approaches. It is rebuilt when the place changes, the
+    clock moves by more than an hour, a new local day begins or the night's dawn passes. The
+    chosen tab is kept in localStorage.
+  - Tests: `events/today.test.ts` (16: local days across clock changes, nights at the
+    poles, Jupiter at opposition and Venus at elongation, constellations, events, eclipses
+    from Paris, Valencia and Rome), `app/today.test.ts` (when to rebuild),
+    `ui/todayText.test.ts` (rounding and wording), `tests/e2e/today.spec.ts` (4: Paris on
+    2026-12-11, an event that moves the clock, tabs and keys, Sydney). Reviewed on a
+    1280 × 800 screen and an iPhone 13.
+  - Found on review and fixed: on a phone the camera readout drew over the info sheet (now
+    hidden while the sheet is open, and the sheet 94 % opaque); eclipse dates wrapped (no
+    weekday when the year is shown); hover stuck on touch screens; every time was shown to
+    the minute, though Earth's apsides are good to about two hours and conjunctions to a few
+    minutes; a main-thread fallback for the worker added 48 kB to the main bundle and was
+    removed (the panel adds 12 kB to it).
 - **Provenance corrected.** The twilight table in astronomy-engine's test suite does not
   state its source; against DE440 its times are truncated to the minute and one is a minute
   late. It now seeds the DE440 twilight times only. The 2018 opposition list (geometric
@@ -381,11 +423,9 @@ Place and time zones are done; the Today panel, sky mode and shareable URLs rema
 
 Order of work (see ROADMAP.md for the full list):
 
-1. The Today panel for the place and the simulated day, with the events engine in a
-   worker.
-2. Sky mode: horizon, refraction, alt-az grid, constellations (licensed data); ozone and
+1. Sky mode: horizon, refraction, alt-az grid, constellations (licensed data); ozone and
    multiple scattering in Earth's sky.
-3. Shareable URLs for the full view state, favourites, curated moments.
+2. Shareable URLs for the full view state, favourites, curated moments.
 
 ## Environment notes
 
@@ -411,7 +451,7 @@ Order of work (see ROADMAP.md for the full list):
   workflow that tried ten sets). WebGPU starts there on SwiftShader, then its device is
   lost ("A valid external Instance reference no longer exists") and the app rebuilds on
   WebGL 2. The full suite on two workers timed out at 45 minutes, so CI runs the
-  functional tests (`pnpm test:e2e:ci`, one worker, 15 tests in 5 minutes) and the
+  functional tests (`pnpm test:e2e:ci`, one worker; then 15 tests in 5 minutes) and the
   rendering suite runs here. A slow machine also exposed a fragile test: from 10 AU Earth
   lies 45 px from the Sun, and before the exposure had adapted, the glare there was
   brighter than half of Earth's peak and moved its measured centre 3.4 px; the placement

@@ -123,6 +123,11 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   Firefox say "Asia/Kolkata". Compare zones with `canonicalZone()` (`core/place/zone.ts`),
   never by name. Dates before 1970 are only as good as the runtime's data: since tzdata
   2022 several zones share a neighbour's pre-1970 history (Amsterdam reads +0 in 1930).
+- The Today report (`events/today.ts`) is built in the events worker and crosses
+  `postMessage`: it holds plain data, times as Unix ms, never an `Instant` (a class does
+  not survive structured cloning). UI code imports only types from `@/events/*`: one value
+  import pulls astronomy-engine's searches and constellation tables into the main bundle
+  (48 kB), which is also why the worker has no main-thread fallback.
 - Comets' comae and tails (`render/comets.ts`, `render/splats.ts`, ADR-0013) are physical
   light, written through `expose()`, but kept out of the meter (`overlayBlending(m, 'keep')`
   and `overlayAlpha('keep')`): metered, a comet's few bright core pixels would set the

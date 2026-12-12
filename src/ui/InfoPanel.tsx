@@ -4,7 +4,7 @@
  * elements computed from the current state, refreshed once a second.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Body } from '@/catalog';
 import { ICRF_TO_ECLIPTIC } from '@/core/frames';
 import { apply } from '@/core/math/mat3';
@@ -15,7 +15,8 @@ import type { BodyRuntime, World } from '@/sim/world';
 import { useApp, useAppState, useTelemetryRescan } from './context';
 import { formatAngleDeg, formatDistance, group, sig } from './format';
 import { Icon } from './icons';
-import { actions } from '@/sim/store';
+import { actions, type InfoTab } from '@/sim/store';
+import { TodayPanel } from './TodayPanel';
 
 /** Newtonian constant of gravitation, km³ kg⁻¹ s⁻² (CODATA 2018). */
 const G_KM3 = 6.6743e-20;
@@ -43,11 +44,79 @@ interface Row {
 
 export function InfoPanel() {
   const app = useApp();
+  const tab = useAppState((s) => s.infoTab);
+  const focus = useAppState((s) => s.focus);
+  const name = app.world.get(focus).body.name;
+  useTelemetryRescan([focus, tab]);
+  const tabs = useRef<HTMLDivElement>(null);
+  const select = (t: InfoTab, moveFocus = false) => {
+    app.store.setState({ infoTab: t });
+    if (moveFocus) tabs.current?.querySelector<HTMLElement>(`#tab-${t}`)?.focus();
+  };
+  return (
+    <aside className="info glass" aria-label="Details" data-chrome>
+      <div className="info-tabs">
+        <div
+          ref={tabs}
+          role="tablist"
+          aria-label="Panel"
+          className="seg info-tablist"
+          onKeyDown={(e) => {
+            // The tabs pattern: arrows move between tabs (and not the camera).
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            e.stopPropagation();
+            select(tab === 'body' ? 'today' : 'body', true);
+          }}
+        >
+          <button
+            type="button"
+            role="tab"
+            id="tab-body"
+            aria-selected={tab === 'body'}
+            aria-controls="panel-body"
+            tabIndex={tab === 'body' ? 0 : -1}
+            className={tab === 'body' ? 'is-on' : undefined}
+            onClick={() => select('body')}
+            title="The focused body (I)"
+          >
+            {name}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-today"
+            aria-selected={tab === 'today'}
+            aria-controls="panel-today"
+            tabIndex={tab === 'today' ? 0 : -1}
+            className={tab === 'today' ? 'is-on' : undefined}
+            onClick={() => select('today')}
+            title="Sun, Moon, planets and events at your place (T)"
+          >
+            Today
+          </button>
+        </div>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => actions.setPanel(app.store, 'info', false)}
+          title="Close (I)"
+        >
+          <Icon name="close" />
+          <span className="sr-only">Close panel</span>
+        </button>
+      </div>
+      {tab === 'body' ? <BodyInfo /> : <TodayPanel />}
+    </aside>
+  );
+}
+
+function BodyInfo() {
+  const app = useApp();
   const focus = useAppState((s) => s.focus);
   const units = useAppState((s) => s.settings.unitSystem);
   const rt = app.world.get(focus);
   const body = rt.body;
-  useTelemetryRescan([focus]);
 
   const physical = useMemo(() => physicalRows(rt, units), [rt, units]);
   // Osculating elements drift with the simulation; recompute once a second.
@@ -77,22 +146,13 @@ export function InfoPanel() {
   };
 
   return (
-    <aside className="info glass" aria-labelledby="info-title" data-chrome>
+    <div role="tabpanel" id="panel-body" aria-labelledby="tab-body">
       <header className="info-head">
         <div>
           <p className="micro">{KIND_LABEL[body.kind]}</p>
           <h2 id="info-title">{body.name}</h2>
           {body.designation && <p className="info-desig">{body.designation}</p>}
         </div>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => actions.setPanel(app.store, 'info', false)}
-          title="Close (I)"
-        >
-          <Icon name="close" />
-          <span className="sr-only">Close info panel</span>
-        </button>
       </header>
       {body.summary && <p className="info-summary">{body.summary}</p>}
 
@@ -179,7 +239,7 @@ export function InfoPanel() {
           </ol>
         </section>
       )}
-    </aside>
+    </div>
   );
 }
 

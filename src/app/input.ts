@@ -29,6 +29,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: 'S', action: 'True ↔ readable scale' },
   { keys: 'O · L · B', action: 'Orbits · labels · asteroid and Kuiper belts' },
   { keys: 'I', action: 'Info panel' },
+  { keys: 'T', action: 'Today: Sun, Moon, planets and events at your place' },
   { keys: 'P', action: 'Your place and time zone' },
   { keys: 'Home · F', action: 'Re-frame the focused body' },
   { keys: '?', action: 'This help' },
@@ -171,6 +172,13 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
         case 'I':
           actions.togglePanel(store, 'info');
           return true;
+        case 't':
+        case 'T': {
+          const s = store.getState();
+          if (s.panels.info && s.infoTab === 'today') actions.setPanel(store, 'info', false);
+          else actions.showTab(store, 'today');
+          return true;
+        }
         case '?':
           actions.togglePanel(store, 'help');
           return true;

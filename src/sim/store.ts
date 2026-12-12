@@ -16,6 +16,8 @@ export type ScaleMode = 'true' | 'readable';
 export type UnitSystem = 'metric' | 'imperial';
 /** Distance display: `auto` picks km near bodies and AU at interplanetary range. */
 export type DistanceUnit = 'auto' | 'km' | 'au';
+/** What the right-hand panel shows: the focused body, or the day at the observer's place. */
+export type InfoTab = 'body' | 'today';
 
 export interface Settings {
   readonly unitSystem: UnitSystem;
@@ -46,6 +48,7 @@ export interface AppState {
     readonly help: boolean;
     readonly place: boolean;
   };
+  readonly infoTab: InfoTab;
   readonly renderer: RendererInfo | null;
   /** A camera transition is running. */
   readonly flying: boolean;
@@ -73,6 +76,7 @@ export function createAppStore(initial: Partial<AppState> = {}): AppStore {
     settings: DEFAULT_SETTINGS,
     place: guessPlace(deviceTimeZone()),
     panels: { info: true, search: false, help: false, place: false },
+    infoTab: 'body',
     renderer: null,
     flying: false,
     fatal: null,
@@ -93,5 +97,9 @@ export const actions = {
   },
   setPlace(store: AppStore, place: Place): void {
     store.setState({ place });
+  },
+  /** Show `tab` in the right-hand panel, opening it. */
+  showTab(store: AppStore, tab: InfoTab): void {
+    store.setState((s) => ({ infoTab: tab, panels: { ...s.panels, info: true } }));
   },
 };

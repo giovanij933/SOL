@@ -1057,6 +1057,12 @@ button {
     bottom: calc(70px + var(--safe-bottom));
     width: auto;
     max-height: 46vh;
+    /* A sheet of text over the scene's middle: nearly opaque, like the dialogs. */
+    background: rgb(10 13 18 / 0.94);
+  }
+  /* The sheet covers the HUD's corner: the HUD steps aside while it is open. */
+  #root:has(.info) .hud {
+    display: none;
   }
   .hud {
     bottom: calc(76px + var(--safe-bottom));
@@ -1150,4 +1156,171 @@ a.cite:hover {
 
 .sources li:target {
   color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- info panel: tabs */
+
+.info-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -6px -6px 12px -8px;
+}
+
+.info-tablist {
+  min-width: 0;
+  background: rgb(255 255 255 / 0.05);
+}
+
+.info-tablist button {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- Today tab */
+
+.today.is-pending > :not(.today-head) {
+  opacity: 0.55;
+  transition: opacity 200ms var(--ease);
+}
+
+.today-wait {
+  margin: 8px 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.today-head h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 520;
+  letter-spacing: -0.01em;
+}
+
+.today-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: -6px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 560;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+/* Hover only where there is a pointer: on touch screens a tapped row would stay lit. */
+@media (hover: hover) {
+  .today-place:hover {
+    color: var(--ink);
+    background: rgb(255 255 255 / 0.08);
+  }
+
+  .today-planets button:hover,
+  .today-events button:hover {
+    background: rgb(255 255 255 / 0.06);
+  }
+}
+
+.today-zone {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.today-updating {
+  color: var(--accent);
+}
+
+.moon-glyph {
+  margin-right: 7px;
+  vertical-align: -3px;
+}
+
+.moon-glyph-dark {
+  fill: rgb(255 255 255 / 0.13);
+}
+
+.moon-glyph-lit {
+  fill: #efe8d6;
+}
+
+.today-planets,
+.today-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.today-planets button,
+.today-events button {
+  width: calc(100% + 16px);
+  margin-inline: -8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-s);
+  text-align: left;
+}
+
+.today-planets button {
+  display: grid;
+  grid-template-columns: 10px auto 1fr;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 1px;
+}
+
+.today-planets .swatch {
+  align-self: center;
+}
+
+.today-pname {
+  font-size: 13px;
+  font-weight: 520;
+}
+
+.today-vis {
+  font-size: 12.5px;
+  text-align: right;
+}
+
+.today-pmeta {
+  grid-column: 2 / 4;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.today-planets button.is-hidden .today-pname,
+.today-planets button.is-hidden .today-vis {
+  color: var(--ink-3);
+}
+
+.today-events button {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  align-items: baseline;
+  column-gap: 10px;
+}
+
+.today-when {
+  display: flex;
+  flex-direction: column;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.today-what {
+  font-size: 13px;
+}
+
+.today-events button.is-hidden .today-what {
+  color: var(--ink-2);
+}
+
+.today-note {
+  margin-top: 16px;
 }

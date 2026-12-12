@@ -29,6 +29,7 @@ import {
   sig,
 } from '@/ui/format';
 import { persistPlace } from './place';
+import { persistTab, TodayService } from './today';
 import { Telemetry } from './telemetry';
 
 export interface StartOptions extends EngineOptions {
@@ -74,6 +75,8 @@ export class OrreryApp {
   readonly camera: CameraController;
   readonly sampler: OrbitSampler;
   readonly telemetry = new Telemetry();
+  /** Today panel reports, built in the events worker. */
+  readonly today = new TodayService();
   readonly reducedMotion: boolean;
   engine: Engine | null = null;
   scene: SceneRenderer | null = null;
@@ -127,6 +130,7 @@ export class OrreryApp {
     this.sampler.focusId = focus;
     this.clock.subscribe((snap) => this.store.setState({ clock: snap }));
     persistPlace(this.store);
+    persistTab(this.store);
   }
 
   /** Move orbit sampling to a worker; on any failure the sampler stays inline (budgeted). */
@@ -261,6 +265,7 @@ export class OrreryApp {
     this.orbitWorker?.terminate();
     this.orbitWorker = null;
     this.sampler.setBackend(null);
+    this.today.dispose();
     this.scene?.dispose();
     this.scene = null;
     void this.engine?.dispose();

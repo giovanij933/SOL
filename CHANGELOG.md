@@ -7,6 +7,27 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added — M3 Daily use (in progress)
 
+- **Today, where you are** (the Today tab of the right-hand panel, or T). For the place
+  and the simulated day:
+  - the Sun's rise, set, highest point, daylight and three twilights, and the Moon's
+    phase (drawn as seen from your hemisphere), rise and set;
+  - each planet tonight: when it is at least 5° up while the Sun is 6° or more down
+    ("From 23:36 until dawn"), where and how high it gets, its magnitude, its
+    constellation, whether it needs binoculars, or why it cannot be seen (too close to
+    the Sun, up only by day, below the horizon, no dark sky);
+  - the next 30 days: the Moon's quarters, equinoxes and solstices (with what they mean
+    in your hemisphere), Earth's perihelion and aphelion, oppositions, conjunctions with
+    the Sun, greatest elongations, and close passes of the Moon and the bright planets
+    (none in the Sun's glare);
+  - the next solar and lunar eclipses, whether each is seen from the place, how much of
+    the Sun is covered, and the next one that is, with the local maximum's time.
+  - Each event is timed no more finely than it is known: to the minute, to the hour (≈)
+    for planetary events and close passes, to the day for Earth's perihelion.
+  - Clicking an event moves the clock to it and shows its body; clicking a planet flies
+    to it. The report is built in a background worker, so the view never waits for it,
+    and rebuilt when the place, the local day or the hour changes. The tab is remembered
+    between visits.
+
 - **Your place and time zone.** The clock's local time now follows a place, which starts as
   the largest city in the device's time zone (Paris for Europe/Paris; Greenwich for UTC)
   and can be set three ways from the pin under the clock (or P):
@@ -19,12 +40,14 @@ versions follow [Semantic Versioning](https://semver.org/).
   - The place stays on the device. Daylight-saving rules come from the browser, including
     the days that begin at 01:00 where clocks change at midnight.
 
-- **An almanac engine** (not yet in the interface; the Today panel comes next): rise, set,
-  transit and twilight for any place; Moon phases, perigees and apogees; equinoxes,
-  solstices and Earth's apsides; oppositions, conjunctions, greatest elongations and close
-  approaches; solar eclipses with local circumstances, and lunar eclipses.
+- **An almanac engine** (shown in the Today tab): rise, set, transit and twilight for any
+  place; Moon phases, perigees and apogees; equinoxes, solstices and Earth's apsides;
+  oppositions, conjunctions, greatest elongations and close approaches; solar eclipses
+  with local circumstances, and lunar eclipses.
   - Checked against JPL DE440 to the second (phases 7.3 s, twilight 0.13 s), USNO's tables
-    to the minute (5,909 rises and sets, 1,038 phases, 804 seasons), and NASA's eclipse
+    to about a minute (5,909 rises and sets within 0.96 min; 1,038 phases and 804 seasons
+    within 0.65 and 1.04 min while ΔT is observed, 1.3 and 1.8 min by 2100 as the two ΔT
+    forecasts part), and NASA's eclipse
     catalogues: all 452 solar eclipses of 1901–2100 with their type, and the path of the
     2024-04-08 eclipse (greatest eclipse 4.1 km from NASA's, width 200.6 km against 198).
   - The pipeline now computes these events from DE440 with Skyfield, as a reference to the
