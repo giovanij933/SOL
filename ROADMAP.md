@@ -48,10 +48,12 @@ Exit: USNO rise/set/phase tests within ±1 min; the 2024-04-08 eclipse path test
 - Events engine: done (`src/events/`, PROGRESS.md), tested against DE440, USNO and NASA.
   Meteor showers need a source whose radiants, dates and rates can be checked; without
   one they are cut.
-- Sky mode: the sky from a place on Earth, with horizon, refraction, alt-az grid,
+- Sky mode: the camera at your place is done (looking around, zoom, arriving from and
+  leaving to space, labels for what is up; PROGRESS.md). Still to come: refraction and
+  apparent places (light time, aberration), the alt-az grid, compass points and
   constellations; time-lapse. Its twilight needs ozone absorption and multiple scattering
   in Earth's sky (ADR-0009): with neither, the sky above the sunset glow is olive-grey
-  where a real one is blue, and too dark.
+  where a real one is blue, and too dark; the day sky is too pale around the Sun.
 - Location from geolocation, an offline city list, or by hand; time zones: done
   (`src/core/place/`, PROGRESS.md).
 - Shareable URLs for the full view state; favourites; curated moments (2024 eclipse,
@@ -63,7 +65,7 @@ Exit: installable PWA that works offline; Lighthouse PWA checks; accessibility r
 
 - PWA: service worker with precache, offline data, install prompt.
 - Quality tiers and dynamic resolution; performance budgets checked in CI (first frame on
-  a mid-range phone under 2 s; the main bundle, 419 KB gzipped today, split by route).
+  a mid-range phone under 2 s; the main bundle, 465 KB gzipped with the sky view, split by route).
 - Phone layout: the toolbar wraps to three rows below 400 px; collapse it into a menu.
 - Accessibility: keyboard paths through every control, screen-reader labels for the
   canvas state, reduced motion honoured, contrast checked.
@@ -143,7 +145,12 @@ Exit: P-tier tests within 1 m of DE440.
 - **Sky cost**: the light pass ray-marches 20 steps per pixel. On the software renderer
   CI uses, a view filled with sky doubles the frame time (2.4 s against 1.2 s at
   1200 × 800); on phones a full-screen sky may need half resolution (M4, measured on
-  devices first).
+  devices first). From the ground it is worse: the atmosphere and the lit ground each
+  fill the screen, and a frame costs about 6× a space frame there (0.35 frames/s at
+  1280 × 800 on the software renderer, against 2.2). Lookup tables for Earth's sky
+  (sky mode's next steps) should make it cheap.
+- **The ground in the sky view is one flat colour**, the satellite map's pixel under the
+  place (about 5 km across): no terrain, no landscape.
 
 ## Later (out of scope for v1)
 

@@ -7,6 +7,31 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added — M3 Daily use (in progress)
 
+- **The sky from your place** (the Sky button, G or 4; `?mode=sky`). The view stands
+  1.7 m above the ground at your place and looks at the sky as it is at the simulated
+  moment.
+  - From space it flies to above the place, then descends and turns from the ground to the
+    sky over the last stretch; G climbs back to where it came from, in the same camera mode
+    and scale. With reduced motion it goes straight there; Esc finishes a move at once.
+  - Drag moves the sky with the pointer, and the horizon stays level, looking straight up
+    included. The wheel, a pinch or + − set the field from 120° down to 0.5°; the arrow
+    keys look around; Home turns back to where the view started.
+  - It starts on the chosen body if it is up; otherwise towards the Sun by day and in
+    twilight, and towards the south (north in the southern hemisphere) at night. Choosing a
+    body (a click, search or the Today tab) turns to it.
+  - The sky view is always true to scale. Orbits and belts are not drawn, and only bodies
+    above the horizon and bright enough to see at the current field are labelled, fainter
+    ones as you zoom in. The readout gives where the view points, its field, and the chosen
+    body's altitude and azimuth; with no body chosen the panel shows the Today tab.
+  - The eye stands on Earth as drawn (the IAU ellipsoid, turned by IAU 2006/2000B
+    precession–nutation and the Earth rotation angle). Altitudes and azimuths agree with
+    astronomy-engine's to 0.1″ in the frame tests; in the app, the Sun's to about 1″.
+  - City lights fade as the view descends below 50 km: from orbit they are a city's glow
+    averaged over kilometres, which from the ground would light the whole land.
+  - Not yet: refraction, light time and aberration; compass points and constellations; and
+    the sky's colours, still single scattering without ozone, so the sky above twilight is
+    grey-green instead of deep blue.
+
 - **Today, where you are** (the Today tab of the right-hand panel, or T). For the place
   and the simulated day:
   - the Sun's rise, set, highest point, daylight and three twilights, and the Moon's
@@ -56,6 +81,15 @@ versions follow [Semantic Versioning](https://semver.org/).
     phases came 26–49 s late (geometric longitudes, without the Sun's aberration; now
     within 7.3 s of DE440), and it called eight non-central total and annular eclipses
     partial.
+
+### Fixed — found building the sky view
+
+- **With reduced motion, the scale switch did nothing on screen:** the blend was skipped
+  and the old scale stayed. It now switches at once.
+- **A path of sunlight crossed dry land at grazing angles.** The water mask is a JPEG, and
+  its ringing leaves a few per cent of "water" on land near coasts and rivers (2/255 at
+  Paris), which the glint, bright at grazing angles, turned into a sun path. The mask now
+  reads land below 4 %.
 
 ### Fixed — found building the almanac engine
 

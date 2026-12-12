@@ -16,7 +16,12 @@ import type { ScaleModel } from '@/sim/scale';
 import type { BodyRuntime, World } from '@/sim/world';
 import { atmosphereOf, ScaledAtmosphere } from './atmosphere';
 import { setAtmosphere } from './atmosphereOptics';
-import { createBodyMaterial, type BodyMaterial, type DepthMode } from './bodyMaterial';
+import {
+  createBodyMaterial,
+  nightLightsGain,
+  type BodyMaterial,
+  type DepthMode,
+} from './bodyMaterial';
 import { setEclipse } from './eclipseOptics';
 import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
 import { sunFromBody, sunlightOn } from './sunlight';
@@ -221,6 +226,8 @@ export class BodyLayer {
       u.camUnit.value.set(bx, by, bz);
       // The one cancellation-prone quantity, in float64.
       u.c.value = bx * bx + by * by + bz * bz - 1;
+      // The camera's height above the surface along the line to the centre.
+      u.nightGain.value = nightLightsGain(dist * (1 - 1 / Math.sqrt(bx * bx + by * by + bz * bz)));
       u.radii.value.set(ra, rb, rc);
       u.invRadii.value.set(1 / ra, 1 / rb, 1 / rc);
       if (item.ringRadiiKm) {

@@ -11,7 +11,10 @@ import type { ClockSnapshot } from './clock';
 import { deviceTimeZone, guessPlace, type Place } from '@/core/place';
 import type { BodyId } from '@/ephemeris/types';
 
-export type CameraMode = 'orbit' | 'track' | 'lock';
+/** How the camera moves in space, about the focused body. */
+export type SpaceMode = 'orbit' | 'track' | 'lock';
+/** The space modes, or standing at the observer's place looking at the sky. */
+export type CameraMode = SpaceMode | 'sky';
 export type ScaleMode = 'true' | 'readable';
 export type UnitSystem = 'metric' | 'imperial';
 /** Distance display: `auto` picks km near bodies and AU at interplanetary range. */

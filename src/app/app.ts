@@ -7,6 +7,9 @@
  */
 
 import { getCatalog, type Catalog } from '@/catalog';
+import { toHorizontal } from '@/core/frames/topocentric';
+import { IDENTITY } from '@/core/math/mat3';
+import { add, norm, scale as scaleVec, sub, type Vec3 } from '@/core/math/vec3';
 import { decimalYear, type Instant } from '@/core/time';
 import { AU_KM } from '@/core/units/constants';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
@@ -16,11 +19,27 @@ import type { OrbitJob, OrbitJobResult } from '@/sim/orbitJob';
 import { OrbitSampler } from '@/sim/orbits';
 import { apparentMagnitude } from '@/sim/photometry';
 import { ScaleModel } from '@/sim/scale';
-import { createAppStore, type AppStore, type CameraMode, type ScaleMode } from '@/sim/store';
+import {
+  FOV_DEFAULT_DEG,
+  SkyView,
+  skyFrame,
+  type EarthNow,
+  type SkyFrame,
+  type SkyLook,
+} from '@/sim/sky';
+import {
+  createAppStore,
+  type AppStore,
+  type CameraMode,
+  type ScaleMode,
+  type SpaceMode,
+} from '@/sim/store';
 import { World } from '@/sim/world';
 import { Engine, type EngineOptions } from '@/render/engine';
-import { SceneRenderer } from '@/render/scene';
+import { SceneRenderer, type SkyContext } from '@/render/scene';
 import {
+  compassPoint,
+  formatAngleDeg,
   formatDateTime,
   formatDistance,
   formatLightTime,
@@ -65,6 +84,13 @@ const TIER_NAMES: Record<string, string> = {
 };
 /** Orbit resampling budget per frame (ms). */
 const ORBIT_BUDGET_MS = 2;
+/**
+ * From space, the sky view first flies to above the place unless the camera is already
+ * about Earth, within this angle of the place's zenith…
+ */
+const SKY_DIRECT_ANGLE_RAD = (35 * Math.PI) / 180;
+/** …and nearer than this many Earth radii. */
+const SKY_DIRECT_RADII = 40;
 
 export class OrreryApp {
   readonly catalog: Catalog;
@@ -73,6 +99,8 @@ export class OrreryApp {
   readonly world: World;
   readonly scale: ScaleModel;
   readonly camera: CameraController;
+  /** The view from the observer's place (camera mode 'sky'). */
+  readonly sky = new SkyView();
   readonly sampler: OrbitSampler;
   readonly telemetry = new Telemetry();
   /** Today panel reports, built in the events worker. */
@@ -97,6 +125,13 @@ export class OrreryApp {
   private losses: number[] = [];
   private resizeObserver: ResizeObserver | null = null;
   private frameListeners = new Set<(pose: CameraPose) => void>();
+  /** The sky view is showing: arriving, on the ground or leaving. */
+  private skyActive = false;
+  /** The space mode to return to and the scale to restore after the sky view. */
+  private spaceMode: SpaceMode = 'orbit';
+  private scaleBeforeSky: ScaleMode | null = null;
+  /** Runs once the current flight through space has ended. */
+  private afterFlight: (() => void) | null = null;
   /** Frames rendered, for tests and the debug overlay. */
   frames = 0;
 
@@ -123,9 +158,16 @@ export class OrreryApp {
     const s = target.state;
     this.scale.update([s[0]! + 1e5, s[1]!, s[2]! + 1e5]);
     this.camera = new CameraController(this.world, this.scale, target);
-    if (this.reducedMotion) this.camera.smoothing = 0;
-    this.camera.setMode(this.store.getState().cameraMode);
+    if (this.reducedMotion) {
+      this.camera.smoothing = 0;
+      this.sky.smoothing = 0;
+    }
     this.camera.onFlightChange = (flying) => this.store.setState({ flying });
+    this.sky.place = this.store.getState().place;
+    this.sky.onPathEnd = (kind) => this.skyPathEnded(kind);
+    const mode = this.store.getState().cameraMode;
+    if (mode === 'sky') this.enterSky({ instant: true });
+    else this.camera.setMode(mode);
     this.sampler = new OrbitSampler(this.world, createEphemeris(this.catalog));
     this.sampler.focusId = focus;
     this.clock.subscribe((snap) => this.store.setState({ clock: snap }));
@@ -285,6 +327,12 @@ export class OrreryApp {
     if (!this.world.has(id)) return;
     const b = this.world.get(id);
     if (!b.renderable) return;
+    if (this.skyActive) {
+      // From the ground: turn to it.
+      this.store.setState({ focus: id });
+      if (id !== 'earth') this.lookAtBody(id);
+      return;
+    }
     this.store.setState({ focus: id });
     // The destination fills the screen on arrival: fetch its texture during the flight.
     this.scene?.bodies.prefetch(id);
@@ -292,15 +340,204 @@ export class OrreryApp {
   }
 
   setCameraMode(mode: CameraMode): void {
+    if (mode === 'sky') {
+      this.enterSky();
+      return;
+    }
+    if (this.skyActive) {
+      this.leaveSky(mode);
+      return;
+    }
     this.camera.setMode(mode);
     this.store.setState({ cameraMode: mode });
+  }
+
+  /** In the sky view (arriving, on the ground or leaving). */
+  get inSky(): boolean {
+    return this.skyActive;
+  }
+
+  /** Stop a flight where it is, or finish an arrival or departure at once. */
+  skipTransition(): void {
+    if (this.camera.flying) this.camera.cancelFlight();
+    else if (this.skyActive && this.sky.moving) this.sky.finishPath(this.earthNow());
+  }
+
+  /** Sky view on or off (back to the space mode it was entered from). */
+  toggleSky(): void {
+    if (this.skyActive) this.leaveSky(this.spaceMode);
+    else this.enterSky();
+  }
+
+  /** Re-frame: the focused body in space, the default look from the ground. */
+  resetView(): void {
+    if (this.skyActive) {
+      if (!this.sky.moving)
+        this.sky.turnTo(this.defaultLook(skyFrame(this.sky.place, this.earthNow())));
+      return;
+    }
+    this.camera.resetView();
+  }
+
+  /**
+   * Stand at the observer's place and look at the sky. From space the camera first flies to
+   * above the place, then descends; with `instant` (start-up, reduced motion) it is there at
+   * once.
+   */
+  enterSky(opts: { instant?: boolean } = {}): void {
+    if (!this.world.has('earth')) return;
+    if (this.skyActive && !this.sky.moving) return;
+    const state = this.store.getState();
+    if (!this.skyActive) {
+      this.spaceMode = this.camera.mode;
+      this.scaleBeforeSky = state.scaleMode;
+    }
+    this.skyActive = true;
+    this.afterFlight = null;
+    this.store.setState({ cameraMode: 'sky' });
+    // With no body chosen, the panel shows what is up at the place.
+    if (state.focus === 'earth' && state.panels.info && state.infoTab === 'body')
+      this.store.setState({ infoTab: 'today' });
+    // The sky is seen true to scale: nothing magnified, moons where they are.
+    if (state.scaleMode !== 'true') this.setScaleMode('true');
+    this.sky.place = state.place;
+    const now = this.earthNow();
+    const frame = skyFrame(this.sky.place, now);
+    const pose = this.camera.pose;
+    if (opts.instant || this.reducedMotion || !pose) {
+      this.camera.cancelFlight();
+      this.scale.beta = this.scaleTo;
+      this.scaleT = 1;
+      this.sky.setLook(this.defaultLook(frame));
+      this.sky.finishPath(now);
+      return;
+    }
+    this.sky.setLook(this.defaultLook(frame));
+    const earth = this.world.get('earth');
+    const off = sub(pose.position, now.centre);
+    const dist = norm(off);
+    const cosToZenith = (off[0] * frame.up[0] + off[1] * frame.up[1] + off[2] * frame.up[2]) / dist;
+    const near =
+      this.camera.target === earth &&
+      !this.camera.flying &&
+      dist < SKY_DIRECT_RADII * now.aKm &&
+      cosToZenith > Math.cos(SKY_DIRECT_ANGLE_RAD);
+    // The focus stays what it was: the flight ends looking at it if it is up.
+    this.store.setState({ flying: true });
+    if (near) {
+      this.sky.arrive(pose, now);
+      return;
+    }
+    this.scene?.bodies.prefetch('earth');
+    this.camera.flyTo(earth, {
+      direction: frame.up,
+      distanceKm: this.camera.framingDistance(earth),
+    });
+    this.afterFlight = () => {
+      this.store.setState({ flying: true });
+      this.sky.arrive(this.camera.pose!, this.earthNow());
+    };
+  }
+
+  /** Climb from the ground back into space, above the place, in `mode`. */
+  private leaveSky(mode: SpaceMode): void {
+    if (!this.skyActive) return;
+    const earth = this.world.get('earth');
+    this.store.setState({ cameraMode: mode, focus: 'earth' });
+    this.camera.setMode(mode);
+    if (this.afterFlight) {
+      // Still flying in: carry on in space.
+      this.afterFlight = null;
+      this.skyPathEnded('depart');
+      return;
+    }
+    const now = this.earthNow();
+    const frame = skyFrame(this.sky.place, now);
+    const target = this.camera.placeAt(
+      earth,
+      add(now.centre, scaleVec(frame.up, this.camera.framingDistance(earth))),
+    );
+    this.sky.depart(target, now);
+    this.store.setState({ flying: true });
+    if (this.reducedMotion) this.sky.finishPath(now);
+  }
+
+  private skyPathEnded(kind: 'arrive' | 'depart'): void {
+    this.store.setState({ flying: false });
+    if (kind !== 'depart') return;
+    this.skyActive = false;
+    const restore = this.scaleBeforeSky;
+    this.scaleBeforeSky = null;
+    if (restore && restore !== this.store.getState().scaleMode) this.setScaleMode(restore);
+  }
+
+  /** The sky view's needs from the scene, or null in space. */
+  private skyContext(): SkyContext | null {
+    if (!this.skyActive) return null;
+    return {
+      zenith: skyFrame(this.sky.place, this.earthNow()).up,
+      fovDeg: this.sky.getLook().fovDeg,
+      groundId: 'earth',
+    };
+  }
+
+  /** Earth as drawn now, for the sky view. */
+  private earthNow(): EarthNow {
+    const e = this.world.get('earth');
+    const o = 3 * e.index;
+    const d = this.scale.displayPos;
+    const S = this.scale.radiusScale[e.index]!;
+    const r = e.radiiKm ?? [e.meanRadiusKm, e.meanRadiusKm, e.meanRadiusKm];
+    return {
+      centre: [d[o]!, d[o + 1]!, d[o + 2]!],
+      icrfToEarth: e.icrfToBody ?? IDENTITY,
+      aKm: r[0] * S,
+      cKm: r[2] * S,
+    };
+  }
+
+  /** Displayed centre of a body (SSB-relative ICRF km). */
+  private displayPos(id: string): Vec3 {
+    const o = 3 * this.world.get(id).index;
+    const d = this.scale.displayPos;
+    return [d[o]!, d[o + 1]!, d[o + 2]!];
+  }
+
+  /** Where to look on arriving: the focused body if it is up, else towards the Sun or the equator. */
+  private defaultLook(frame: SkyFrame): SkyLook {
+    const fovDeg = FOV_DEFAULT_DEG;
+    const focus = this.store.getState().focus;
+    if (focus !== 'earth' && this.world.has(focus) && this.world.get(focus).available) {
+      const h = toHorizontal(sub(this.displayPos(focus), frame.eye), frame);
+      if (h.altDeg > 0) return { azDeg: h.azDeg, altDeg: h.altDeg, fovDeg };
+    }
+    if (this.world.has('sun')) {
+      const h = toHorizontal(sub(this.displayPos('sun'), frame.eye), frame);
+      // Day: towards the Sun with the horizon in view; twilight: the glow above it.
+      if (h.altDeg > 0) return { azDeg: h.azDeg, altDeg: Math.min(h.altDeg, 25), fovDeg };
+      if (h.altDeg > -12) return { azDeg: h.azDeg, altDeg: 10, fovDeg };
+    }
+    // Night: towards the equator, where the Moon and planets pass.
+    return { azDeg: this.sky.place.latDeg >= 0 ? 180 : 0, altDeg: 30, fovDeg };
+  }
+
+  private lookAtBody(id: string): void {
+    if (this.sky.moving) return;
+    const frame = skyFrame(this.sky.place, this.earthNow());
+    this.sky.lookAt(sub(this.displayPos(id), frame.eye), frame);
   }
 
   setScaleMode(mode: ScaleMode): void {
     this.store.setState({ scaleMode: mode });
     this.scaleFrom = this.scale.beta;
     this.scaleTo = mode === 'readable' ? 1 : 0;
-    this.scaleT = this.reducedMotion ? 1 : 0;
+    this.scaleT = 0;
+    if (this.reducedMotion) {
+      // No blend: the new scale at once. (Setting only scaleT = 1 skipped the blend and
+      // left the old scale on screen.)
+      this.scale.beta = this.scaleTo;
+      this.scaleT = 1;
+    }
   }
 
   toggleScaleMode(): void {
@@ -319,6 +556,7 @@ export class OrreryApp {
     if (!this.viewport || !this.scene) return;
     const r = this.viewport.getBoundingClientRect();
     this.scene.resize(r.width, r.height, window.devicePixelRatio || 1);
+    this.sky.setViewport(r.width, r.height);
   }
 
   private frame(now: number): void {
@@ -333,14 +571,21 @@ export class OrreryApp {
         this.scaleT * this.scaleT * this.scaleT * (this.scaleT * (this.scaleT * 6 - 15) + 10);
       this.scale.beta = this.scaleFrom + (this.scaleTo - this.scaleFrom) * e;
     }
-    const prev = this.camera.pose;
+    const prev = this.skyActive && this.sky.pose ? this.sky.pose : this.camera.pose;
     const camPos = prev ? prev.position : this.world.positionOf(this.camera.target.id);
     this.scale.update(camPos);
-    const pose = this.camera.update(dt);
     const state = this.store.getState();
+    let pose: CameraPose;
+    if (this.skyActive && !this.camera.flying) {
+      this.sky.place = state.place;
+      const next = this.afterFlight;
+      this.afterFlight = null;
+      next?.();
+      pose = this.sky.update(dt, this.earthNow());
+    } else pose = this.camera.update(dt);
     this.sampler.focusId = state.focus;
     this.sampler.work(instant, ORBIT_BUDGET_MS);
-    this.scene?.frame(pose, instant, state.settings, state.focus);
+    this.scene?.frame(pose, instant, state.settings, state.focus, this.skyContext());
     this.frames++;
     this.telemetryClock += dt;
     if (this.telemetryClock >= TELEMETRY_PERIOD || this.frames < 3) {
@@ -388,6 +633,7 @@ export class OrreryApp {
     t.set('accuracy', inFullAccuracyRange(instant) ? '' : 'Outside 1900–2100: reduced accuracy');
 
     const b = this.world.get(focus);
+    if (this.skyActive) this.updateSkyTelemetry(pose, focus);
     // HUD: camera relative to the focus.
     t.set('hud-target', b.body.name);
     t.set('hud-distance', formatDistance(pose.targetDistanceKm, units, settings.distanceUnit));
@@ -436,5 +682,29 @@ export class OrreryApp {
     const src = this.world.ephemeris.sourceOf(b.id, instant.tdb);
     t.set('info-tier', PROVIDER_NAMES[src.provider] ?? src.provider);
     t.set('info-tier-level', TIER_NAMES[src.tier] ?? `Tier ${src.tier}`);
+  }
+
+  /** Sky view: where the view points, its field, and where the focused body is. */
+  private updateSkyTelemetry(pose: CameraPose, focus: string): void {
+    const t = this.telemetry;
+    const frame = skyFrame(this.sky.place, this.earthNow());
+    const look = toHorizontal(pose.forward, frame);
+    const fov = this.sky.getLook().fovDeg;
+    t.set(
+      'sky-look',
+      `${compassPoint(look.azDeg)} ${look.azDeg.toFixed(0)}° · ${formatAngleDeg(look.altDeg, 0)} up`,
+    );
+    t.set('sky-field', formatAngleDeg(fov, fov < 10 ? 1 : 0));
+    if (focus === 'earth' || !this.world.get(focus).available) {
+      t.set('sky-focus', '—');
+      return;
+    }
+    const h = toHorizontal(sub(this.displayPos(focus), frame.eye), frame);
+    t.set(
+      'sky-focus',
+      h.altDeg < 0
+        ? `below the horizon (${formatAngleDeg(h.altDeg, 1)})`
+        : `${formatAngleDeg(h.altDeg, 1)} up · ${compassPoint(h.azDeg)} ${h.azDeg.toFixed(1)}°`,
+    );
   }
 }

@@ -41,6 +41,14 @@ const FOOTPRINT_MARGIN = 30;
  * orbits), a circle holding the primary's disk and its moons, and the depth beyond which a
  * body counts as far behind it.
  */
+/** The sky view: which bodies may be labelled and picked, and the body the eye stands on. */
+export interface SkyLabelFilter {
+  /** Above the horizon and bright enough to see (or the focus). */
+  readonly allow: (b: BodyRuntime) => boolean;
+  /** Never labelled, and never hides or crowds a label: it is the ground. */
+  readonly groundId: string;
+}
+
 interface Footprint {
   readonly primary: BodyRuntime;
   readonly x: number;
@@ -137,7 +145,14 @@ export class LabelLayer {
    */
   obstacles: [number, number, number, number][] = [];
 
-  update(focusId: string, visible: boolean): void {
+  /** The sky view's filter, or null in space. */
+  private sky: SkyLabelFilter | null = null;
+  private allow: ((b: BodyRuntime) => boolean) | null = null;
+
+  update(focusId: string, visible: boolean, sky: SkyLabelFilter | null = null): void {
+    this.sky = sky;
+    const allow = sky ? sky.allow : null;
+    this.allow = allow;
     const placed: [number, number, number, number][] = [...this.obstacles];
     const focus = this.world.has(focusId) ? this.world.get(focusId) : null;
     const order = [...this.labels].sort(
@@ -149,6 +164,7 @@ export class LabelLayer {
       let show =
         visible &&
         p.onScreen &&
+        (allow === null || allow(lab.body)) &&
         !this.occluded(lab.body) &&
         !this.crowded(lab.body, focus) &&
         !this.behind(lab.body, footprint);
@@ -205,6 +221,7 @@ export class LabelLayer {
     for (const b of this.world.bodies) {
       const p = this.projected[b.index]!;
       if (!p.onScreen || p.depth <= 0) continue;
+      if (this.allow && !this.allow(b)) continue;
       const d = Math.hypot(p.x - x, p.y - y);
       const reach = Math.max(p.diskPx, 14);
       if (d > reach) continue;
@@ -229,7 +246,8 @@ export class LabelLayer {
   private occluded(b: BodyRuntime): boolean {
     const p = this.projected[b.index]!;
     for (const o of this.world.bodies) {
-      if (o === b) continue;
+      // The ground hides what is below the horizon, which the sky filter has already left out.
+      if (o === b || o.id === this.sky?.groundId) continue;
       const q = this.projected[o.index]!;
       if (q.depth <= 0 || q.diskPx < 2 || q.depth >= p.depth) continue;
       if (Math.hypot(q.x - p.x, q.y - p.y) < q.diskPx) return true;
@@ -245,6 +263,7 @@ export class LabelLayer {
   private footprint(focus: BodyRuntime | null): Footprint | null {
     if (!focus || focus.body.kind === 'star') return null;
     const primary = focus.parent && focus.parent.body.kind !== 'star' ? focus.parent : focus;
+    if (primary.id === this.sky?.groundId) return null;
     const p = this.projected[primary.index]!;
     if (!primary.available || p.depth <= 0) return null;
     const disp = this.scale.displayPos;
@@ -283,6 +302,8 @@ export class LabelLayer {
   private crowded(b: BodyRuntime, focus: BodyRuntime | null): boolean {
     const parent = b.parent;
     if (!parent || parent.body.kind === 'star' || b === focus) return false;
+    // Standing on the planet, its moons are in the sky overhead, not beside its disk.
+    if (parent.id === this.sky?.groundId) return false;
     const pp = this.projected[parent.index]!;
     const p = this.projected[b.index]!;
     const sep = Math.hypot(pp.x - p.x, pp.y - p.y);

@@ -33,7 +33,7 @@ if (t) {
 const focus = params.get('focus');
 if (focus) (initial as { focus?: string }).focus = focus;
 const mode = params.get('mode');
-if (mode === 'orbit' || mode === 'track' || mode === 'lock') {
+if (mode === 'orbit' || mode === 'track' || mode === 'lock' || mode === 'sky') {
   (initial as { cameraMode?: CameraMode }).cameraMode = mode;
 }
 const scale = params.get('scale');

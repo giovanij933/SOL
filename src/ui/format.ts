@@ -78,6 +78,14 @@ export function formatMagnitude(m: number): string {
   return `${m < 0 ? MINUS : '+'}${Math.abs(m).toFixed(1)}`;
 }
 
+const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+
+/** The nearest of eight compass points for an azimuth (from north through east). */
+export function compassPoint(azDeg: number): (typeof POINTS)[number] {
+  const i = Math.round((((azDeg % 360) + 360) % 360) / 45) % 8;
+  return POINTS[i]!;
+}
+
 /** "48.86° N, 2.35° E" */
 export function formatLatLon(latDeg: number, lonDeg: number, decimals = 2): string {
   const lat = `${Math.abs(latDeg).toFixed(decimals)}° ${latDeg < 0 ? 'S' : 'N'}`;

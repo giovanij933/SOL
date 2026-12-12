@@ -362,6 +362,16 @@ button {
   color: var(--ink);
 }
 
+/* Controls that mean nothing in the current view (scale, orbits and belts in the sky). */
+.seg button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.seg button:disabled:hover {
+  color: var(--ink-2);
+}
+
 .renderer-badge {
   font-size: 10.5px;
   color: var(--ink-3);

@@ -44,6 +44,8 @@ export interface DebugApp {
       };
       panels: { info: boolean; search: boolean; help: boolean; place: boolean };
       infoTab: 'body' | 'today';
+      cameraMode: 'orbit' | 'track' | 'lock' | 'sky';
+      scaleMode: 'true' | 'readable';
     };
     setState(patch: Record<string, unknown>): void;
   };
@@ -62,7 +64,17 @@ export interface DebugApp {
     /** Rows = the camera mode's frame axes in ICRF (body-fixed in lock mode, if known). */
     modeFrame(b: unknown): number[];
   };
-  setCameraMode(mode: 'orbit' | 'track' | 'lock'): void;
+  setCameraMode(mode: 'orbit' | 'track' | 'lock' | 'sky'): void;
+  /** In the sky view: arriving, on the ground or leaving. */
+  inSky: boolean;
+  /** The sky view (sim/sky.ts). */
+  sky: {
+    /** The pose on the ground (or on the way); null before the first frame. */
+    pose: NonNullable<DebugApp['camera']['pose']> | null;
+    moving: boolean;
+    /** Where the view points: azimuth from north through east, altitude, field (degrees). */
+    getLook(): { azDeg: number; altDeg: number; fovDeg: number };
+  };
   /** Focus a body (instantly: the tests run with reduced motion). */
   flyTo(id: string): void;
   world: {
@@ -87,6 +99,9 @@ export interface DebugApp {
     glare: { enabled: boolean; state: GlareState };
     /** The minor-planet belts (render/belts.ts). */
     belts: { count: number; group: { visible: boolean } };
+    /** Bodies' disks (render/bodies.ts) and atmospheres (render/atmosphere.ts). */
+    bodies: { group: { visible: boolean } };
+    atmospheres: { group: { visible: boolean } };
     /** Eclipse shadows (sim/shadows.ts), recomputed every frame. */
     shadows: {
       /** Switched off, no body shadows another. */

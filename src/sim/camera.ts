@@ -16,7 +16,7 @@
  */
 
 import { activeHeadKm } from './comets';
-import type { CameraMode } from './store';
+import type { SpaceMode } from './store';
 import type { BodyRuntime, World } from './world';
 import type { ScaleModel } from './scale';
 import { ICRF_TO_ECLIPTIC } from '@/core/frames';
@@ -38,13 +38,13 @@ export interface CameraPose {
   readonly targetDistanceKm: number;
 }
 
-/** 1 m: the closest the camera may approach a surface. */
 /**
  * Viewing distance for an active comet, in radii of its head: the head spans about 4° and
  * the near part of its tails runs across the view (Hale–Bopp in 1997 from 9 × 10⁷ km,
  * Halley in 1986 from 3 × 10⁶ km).
  */
 export const COMET_FRAMING_HEADS = 30;
+/** 1 m: the closest the camera may approach a surface. */
 export const MIN_ALTITUDE_KM = 1e-3;
 /** ~670 AU: farthest zoom. */
 export const MAX_DISTANCE_KM = 1e11;
@@ -92,6 +92,10 @@ export interface FlyOptions {
   duration?: number;
   /** Jump without animating (prefers-reduced-motion). */
   instant?: boolean;
+  /** Arrive along this ICRF unit vector from the target's centre (default: sunward of the way in). */
+  direction?: Vec3;
+  /** Arrive this far from the target's centre, km (default: its framing distance). */
+  distanceKm?: number;
 }
 
 export class CameraController {
@@ -99,7 +103,7 @@ export class CameraController {
   /** Seconds for orbit/zoom smoothing; 0 disables inertia. */
   smoothing = 0.09;
   private _target: BodyRuntime;
-  private _mode: CameraMode = 'orbit';
+  private _mode: SpaceMode = 'orbit';
   private cur: Spherical;
   private goal: Spherical;
   private flight: Flight | null = null;
@@ -149,7 +153,7 @@ export class CameraController {
     return this._target;
   }
 
-  get mode(): CameraMode {
+  get mode(): SpaceMode {
     return this._mode;
   }
 
@@ -218,7 +222,7 @@ export class CameraController {
     this.goal.tilt = 0;
   }
 
-  setMode(mode: CameraMode): void {
+  setMode(mode: SpaceMode): void {
     if (mode === this._mode) return;
     // Keep the camera exactly where it is: re-express the offset in the new frame.
     const offset = this.last ? sub(this.last.position, this.targetPos(this._target)) : null;
@@ -234,14 +238,26 @@ export class CameraController {
     if (pos) this.adoptOffset(sub(pos, this.targetPos(target)));
   }
 
+  /**
+   * Put the camera at `position` (SSB-relative ICRF km), looking at `target` as the current
+   * mode does, without animation; returns the pose (taking over from the sky view).
+   */
+  placeAt(target: BodyRuntime, position: Vec3): CameraPose {
+    this.flight = null;
+    this._target = target;
+    this.cur.tilt = this.goal.tilt = 0;
+    this.adoptOffset(sub(position, this.targetPos(target)));
+    return (this.last = this.poseFromSpherical(this.cur));
+  }
+
   flyTo(target: BodyRuntime, opts: FlyOptions = {}): void {
     const pose = this.last;
     if (!pose || opts.instant) {
       this._target = target;
-      const dir = this.arrivalDirection(target, pose?.position ?? null);
+      const dir = opts.direction ?? this.arrivalDirection(target, pose?.position ?? null);
       this.flight = null;
       this.cur.tilt = this.goal.tilt = 0;
-      this.adoptOffset(scale(dir, this.framingDistance(target)), true);
+      this.adoptOffset(scale(dir, opts.distanceKm ?? this.framingDistance(target)), true);
       return;
     }
     // Redirecting a flight starts from wherever its anchor is now.
@@ -250,9 +266,9 @@ export class CameraController {
     const fromOffset = sub(anchor0, this.targetPos(from));
     const camOff = sub(pose.position, anchor0);
     const w0 = Math.max(norm(camOff), 1e-9);
-    const w1 = this.framingDistance(target);
+    const w1 = opts.distanceKm ?? this.framingDistance(target);
     const dir0 = scale(camOff, 1 / w0);
-    const dir1 = this.arrivalDirection(target, pose.position);
+    const dir1 = opts.direction ?? this.arrivalDirection(target, pose.position);
     const D = norm(sub(this.targetPos(target), anchor0));
     const rho = 1.3;
     const f = vanWijkNuij(w0, w1, D, rho);
@@ -317,7 +333,7 @@ export class CameraController {
   }
 
   /** Rows = frame axes in ICRF. */
-  modeFrame(b: BodyRuntime, mode: CameraMode = this._mode): Mat3 {
+  modeFrame(b: BodyRuntime, mode: SpaceMode = this._mode): Mat3 {
     if (mode === 'lock' && b.icrfToBody) return b.icrfToBody;
     if (mode === 'track' && b.parent && b.parent.available) {
       const s = b.state;
@@ -432,7 +448,6 @@ export class CameraController {
     };
   }
 
-  /** Set spherical state (current and goal) from an ICRF offset relative to the target. */
   /**
    * Re-express an offset from the target's centre as the camera's spherical position. The
    * altitude is measured from the surface as drawn now, or, with `arriving`, as it will be

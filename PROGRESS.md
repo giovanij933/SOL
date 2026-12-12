@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use in progress (events engine, place and time zones, Today panel done; exit tests pass) · next: sky mode
+## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view camera done; exit tests pass) · next: refraction and apparent places in the sky view
 
 ### M1 exit criteria
 
@@ -13,7 +13,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | `pnpm test` green with documented tolerances        | 147 unit and accuracy tests pass (`pnpm check`, which also runs typecheck, lint and format). Every tolerance has its measured maximum and reason in `tests/accuracy/tolerances.ts`.                                                                                                                                                                                                                                                            |
 | The app shows every v1 body at its correct position | Ephemeris accuracy tests per tier; `tests/e2e/placement.spec.ts`: planets drawn within 0.1 px of their float64 projected positions.                                                                                                                                                                                                                                                                                                            |
 | No jitter at 1 m and at 100 AU                      | `tests/e2e/precision.spec.ts`, both depth modes: the horizon reading 1 m above Earth varies by 0.0002 px over 4 frames with time running, 0.0000 px above Eris (96 AU), 0.0000 px on WebGPU; at 100 AU < 0.05 % of pixels change. Resolution (re-measured 2026-12-06): about ⅓ px, since 4× MSAA antialiases a level edge in quarter steps; each run tilts the camera by 0.64 px and checks the reading follows (0.63 px Earth, 0.82 px Eris). |
-| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). On GitHub, the default branch is `claude/orrery`; the Pages deploy runs from it once the web checks pass. CI's e2e job runs the functional tests only (`pnpm test:e2e:ci`, 25 tests; 21 took 13 minutes there); the rendering suite runs locally (see Environment notes).                                                                                                    |
+| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). On GitHub, the default branch is `claude/orrery`; the Pages deploy runs from it once the web checks pass. CI's e2e job runs the functional tests only (`pnpm test:e2e:ci`, 29 tests; 21 took 13 minutes there); the rendering suite runs locally (see Environment notes).                                                                                                    |
 
 ### M2 exit criteria
 
@@ -21,15 +21,15 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Reviewed screenshots of every hero view | Earth, the Moon, Saturn, Jupiter, the Sun, the overview, Hale–Bopp, Halley and NEOWISE, the ground at 1 m (day, Sun 5° up, civil twilight), on a 1440 × 900 and a 390 × 844 screen, from a production build. What the review found is fixed and tested (below: flights that stopped short, labels over limbs and behind systems, comets' framing and magnification, legibility). Re-checked 2026-12-11 after the fixes: a flight from Saturn ends 36,689 km from Earth with its disk 0.400 of the view height, and Halley opens 29 km from its nucleus, also 0.400, both drawn true to size. |
 
-### Test counts (2026-12-11)
+### Test counts (2026-12-12)
 
-- Vitest: 437 tests in 35 files (unit + accuracy + optics twins).
+- Vitest: 448 tests in 36 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 51 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 57 tests (48 on WebGL 2, 9 on WebGPU). The whole suite last ran with 47 of
+- Playwright: 61 tests (52 on WebGL 2, 9 on WebGPU). The whole suite last ran with 47 of
   them, 19.4 minutes on 2 workers; the two 1 m-above-Earth precision tests take about 3
   minutes each on the software renderer. The place spec's 6 tests take 1.8 minutes, the
-  Today spec's 4 about a minute.
+  Today spec's 4 about a minute, the sky spec's 4 49 s.
 
 ## Done
 
@@ -296,7 +296,8 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | USNO rise, set and phase times ±1 min | `tests/accuracy/events.test.ts`: 5,909 rises and sets (all but one within 0.96 min; the last, the Sun grazing the South Pole's horizon, within 1.0″ of altitude), 1,038 Moon phases (0.65 min where ΔT is observed, 1.34 min by 2100). |
 | The 2024-04-08 eclipse path           | Same file: the point of greatest eclipse 4.1 km from NASA's, the path 200.6 km wide (NASA 198), totality 271.7 s on the central line (NASA 268), each difference explained by the radii NASA uses (tolerances.ts).                     |
 
-Place and time zones and the Today panel are done; sky mode and shareable URLs remain.
+Place and time zones, the Today panel and the sky view's camera are done; the rest of sky
+mode (refraction, apparent places, constellations, Earth's sky) and shareable URLs remain.
 
 ### Done
 
@@ -414,6 +415,45 @@ Place and time zones and the Today panel are done; sky mode and shareable URLs r
     the minute, though Earth's apsides are good to about two hours and conjunctions to a few
     minutes; a main-thread fallback for the worker added 48 kB to the main bundle and was
     removed (the panel adds 12 kB to it).
+- **Sky view, the camera** (`src/sim/sky.ts`, pure; `src/core/math/quat.ts`; wired in
+  `app/app.ts` and `app/input.ts`; the Sky button, G or 4, `?mode=sky`):
+  - The eye stands 1.7 m above the drawn ellipsoid (IAU radii, not WGS84: 0.4 m apart) at
+    the place's geodetic latitude and longitude, turned with Earth as drawn. The place's
+    own height is not used, since the ground is a smooth ellipsoid. The view is an azimuth,
+    an altitude and a field across the screen's shorter side, from 120° to 0.5°; up on
+    screen is the direction of increasing altitude, so the horizon stays level, looking
+    straight up included. Dragging keeps the point under the pointer under it.
+  - Arriving: from space the camera first flies to above the place (unless it is within
+    40 Earth radii and 35° of the zenith), then descends on a path logarithmic in altitude
+    (0.3 s per e-fold, 2–5 s), slerping the geocentric direction and turning from the ground
+    to the sky over the last 60 %. Leaving reverses it to the space mode and scale it came
+    from. Paths are in Earth's frame, so they turn with the ground. Reduced motion jumps.
+  - The default look: the chosen body if it is up, else towards the Sun (at most 25° up)
+    by day and in twilight, else the equator side at 30°. Choosing a body turns to it.
+  - The scene in the sky: true scale always, no orbits or belts, labels only for bodies
+    above the horizon and brighter than 6.5 + 4·log₁₀(70°/field), and the ground (Earth)
+    never hides or crowds a label (a moon had been hidden as "crowded" by the planet under
+    the eye). City lights fade below 50 km. The info panel shows the Today tab when no body
+    is chosen. The readout gives the look, the field and the chosen body's altitude and
+    azimuth.
+  - Tests: `sim/sky.test.ts` (11: the eye on the ellipsoid to 10⁻¹¹, the horizon frame
+    against astronomy-engine to 0.1″ at 3 instants × 5 places × 12 directions, drag, zoom,
+    turning the shorter way, an arrival from 20,000 km continuous frame to frame, a
+    departure); `tests/e2e/sky.spec.ts` (4: the eye's geodetic place to 10⁻⁷° and 1 mm
+    from Earth's rotation as the world reports it, the Sun at noon in Paris within 7″ of
+    astronomy-engine (1″ measured) and centred to 1 px, Saturn within 36″ from the Today
+    tab, labels above the horizon only, entering and leaving by button, G and 4, drag,
+    wheel and Home).
+  - Reviewed in screenshots (noon, dusk, night in Paris; an arrival from space and a
+    departure). Found and fixed: orbits across the sky, labels for bodies below the
+    horizon and too faint to see, a beige night from city lights averaged over kilometres,
+    a sun path on dry land from the JPEG water mask's ringing, the Moon's label missing,
+    and, with reduced motion, a scale switch that did nothing on screen.
+  - Known: a ground-level frame costs about 6× a space frame on the software GPU (the
+    atmosphere and the lit ground both fill the screen); the day sky is too pale around
+    the Sun and the twilight sky grey-green (single scattering, no ozone); the ground is
+    one flat colour, the satellite map's pixel. M3d-4 (Earth's sky from lookup tables)
+    addresses the first two.
 - **Provenance corrected.** The twilight table in astronomy-engine's test suite does not
   state its source; against DE440 its times are truncated to the minute and one is a minute
   late. It now seeds the DE440 twilight times only. The 2018 opposition list (geometric
@@ -423,8 +463,10 @@ Place and time zones and the Today panel are done; sky mode and shareable URLs r
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Sky mode: horizon, refraction, alt-az grid, constellations (licensed data); ozone and
-   multiple scattering in Earth's sky.
+1. Sky mode, the rest: refraction and apparent places (light time, aberration) with a
+   Horizons accuracy test; the alt-az grid, compass points and constellations
+   (d3-celestial, BSD-3); Earth's sky with ozone and multiple scattering from lookup tables,
+   which should also make the ground view cheap to draw.
 2. Shareable URLs for the full view state, favourites, curated moments.
 
 ## Environment notes

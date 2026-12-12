@@ -8,9 +8,10 @@ on the present moment and shows where everything is, to stated and tested tolera
 > **Status: milestone 3 of 5 (daily use) in progress.** The simulation, the precision
 > renderer and the explorer work, with physical light, Earth's sky, Saturn's rings, eclipse
 > shadows, the belts and comets' tails. For daily use there is now an almanac tested
-> against the US Naval Observatory and NASA, your place and time zone, and a Today panel.
-> Next come the sky seen from the ground, shareable links and curated moments, then offline
-> install. See [ROADMAP.md](ROADMAP.md).
+> against the US Naval Observatory and NASA, your place and time zone, a Today panel, and a
+> first sky view from the ground. Next come refraction, constellations and a bluer sky
+> there, then shareable links and curated moments, then offline install. See
+> [ROADMAP.md](ROADMAP.md).
 
 ## What it does today
 
@@ -79,6 +80,14 @@ on the present moment and shows where everything is, to stated and tested tolera
 - **Your place and time zone** (P): from the device's position, a search of 34,005 cities
   that works offline, or coordinates typed in. Local times follow the place's time zone,
   daylight saving included. The place stays on the device.
+- **The sky from your place** (G): stand 1.7 m above the ground and look around the sky
+  as it is at the simulated moment. From space the view flies down to you and turns up to
+  the sky; G climbs back. Drag to look around, zoom from 120° to half a degree; choosing a
+  body turns to it, and the readout gives its altitude and azimuth. Only what is above the
+  horizon and bright enough to see is labelled. A test checks the Sun there against
+  astronomy-engine: within 7″ (they agree to about 1″). Not yet: refraction, light time
+  and aberration, constellations, and the blue of the sky (the colours are still single
+  scattering without ozone).
 - **Runs on WebGPU or WebGL 2**, and recovers by itself if the graphics driver resets.
 
 |                                                                    |                                                               |
@@ -141,12 +150,13 @@ Press **?** in the app for every control. The main ones:
 | Right-drag, Shift-drag          | Tilt towards the horizon                      |
 | Click a body or label, ⌘/Ctrl K | Fly there                                     |
 | Space · , . · R · N             | Pause · slower/faster · reverse · back to now |
-| 1 2 3                           | Camera: orbit, track, lock                    |
+| 1 2 3 4                         | Camera: orbit, track, lock, sky               |
+| G                               | Sky view from your place, and back            |
 | S · O · L                       | Scale · orbits · labels                       |
 | T · P · I                       | Today · your place · the body's data          |
 
 URL options: `?t=2024-04-08T18:17:00Z` (a moment, UTC), `focus=moon`,
-`mode=orbit|track|lock`, `scale=true|readable`, `gl=1` (force WebGL 2), `depth=log`
+`mode=orbit|track|lock|sky`, `scale=true|readable`, `gl=1` (force WebGL 2), `depth=log`
 (force logarithmic depth).
 
 **Browsers:** current Chrome, Edge, Safari and Firefox. WebGPU is used where available,

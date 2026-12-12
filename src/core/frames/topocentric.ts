@@ -21,15 +21,23 @@ export interface GeodeticLocation {
 
 const E2 = WGS84_F * (2 - WGS84_F);
 
-/** Geodetic → Earth-fixed Cartesian (km). */
-export function geodeticToItrs(loc: GeodeticLocation): Vec3 {
+/**
+ * Geodetic → Earth-fixed Cartesian (km), on WGS84 or, given its equatorial and polar radii
+ * (km), another spheroid: the drawn Earth's are the IAU's, 0.4 m inside WGS84's.
+ */
+export function geodeticToItrs(
+  loc: GeodeticLocation,
+  spheroid?: { aKm: number; cKm: number },
+): Vec3 {
+  const a = spheroid?.aKm ?? WGS84_A_KM;
+  const e2 = spheroid ? 1 - (spheroid.cKm / spheroid.aKm) ** 2 : E2;
   const phi = loc.latDeg * DEG;
   const lam = loc.lonDeg * DEG;
   const h = loc.heightM / 1000;
   const sp = Math.sin(phi);
   const cp = Math.cos(phi);
-  const n = WGS84_A_KM / Math.sqrt(1 - E2 * sp * sp);
-  return [(n + h) * cp * Math.cos(lam), (n + h) * cp * Math.sin(lam), (n * (1 - E2) + h) * sp];
+  const n = a / Math.sqrt(1 - e2 * sp * sp);
+  return [(n + h) * cp * Math.cos(lam), (n + h) * cp * Math.sin(lam), (n * (1 - e2) + h) * sp];
 }
 
 /** Earth-fixed Cartesian (km) → geodetic, by Bowring's iteration (sub-mm in 3 steps). */

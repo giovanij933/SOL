@@ -34,7 +34,9 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
-    chunkSizeWarningLimit: 1500,
+    // A tripwire for unplanned growth (1,502 kB with the sky view; three.js is most of it).
+    // Splitting the bundle is M4 work (ROADMAP.md).
+    chunkSizeWarningLimit: 1600,
   },
   test: {
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'tests/**/*.test.ts'],

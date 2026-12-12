@@ -3,8 +3,10 @@
  *
  * Mouse: drag to orbit; right-drag or Shift-drag to tilt towards the horizon; wheel to zoom;
  * click a body to fly to it. Touch: one finger orbits, pinch zooms, two-finger vertical drag
- * tilts, tap flies. Keyboard shortcuts are listed in the help overlay (ui/Help.tsx) and kept
- * in `SHORTCUTS` so the two never drift apart.
+ * tilts, tap flies. In the sky view a drag turns the view (the sky follows the pointer), the
+ * wheel or a pinch narrows or widens the field, and a click turns to a body. Keyboard
+ * shortcuts are listed in the help overlay (ui/Help.tsx) and kept in `SHORTCUTS` so the two
+ * never drift apart.
  */
 
 import { actions } from '@/sim/store';
@@ -17,8 +19,8 @@ export interface Shortcut {
 
 export const SHORTCUTS: readonly Shortcut[] = [
   { keys: '⌘K / Ctrl K, /', action: 'Search and fly to a body' },
-  { keys: 'Drag · arrows', action: 'Orbit the focused body' },
-  { keys: 'Wheel · pinch · + −', action: 'Zoom' },
+  { keys: 'Drag · arrows', action: 'Orbit the focused body; in the sky view, look around' },
+  { keys: 'Wheel · pinch · + −', action: 'Zoom; in the sky view, the field of view' },
   { keys: 'Right-drag · Shift-drag · Shift ↑ ↓', action: 'Tilt towards the horizon' },
   { keys: 'Click a body or label', action: 'Fly to it' },
   { keys: 'Space', action: 'Play / pause time' },
@@ -26,6 +28,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: 'R', action: 'Reverse time' },
   { keys: 'N', action: 'Back to now (real time)' },
   { keys: '1 2 3', action: 'Camera: orbit · track · lock' },
+  { keys: 'G · 4', action: 'Sky view: stand at your place and look at the sky' },
   { keys: 'S', action: 'True ↔ readable scale' },
   { keys: 'O · L · B', action: 'Orbits · labels · asteroid and Kuiper belts' },
   { keys: 'I', action: 'Info panel' },
@@ -38,6 +41,8 @@ export const SHORTCUTS: readonly Shortcut[] = [
 
 const ORBIT_RAD_PER_PX = 0.0045;
 const KEY_ORBIT_RAD = (4 * Math.PI) / 180;
+/** Sky view: an arrow key turns the view by this share of the field. */
+const KEY_LOOK_FIELD = 0.1;
 const CLICK_SLOP_PX = 5;
 
 export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
@@ -74,14 +79,18 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
     moved += Math.abs(dx) + Math.abs(dy);
     if (pointers.size === 1) {
       const tilt = p.button === 2 || p.shift || e.shiftKey;
-      if (tilt) app.camera.tiltBy(dy * ORBIT_RAD_PER_PX);
+      if (app.inSky) app.sky.dragBy(dx, dy, surface.clientHeight);
+      else if (tilt) app.camera.tiltBy(dy * ORBIT_RAD_PER_PX);
       else app.camera.orbitBy(-dx * ORBIT_RAD_PER_PX, dy * ORBIT_RAD_PER_PX);
     } else if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       const dist = Math.hypot(a!.x - b!.x, a!.y - b!.y);
       const midY = (a!.y + b!.y) / 2;
-      if (pinchDist > 0 && dist > 0) app.camera.zoomBy(pinchDist / dist);
-      app.camera.tiltBy((midY - pinchMidY) * ORBIT_RAD_PER_PX);
+      if (pinchDist > 0 && dist > 0) {
+        if (app.inSky) app.sky.zoomBy(pinchDist / dist);
+        else app.camera.zoomBy(pinchDist / dist);
+      }
+      if (!app.inSky) app.camera.tiltBy((midY - pinchMidY) * ORBIT_RAD_PER_PX);
       pinchDist = dist;
       pinchMidY = midY;
     }
@@ -102,7 +111,9 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
   const onWheel = (e: WheelEvent) => {
     e.preventDefault();
     const lines = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
-    app.camera.zoomBy(Math.exp(e.deltaY * lines * 0.0016));
+    const factor = Math.exp(e.deltaY * lines * 0.0016);
+    if (app.inSky) app.sky.zoomBy(factor);
+    else app.camera.zoomBy(factor);
   };
 
   const onContextMenu = (e: Event) => e.preventDefault();
@@ -111,7 +122,8 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
     const target = e.target as HTMLElement | null;
     if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))
       return;
-    const { store, clock, camera } = app;
+    const { store, clock, camera, sky } = app;
+    const look = KEY_LOOK_FIELD * sky.fovY();
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === 'k') {
       e.preventDefault();
@@ -152,6 +164,13 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
         case '3':
           app.setCameraMode('lock');
           return true;
+        case '4':
+          app.setCameraMode('sky');
+          return true;
+        case 'g':
+        case 'G':
+          app.toggleSky();
+          return true;
         case 's':
         case 'S':
           app.toggleScaleMode();
@@ -189,7 +208,7 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
         case 'Home':
         case 'f':
         case 'F':
-          camera.resetView();
+          app.resetView();
           return true;
         case 'Escape': {
           const { panels } = store.getState();
@@ -197,30 +216,36 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
             actions.setPanel(store, 'search', false);
             actions.setPanel(store, 'help', false);
             actions.setPanel(store, 'place', false);
-          } else if (camera.flying) camera.cancelFlight();
+          } else app.skipTransition();
           return true;
         }
         case 'ArrowLeft':
-          camera.orbitBy(KEY_ORBIT_RAD, 0);
+          if (app.inSky) sky.lookBy(-look, 0);
+          else camera.orbitBy(KEY_ORBIT_RAD, 0);
           return true;
         case 'ArrowRight':
-          camera.orbitBy(-KEY_ORBIT_RAD, 0);
+          if (app.inSky) sky.lookBy(look, 0);
+          else camera.orbitBy(-KEY_ORBIT_RAD, 0);
           return true;
         case 'ArrowUp':
-          if (e.shiftKey) camera.tiltBy(KEY_ORBIT_RAD);
+          if (app.inSky) sky.lookBy(0, look);
+          else if (e.shiftKey) camera.tiltBy(KEY_ORBIT_RAD);
           else camera.orbitBy(0, KEY_ORBIT_RAD);
           return true;
         case 'ArrowDown':
-          if (e.shiftKey) camera.tiltBy(-KEY_ORBIT_RAD);
+          if (app.inSky) sky.lookBy(0, -look);
+          else if (e.shiftKey) camera.tiltBy(-KEY_ORBIT_RAD);
           else camera.orbitBy(0, -KEY_ORBIT_RAD);
           return true;
         case '+':
         case '=':
-          camera.zoomBy(0.7);
+          if (app.inSky) sky.zoomBy(0.7);
+          else camera.zoomBy(0.7);
           return true;
         case '-':
         case '_':
-          camera.zoomBy(1 / 0.7);
+          if (app.inSky) sky.zoomBy(1 / 0.7);
+          else camera.zoomBy(1 / 0.7);
           return true;
         default:
           return false;

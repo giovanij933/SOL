@@ -4,6 +4,7 @@
  */
 
 import { wallTime } from '@/core/place/zone';
+import { compassPoint } from './format';
 import type { Hidden, Night, PlanetReport, SkyEvent } from '@/events/today';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -80,13 +81,8 @@ export function duration(seconds: number): string {
   return `${h} h ${pad(m - 60 * h)} min`;
 }
 
-const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
-
 /** The nearest of eight compass points for an azimuth (from north through east). */
-export function compass(azDeg: number): (typeof POINTS)[number] {
-  const i = Math.round((((azDeg % 360) + 360) % 360) / 45) % 8;
-  return POINTS[i]!;
-}
+export const compass = compassPoint;
 
 /** What it takes to see a planet of this magnitude: nothing, binoculars, or a telescope. */
 export function opticalAid(magnitude: number): '' | 'binoculars' | 'telescope' {

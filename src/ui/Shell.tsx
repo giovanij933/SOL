@@ -108,6 +108,7 @@ const MODES: { id: CameraMode; label: string; hint: string }[] = [
   },
   { id: 'track', label: 'Track', hint: 'Keeps the Sun-facing side steady as the body orbits (2)' },
   { id: 'lock', label: 'Lock', hint: 'Turns with the surface, like hovering over one spot (3)' },
+  { id: 'sky', label: 'Sky', hint: 'Stand at your place and look at the sky (G)' },
 ];
 
 function Toolbar() {
@@ -156,11 +157,14 @@ function Toolbar() {
             role="radio"
             aria-checked={scaleMode === s}
             className={scaleMode === s ? 'is-on' : undefined}
+            disabled={mode === 'sky'}
             onClick={() => app.setScaleMode(s)}
             title={
-              s === 'true'
-                ? 'Real sizes and distances (S)'
-                : 'Bodies enlarged so they stay visible (S)'
+              mode === 'sky'
+                ? 'The sky view is always true to scale'
+                : s === 'true'
+                  ? 'Real sizes and distances (S)'
+                  : 'Bodies enlarged so they stay visible (S)'
             }
           >
             {s === 'true' ? 'True scale' : 'Readable'}
@@ -187,8 +191,9 @@ function Toolbar() {
           type="button"
           aria-pressed={settings.showOrbits}
           className={settings.showOrbits ? 'is-on' : undefined}
+          disabled={mode === 'sky'}
           onClick={() => actions.updateSettings(app.store, { showOrbits: !settings.showOrbits })}
-          title="Orbits (O)"
+          title={mode === 'sky' ? 'Orbits are not drawn in the sky view' : 'Orbits (O)'}
         >
           Orbits
         </button>
@@ -205,8 +210,13 @@ function Toolbar() {
           type="button"
           aria-pressed={settings.showBelts}
           className={settings.showBelts ? 'is-on' : undefined}
+          disabled={mode === 'sky'}
           onClick={() => actions.updateSettings(app.store, { showBelts: !settings.showBelts })}
-          title="Asteroid and Kuiper belts (B)"
+          title={
+            mode === 'sky'
+              ? 'The belts are not drawn in the sky view'
+              : 'Asteroid and Kuiper belts (B)'
+          }
         >
           Belts
         </button>
@@ -268,6 +278,33 @@ function Toolbar() {
 
 function Hud() {
   const flying = useAppState((s) => s.flying);
+  const sky = useAppState((s) => s.cameraMode === 'sky');
+  const place = useAppState((s) => s.place.name);
+  // In the sky, a row for the focused body; Earth is the ground, so it has none.
+  const skyFocus = useAppState((s) => (s.focus === 'earth' ? null : s.focus));
+  useTelemetryRescan([sky, skyFocus]);
+  if (sky) {
+    return (
+      <section className="hud" aria-label="Sky view telemetry" data-chrome>
+        <p className="micro hud-target">
+          Sky from {place}
+          {flying && <span className="hud-flying"> · on the way</span>}
+        </p>
+        <dl className="hud-kv">
+          <dt>Looking</dt>
+          <dd className="mono" data-tm="sky-look" data-testid="sky-look" />
+          <dt>Field</dt>
+          <dd className="mono" data-tm="sky-field" />
+          {skyFocus && (
+            <>
+              <dt data-tm="hud-target" />
+              <dd className="mono" data-tm="sky-focus" data-testid="sky-focus" />
+            </>
+          )}
+        </dl>
+      </section>
+    );
+  }
   return (
     <section className="hud" aria-label="Camera telemetry" data-chrome>
       <p className="micro hud-target">

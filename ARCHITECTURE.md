@@ -17,8 +17,8 @@ Dependencies point downward only. ESLint enforces the rules marked ✱.
  render/         three.js: engine, ray-traced bodies, rings and atmospheres, eclipse shadows,
                  sprites, orbits, minor-planet belts, comets' comae and tails, stars, labels
    │
- sim/            clock, world state, camera, readable scale, shadow plan, orbit sampling,
-                 comets' light, store
+ sim/            clock, world state, camera, sky view, readable scale, shadow plan, orbit
+                 sampling, comets' light, store
    │
  catalog/        body data (JSON + zod schema) → ephemeris assembly
  events/     ✱   almanac events: rise, set, twilight, phases, seasons, eclipses, planets
@@ -63,7 +63,12 @@ file under `src/` (tests aside) may use Node built-ins.
    magnification for the current camera distance (`sim/scale.ts`, ADR-0008), and the
    displayed positions `displayPos`.
 4. **Camera** turns its mode (orbit, track, lock), view angles and any flight in progress
-   into a float64 pose: position, forward, up, field of view (`sim/camera.ts`).
+   into a float64 pose: position, forward, up, field of view (`sim/camera.ts`). In the sky
+   view `sim/sky.ts` gives the pose instead: the eye 1.7 m above the drawn ellipsoid at the
+   place, turned with Earth, looking along an azimuth and altitude in the local horizon
+   frame; arriving and leaving are paths in Earth's frame, logarithmic in altitude, with
+   the turn from ground to sky slerped (`core/math/quat.ts`). The sky view forces true
+   scale, so what is drawn is where things are.
 5. **Scene** (`render/scene.ts`) first works out which bodies' shadows fall on which
    (`sim/shadows.ts`) and takes the frame's exposure (it decides how faint the point
    sources are drawn), then places everything relative to the camera, in
@@ -263,6 +268,9 @@ via Stellarium, with epoch and provenance).
     set the exposure and the stars and the tails would vanish.
 - **Stars** (`stars.ts`): HYG v4.1 to V = 8, in two tiers, propagated by proper motion.
 - **Labels** (`labels.ts`): DOM buttons placed greedily in priority order; also picking.
+  In the sky view the scene passes a filter (`SkyLabelFilter`): only bodies above the
+  horizon and bright enough for the field of view, and the ground (Earth) neither labelled
+  nor hiding or crowding others.
 
 ## State and UI (ADR-0005)
 
@@ -347,12 +355,12 @@ the shipped files and against a reference of six numbered bodies
 
 ## Tests
 
-| Suite      | Command              | What it proves                                                                                                                                                                                                                                                               |
-| ---------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit       | `pnpm test`          | maths, clock, camera, scale, orbit sampling, formatting, places and time zones, the Today report, star and belt formats, the optics twins (rings, sky, glint, eclipses, the shadow table), the belt twin and the belt shader's float32 arithmetic                            |
-| Accuracy   | `pnpm test:accuracy` | time, frames and every ephemeris tier against ERFA, DE440, Horizons; eclipse shadows against NASA's catalogues (1901–2100); belt dots against Horizons and DE440; rises, sets, phases, seasons, eclipses and other events against USNO, DE440 and NASA                       |
-| Pipeline   | `uv run pytest`      | parsers, star and belt encoding, the HYG correction, fetch provenance                                                                                                                                                                                                        |
-| End-to-end | `pnpm test:e2e`      | no jitter (1 m, 100 AU), placement, controls, the place and the Today panel, device loss, rings, sky, eclipse shadows and belt dots against their twins, exposure (Sun metering, stars by day and night, Neptune vs Earth, disk light vs magnitude), the Sun's glare, WebGPU |
+| Suite      | Command              | What it proves                                                                                                                                                                                                                                                                                                                                                         |
+| ---------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit       | `pnpm test`          | maths, clock, camera, sky view (frame vs astronomy-engine, drag, paths), scale, orbit sampling, formatting, places and time zones, the Today report, star and belt formats, the optics twins (rings, sky, glint, eclipses, the shadow table), the belt twin and the belt shader's float32 arithmetic                                                                   |
+| Accuracy   | `pnpm test:accuracy` | time, frames and every ephemeris tier against ERFA, DE440, Horizons; eclipse shadows against NASA's catalogues (1901–2100); belt dots against Horizons and DE440; rises, sets, phases, seasons, eclipses and other events against USNO, DE440 and NASA                                                                                                                 |
+| Pipeline   | `uv run pytest`      | parsers, star and belt encoding, the HYG correction, fetch provenance                                                                                                                                                                                                                                                                                                  |
+| End-to-end | `pnpm test:e2e`      | no jitter (1 m, 100 AU), placement, controls, the place and the Today panel, the sky view (the eye's place, the Sun and Saturn vs astronomy-engine, labels, controls), device loss, rings, sky, eclipse shadows and belt dots against their twins, exposure (Sun metering, stars by day and night, Neptune vs Earth, disk light vs magnitude), the Sun's glare, WebGPU |
 
 Fixtures are generated, never edited. Tolerances live in one file, each with its
 justification and measured maximum; loosening one requires writing down why.

@@ -66,7 +66,7 @@ jobs:
     # and its WebGPU device is lost at start-up ("A valid external Instance reference no
     # longer exists"). CI runs the functional tests on WebGL 2 with one browser at a time;
     # the rendering suite (`pnpm test:e2e`, both backends) runs locally. See PROGRESS.md.
-    name: End-to-end (start-up, controls, labels, placement; WebGL 2 on SwiftShader)
+    name: End-to-end (start-up, controls, labels, placement, sky view; WebGL 2 on SwiftShader)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

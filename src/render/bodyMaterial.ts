@@ -103,6 +103,26 @@ export const AMBIENT_IRRADIANCE = 1e-8;
 const NIGHT_LUMINANCE = 2e-5;
 const NIGHT_FLOOR = [0.003, 0.004, 0.014] as const;
 
+/**
+ * The water mask is a JPEG whose ringing leaves a few per cent on land near coasts and
+ * rivers (2/255 at Paris). From the ground, where the glint is bright at grazing angles, that
+ * much drew a path of sunlight across dry land. Below this the mask reads as land; above, it
+ * is stretched so that open water stays 1.
+ */
+const WATER_MASK_FLOOR = 0.04;
+
+/**
+ * City lights as the map shows them need a viewpoint high enough to average its pixels
+ * (about 0.5 km): they fade out between 50 km and 500 m above the ground. From the ground
+ * the map's glow would light all the ground in view like a lamp, where a real observer sees
+ * dark fields and scattered lights.
+ */
+export function nightLightsGain(altitudeKm: number): number {
+  const x = (Math.log10(Math.max(altitudeKm, 1e-9)) - Math.log10(0.5)) / 2;
+  const t = Math.min(Math.max(x, 0), 1);
+  return t * t * (3 - 2 * t);
+}
+
 /** Rec. 709 luminance weights (linear sRGB). */
 const LUMA = [0.2126, 0.7152, 0.0722] as const;
 
@@ -137,6 +157,8 @@ export interface BodyMaterialUniforms {
   readonly emissionScale: { value: number };
   /** Light on the night side, relative to full sunlight at 1 au. */
   readonly ambient: { value: number };
+  /** City lights' share, by the camera's altitude (`nightLightsGain`). */
+  readonly nightGain: { value: number };
   /** Ring strip radii (displayed km), for the rings' shadow; unused without rings. */
   readonly ringInner: { value: number };
   readonly ringOuter: { value: number };
@@ -235,6 +257,7 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
     light: uniform(1),
     emissionScale: uniform(1),
     ambient: uniform(AMBIENT_IRRADIANCE),
+    nightGain: uniform(1),
     ringInner: uniform(1),
     ringOuter: uniform(2),
     oceanSlopeVariance: uniform(0.04),
@@ -338,7 +361,9 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
       direct = direct.mul(sunLeft(eclipse, pBody));
       rgb = albedo.mul(direct.mul(max(ndl, 0)).add(u.ambient));
       if (opts.ocean) {
-        const water = sampleEquirect(oceanMaskNode, uv).r;
+        const water = max(sampleEquirect(oceanMaskNode, uv).r.sub(WATER_MASK_FLOOR), 0).div(
+          1 - WATER_MASK_FLOOR,
+        );
         const sheen = glint(nBody, dBody.negate(), u.sunDir, u.oceanSlopeVariance);
         rgb = rgb.add(direct.mul(sheen.mul(water)));
       }
@@ -348,7 +373,7 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
         const map = sampleEquirect(nightMapNode, uv).rgb;
         const lights = max(map.sub(vec3(...NIGHT_FLOOR)), vec3(0));
         const dark = float(1).sub(smoothstep(-0.15, 0.05, ndl));
-        rgb = rgb.add(lights.mul(NIGHT_LUMINANCE).mul(dark));
+        rgb = rgb.add(lights.mul(NIGHT_LUMINANCE).mul(dark).mul(u.nightGain));
       }
     }
     return vec4(expose(rgb), coverage);

@@ -128,6 +128,14 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   not survive structured cloning). UI code imports only types from `@/events/*`: one value
   import pulls astronomy-engine's searches and constellation tables into the main bundle
   (48 kB), which is also why the worker has no main-thread fallback.
+- The sky view (`sim/sky.ts`) has its own pose: while `app.inSky`, `camera.pose` is the
+  space camera's last one, stale. Read the pose a frame was drawn with from the frame
+  listeners, or `app.sky.pose` in the sky. Its paths are kept in Earth's frame, so they
+  turn with the ground; anything placed relative to the place must be too.
+- From the ground the atmosphere and the lit ground fill the screen, and each costs about
+  a whole space frame on the software GPU (0.35 frames/s at 1280 × 800, against 2.2 in
+  space). e2e tests of the sky's geometry hide both (`geometryOnly` in
+  `tests/e2e/sky.spec.ts`) and use an 800 × 500 window; one test draws everything.
 - Comets' comae and tails (`render/comets.ts`, `render/splats.ts`, ADR-0013) are physical
   light, written through `expose()`, but kept out of the meter (`overlayBlending(m, 'keep')`
   and `overlayAlpha('keep')`): metered, a comet's few bright core pixels would set the

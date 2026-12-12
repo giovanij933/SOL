@@ -14,7 +14,7 @@ import type { OrbitSampler } from '@/sim/orbits';
 import type { ScaleModel } from '@/sim/scale';
 import { ShadowPlan } from '@/sim/shadows';
 import type { Settings } from '@/sim/store';
-import type { World } from '@/sim/world';
+import type { BodyRuntime, World } from '@/sim/world';
 import type { Vec3 } from '@/core/math/vec3';
 import type { Instant } from '@/core/time';
 import { darkExposure, pointMagnitudeShift } from '@/sim/exposure';
@@ -33,6 +33,25 @@ import { decodeStars, StarLayer } from './stars';
 import { GlareLayer } from './glare';
 import { MAX_MAGNIFIED, type MagnifiedDisk } from './postprocess';
 import { TextureStore } from './textures';
+
+/** What the sky view needs from the scene; null in space. */
+export interface SkyContext {
+  /** The observer's zenith (ICRF unit vector). */
+  readonly zenith: Vec3;
+  /** Field of view across the screen's shorter side (degrees): narrower shows fainter. */
+  readonly fovDeg: number;
+  /** The body the observer stands on: never labelled. */
+  readonly groundId: string;
+}
+
+/**
+ * Sky view: the faintest body labelled, by field of view. Naked-eye bodies (6.5) across
+ * the default 70° field, about a magnitude fainter for each factor of 1.8 narrower, as
+ * binoculars and telescopes reach: 13.9 at 1°.
+ */
+export function skyLabelMagnitude(fovDeg: number): number {
+  return 6.5 + 4 * Math.log10(70 / Math.max(fovDeg, 0.1));
+}
 
 export interface SceneDeps {
   readonly engine: Engine;
@@ -146,7 +165,13 @@ export class SceneRenderer {
     this.labels.setViewport(cssWidth, cssHeight);
   }
 
-  frame(pose: CameraPose, instant: Instant, settings: Settings, focusId: string): void {
+  frame(
+    pose: CameraPose,
+    instant: Instant,
+    settings: Settings,
+    focusId: string,
+    sky: SkyContext | null = null,
+  ): void {
     const { engine, world, scale } = this.d;
     // Shadows first: the points and the shaders read them.
     this.shadows.update();
@@ -161,22 +186,23 @@ export class SceneRenderer {
     this.rings.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
     this.atmospheres.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
     this.orbits.focusId = focusId;
-    this.orbits.update(pose, instant, this.cssHeight, settings.showOrbits);
+    // From the ground, orbits and the belts' dots would only clutter the sky.
+    this.orbits.update(pose, instant, this.cssHeight, settings.showOrbits && !sky);
+    const showBelts = settings.showBelts && !sky;
     // Fetched once they would show (2.4 MB): most visits never leave a planet's side.
-    if (settings.showBelts && !this.beltsRequested && beltFade(pose.targetDistanceKm) > 0) {
+    if (showBelts && !this.beltsRequested && beltFade(pose.targetDistanceKm) > 0) {
       this.beltsRequested = true;
       void this.loadBelts();
     }
-    this.belts.update(
-      pose,
-      instant.tt,
-      sun?.available ? position(sun.state) : null,
-      settings.showBelts,
-    );
+    this.belts.update(pose, instant.tt, sun?.available ? position(sun.state) : null, showBelts);
     this.comets.update(pose, instant.tt, this.cssWidth, this.cssHeight);
     this.stars.batch.mesh.visible = settings.showStars;
     this.labels.project(pose, this.points.diskPx);
-    this.labels.update(focusId, settings.showLabels);
+    this.labels.update(
+      focusId,
+      settings.showLabels,
+      sky ? { allow: this.skyLabels(pose, sky, focusId), groundId: sky.groundId } : null,
+    );
 
     // Camera: at the origin, oriented in the render frame; near plane follows the nearest
     // displayed surface so a camera 1 m above the ground still sees it.
@@ -206,6 +232,27 @@ export class SceneRenderer {
     this.placeSun(pose);
     this.placeMagnified(pose, focusId);
     engine.render();
+  }
+
+  /** Sky view: label the focus, and other bodies above the horizon bright enough to see. */
+  private skyLabels(
+    pose: CameraPose,
+    sky: SkyContext,
+    focusId: string,
+  ): (b: BodyRuntime) => boolean {
+    const disp = this.d.scale.displayPos;
+    const c = pose.position;
+    const z = sky.zenith;
+    const faintest = skyLabelMagnitude(sky.fovDeg);
+    const mag = this.points.magnitude;
+    return (b) => {
+      if (b.id === sky.groundId) return false;
+      if (b.id === focusId) return true;
+      const o = 3 * b.index;
+      const up =
+        (disp[o]! - c[0]) * z[0] + (disp[o + 1]! - c[1]) * z[1] + (disp[o + 2]! - c[2]) * z[2];
+      return up > 0 && mag[b.index]! <= faintest;
+    };
   }
 
   /**
