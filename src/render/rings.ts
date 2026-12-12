@@ -16,10 +16,11 @@ import { distanceToAnnulus } from '@/core/optics/rings';
 import type { CameraPose } from '@/sim/camera';
 import type { ScaleModel } from '@/sim/scale';
 import type { BodyRuntime, World } from '@/sim/world';
-import { PROXY_DISTANCE_KM } from './bodies';
+import { PROXY_DISTANCE_KM, type Refraction } from './bodies';
 import type { DepthMode } from './bodyMaterial';
 import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
 import { createRingMaterial, type RingMaterial } from './ringMaterial';
+import type { SkyOptics } from './skyOptics';
 import { sunFromBody, sunlightOn } from './sunlight';
 import type { TextureStore } from './textures';
 
@@ -49,6 +50,7 @@ export class RingLayer {
     private readonly scale: ScaleModel,
     depth: DepthMode,
     private readonly textures: TextureStore,
+    optics: SkyOptics,
   ) {
     this.group.name = 'rings';
     const box = new BoxGeometry(2, 2, 2);
@@ -57,7 +59,7 @@ export class RingLayer {
       if (!spec || !rt.renderable || !rt.radiiKm) continue;
       const radiiKm = textures.radiiKm(spec.texture);
       if (!radiiKm) continue;
-      const mat = createRingMaterial({ depth });
+      const mat = createRingMaterial({ depth, optics });
       const mesh = new Mesh(box, mat.material);
       mesh.name = `${rt.id}-rings`;
       // Transparent pass: after the stars (−10), before orbit lines (1) and points (5).
@@ -72,8 +74,14 @@ export class RingLayer {
   /**
    * @param diskPx displayed disk radius per body, CSS px (body points layer)
    * @param pixelRatio device pixels per CSS px
+   * @param refraction the sky view's (null in space), as for bodies
    */
-  update(pose: CameraPose, diskPx: Float64Array, pixelRatio: number): void {
+  update(
+    pose: CameraPose,
+    diskPx: Float64Array,
+    pixelRatio: number,
+    refraction: Refraction | null = null,
+  ): void {
     const cam = pose.position;
     const disp = this.scale.displayPos;
     const sun = this.world.has('sun') ? this.world.get('sun') : null;
@@ -94,19 +102,26 @@ export class RingLayer {
       const inner = radiiKm[0] * S;
       const outer = radiiKm[1] * S;
       const o = 3 * i;
-      // Camera → planet centre (float64, ICRF).
-      const rx = disp[o]! - cam[0];
-      const ry = disp[o + 1]! - cam[1];
-      const rz = disp[o + 2]! - cam[2];
-      const dist = Math.hypot(rx, ry, rz);
+      // Camera → planet centre (float64, ICRF): where it appears, for the box…
+      const px = disp[o]! - cam[0];
+      const py = disp[o + 1]! - cam[1];
+      const pz = disp[o + 2]! - cam[2];
+      const dist = Math.hypot(px, py, pz);
       const k = dist > PROXY_DISTANCE_KM ? PROXY_DISTANCE_KM / dist : 1;
-      icrfToRender([rx * k, ry * k, rz * k], mesh.position);
+      icrfToRender([px * k, py * k, pz * k], mesh.position);
       const R = rt.icrfToBody;
       bodyToRenderQuaternion(R, mesh.quaternion);
       const m = BOX_MARGIN * k;
       mesh.scale.set(outer * m, outer * m, BOX_THICKNESS * outer * m);
+      // …and where the (un-refracted) rays meet the rings.
+      const bent = refraction !== null && rt.id !== refraction.groundId;
+      const at = bent ? refraction.airless : disp;
+      const rx = at[o]! - cam[0];
+      const ry = at[o + 1]! - cam[1];
+      const rz = at[o + 2]! - cam[2];
 
       const u = mat.uniforms;
+      u.refracts.value = bent ? 1 : 0;
       viewToBody(R, pose.forward, pose.up, u.viewToBody.value);
       const camBody: Vec3 = [
         -(R[0] * rx + R[1] * ry + R[2] * rz),

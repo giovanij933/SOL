@@ -24,6 +24,7 @@ import {
 } from './bodyMaterial';
 import { setEclipse } from './eclipseOptics';
 import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
+import type { SkyOptics } from './skyOptics';
 import { sunFromBody, sunlightOn } from './sunlight';
 import type { TextureStore } from './textures';
 
@@ -66,6 +67,14 @@ const BOX_MARGIN = 1.01;
  */
 export const PROXY_DISTANCE_KM = 1e7;
 
+/** The sky view's refraction, for the layers that ray-trace bodies. */
+export interface Refraction {
+  /** Each body's place before refraction (SSB-relative ICRF km, like `displayPos`). */
+  readonly airless: Float64Array;
+  /** The body the eye stands on: its rays are not bent. */
+  readonly groundId: string;
+}
+
 export class BodyLayer {
   readonly group = new Group();
   private readonly items: BodyItem[] = [];
@@ -77,6 +86,7 @@ export class BodyLayer {
     depth: DepthMode,
     private readonly textures: TextureStore,
     private readonly shadows: ShadowPlan,
+    optics: SkyOptics,
   ) {
     this.group.name = 'bodies';
     const box = new BoxGeometry(2, 2, 2);
@@ -98,6 +108,7 @@ export class BodyLayer {
         night: !!night,
         ocean: !!ocean,
         clouds: !!clouds,
+        optics,
       });
       // Brightness: a Lambert sphere of the catalogue's geometric albedo, so the disk
       // carries the light the body's magnitude says (sim/photometry.ts). Earth's surface
@@ -178,8 +189,15 @@ export class BodyLayer {
   /**
    * @param diskPx displayed disk radius per body, CSS px (body points layer)
    * @param pixelRatio device pixels per CSS px
+   * @param refraction the sky view's (null in space): each body but the ground is drawn
+   *   where it appears (`displayPos`) and its rays meet it where it is (`airless`)
    */
-  update(pose: CameraPose, diskPx: Float64Array, pixelRatio: number): void {
+  update(
+    pose: CameraPose,
+    diskPx: Float64Array,
+    pixelRatio: number,
+    refraction: Refraction | null = null,
+  ): void {
     const cam = pose.position;
     const disp = this.scale.displayPos;
     const sun = this.sunIndex >= 0 ? this.world.bodies[this.sunIndex]! : null;
@@ -205,19 +223,26 @@ export class BodyLayer {
       const rb = item.radii[1] * S;
       const rc = item.radii[2] * S;
       const o = 3 * i;
-      // Camera → body centre (float64, ICRF).
-      const rx = disp[o]! - cam[0];
-      const ry = disp[o + 1]! - cam[1];
-      const rz = disp[o + 2]! - cam[2];
-      const dist = Math.hypot(rx, ry, rz);
+      // Camera → body centre (float64, ICRF): where it appears, for the proxy box…
+      const px = disp[o]! - cam[0];
+      const py = disp[o + 1]! - cam[1];
+      const pz = disp[o + 2]! - cam[2];
+      const dist = Math.hypot(px, py, pz);
       const k = dist > PROXY_DISTANCE_KM ? PROXY_DISTANCE_KM / dist : 1;
-      icrfToRender([rx * k, ry * k, rz * k], mesh.position);
+      icrfToRender([px * k, py * k, pz * k], mesh.position);
       const R: Mat3 = rt.icrfToBody ?? IDENTITY;
       bodyToRenderQuaternion(R, mesh.quaternion);
       const m = BOX_MARGIN * k;
       mesh.scale.set(ra * m, rb * m, rc * m);
+      // …and where the (un-refracted) rays meet it.
+      const bent = refraction !== null && rt.id !== refraction.groundId;
+      const at = bent ? refraction.airless : disp;
+      const rx = at[o]! - cam[0];
+      const ry = at[o + 1]! - cam[1];
+      const rz = at[o + 2]! - cam[2];
 
       const u = mat.uniforms;
+      u.refracts.value = bent ? 1 : 0;
       viewToBody(R, pose.forward, pose.up, u.viewToBody.value);
       // Camera relative to the centre, body frame, unit-sphere space.
       const bx = -(R[0] * rx + R[1] * ry + R[2] * rz) / ra;

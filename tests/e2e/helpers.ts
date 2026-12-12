@@ -74,7 +74,12 @@ export interface DebugApp {
     moving: boolean;
     /** Where the view points: azimuth from north through east, altitude, field (degrees). */
     getLook(): { azDeg: number; altDeg: number; fovDeg: number };
+    setLook(look: { azDeg?: number; altDeg?: number; fovDeg?: number }): void;
   };
+  /** The sky view's apparent places (sim/apparent.ts). */
+  apparent: { active: boolean; k: number; airless: Float64Array };
+  /** Move the clock to an instant (`clock.instant.plusSeconds` makes one). */
+  jumpTo(instant: unknown): void;
   /** Focus a body (instantly: the tests run with reduced motion). */
   flyTo(id: string): void;
   world: {
@@ -120,7 +125,12 @@ export interface DebugApp {
   clock: {
     pause(): void;
     /** The simulated instant; `tt` is a two-part Julian date. */
-    instant: { tt: { jd1: number; jd2: number }; toIsoUtc(): string };
+    instant: {
+      tt: { jd1: number; jd2: number };
+      toIsoUtc(): string;
+      toUnixMs(): number;
+      plusSeconds(s: number): unknown;
+    };
   };
 }
 

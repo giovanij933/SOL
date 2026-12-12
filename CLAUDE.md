@@ -128,6 +128,13 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   not survive structured cloning). UI code imports only types from `@/events/*`: one value
   import pulls astronomy-engine's searches and constellation tables into the main bundle
   (48 kB), which is also why the worker has no main-thread fallback.
+- In the sky view `scale.displayPos` holds apparent places for every body but the ground
+  (`sim/apparent.ts`: light time, aberration, refraction), rewritten after the scale
+  model each frame; `app.apparent.airless` holds them before refraction, for the shaders
+  that un-refract their rays. Anything drawn or picked where a body appears reads
+  `displayPos`; anything physical (lighting, shadows) reads `state`. A look chosen between
+  frames goes through `seenPos` (app.ts): on entering the sky the displayed positions are
+  still geometric.
 - The sky view (`sim/sky.ts`) has its own pose: while `app.inSky`, `camera.pose` is the
   space camera's last one, stale. Read the pose a frame was drawn with from the frame
   listeners, or `app.sky.pose` in the sky. Its paths are kept in Earth's frame, so they

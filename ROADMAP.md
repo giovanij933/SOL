@@ -48,12 +48,12 @@ Exit: USNO rise/set/phase tests within ±1 min; the 2024-04-08 eclipse path test
 - Events engine: done (`src/events/`, PROGRESS.md), tested against DE440, USNO and NASA.
   Meteor showers need a source whose radiants, dates and rates can be checked; without
   one they are cut.
-- Sky mode: the camera at your place is done (looking around, zoom, arriving from and
-  leaving to space, labels for what is up; PROGRESS.md). Still to come: refraction and
-  apparent places (light time, aberration), the alt-az grid, compass points and
-  constellations; time-lapse. Its twilight needs ozone absorption and multiple scattering
-  in Earth's sky (ADR-0009): with neither, the sky above the sunset glow is olive-grey
-  where a real one is blue, and too dark; the day sky is too pale around the Sun.
+- Sky mode: the camera at your place and apparent places (light time, aberration,
+  refraction, with the low Sun flattened) are done (PROGRESS.md). Still to come: the
+  alt-az grid, compass points and constellations; time-lapse. Its twilight needs ozone
+  absorption and multiple scattering in Earth's sky (ADR-0009): with neither, the sky
+  above the sunset glow is olive-grey where a real one is blue, and too dark; the day sky
+  is too pale around the Sun.
 - Location from geolocation, an offline city list, or by hand; time zones: done
   (`src/core/place/`, PROGRESS.md).
 - Shareable URLs for the full view state; favourites; curated moments (2024 eclipse,
@@ -119,8 +119,9 @@ Exit: P-tier tests within 1 m of DE440.
 
 - **Earth's sky is single scattering** (ADR-0009): twilight and the night side of the
   terminator are too dark, and the sky just above the horizon darkens slightly where real
-  skies stay bright. No ozone (the twilight sky's deep blue) and no refraction yet (sky
-  mode in M3 needs it).
+  skies stay bright. No ozone (the twilight sky's deep blue). Refraction moves what is
+  seen through the air (the bodies, the stars), but the scattered light is computed along
+  straight rays.
 - **Clouds are one deck at 5 km** with an illustrative albedo (0.7, provisional); the
   map's coverage scales it. No cloud thickness, no cloud tops in sunrise light.
 - **The sea reflects only the Sun**, not the sky: at grazing angles it stays dark where a
@@ -151,6 +152,12 @@ Exit: P-tier tests within 1 m of DE440.
   (sky mode's next steps) should make it cheap.
 - **The ground in the sky view is one flat colour**, the satellite map's pixel under the
   place (about 5 km across): no terrain, no landscape.
+- **Night skies from the ground can be under-exposed.** The exposure keys on the largest
+  lit object in view, and from the ground the faintly lit sky is one object filling the
+  view, keyed on its brightest blocks. With a low gibbous Moon in a 70° view (Paris,
+  29 December 2026, 23:24 UTC) the exposure sits 325× below the dark-sky value and 5 stars
+  show where the eye would see hundreds (109 at 30× the exposure). Metering the night sky
+  as a dark-adapted eye would belongs with Earth's sky (sky mode's last step).
 
 ## Later (out of scope for v1)
 

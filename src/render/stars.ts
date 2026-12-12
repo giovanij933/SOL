@@ -7,8 +7,10 @@
 
 import type { DepthMode } from './bodyMaterial';
 import { icrfToRender } from './frame';
+import type { SkyOptics } from './skyOptics';
 import { SpriteBatch } from './sprites';
 import { Vector3 } from 'three';
+import type { Node } from 'three/webgpu';
 
 const STAR_DISTANCE_KM = 1e12;
 const MAS = Math.PI / (180 * 3600 * 1000);
@@ -86,13 +88,15 @@ export class StarLayer {
   readonly batch: SpriteBatch;
   private filled = 0;
 
-  constructor(capacity: number, depth: DepthMode) {
+  /** `optics`: in the sky view, each star is drawn where it appears (render/skyOptics.ts). */
+  constructor(capacity: number, depth: DepthMode, optics?: SkyOptics) {
     this.batch = new SpriteBatch(capacity, depth, {
       dynamic: false,
       name: 'stars',
       sky: true,
       magnitudes: true,
       mask: 'keep',
+      ...(optics ? { centre: (c: Node<'vec3'>) => optics.apparentStar(c) } : {}),
     });
     this.batch.count = 0;
     this.batch.mesh.renderOrder = -10;

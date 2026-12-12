@@ -29,6 +29,7 @@ import { cameraQuaternion, icrfToRender } from './frame';
 import { LabelLayer } from './labels';
 import { OrbitLayer } from './orbits';
 import { RingLayer } from './rings';
+import { SkyOptics } from './skyOptics';
 import { decodeStars, StarLayer } from './stars';
 import { GlareLayer } from './glare';
 import { MAX_MAGNIFIED, type MagnifiedDisk } from './postprocess';
@@ -40,8 +41,17 @@ export interface SkyContext {
   readonly zenith: Vec3;
   /** Field of view across the screen's shorter side (degrees): narrower shows fainter. */
   readonly fovDeg: number;
-  /** The body the observer stands on: never labelled. */
+  /** The body the observer stands on: never labelled, never refracted. */
   readonly groundId: string;
+  /** The air at the eye relative to the ground's: refraction's scale (sim/apparent.ts). */
+  readonly k: number;
+  /** The eye's barycentric velocity over c (ICRF): the stars' aberration. */
+  readonly beta: Vec3;
+  /**
+   * Each body's place before refraction (SSB-relative ICRF km, indexed like `displayPos`,
+   * which holds where it appears): its shader un-refracts every ray and meets it here.
+   */
+  readonly airless: Float64Array;
 }
 
 /**
@@ -83,6 +93,8 @@ export class SceneRenderer {
   readonly glare: GlareLayer;
   /** Which bodies' shadows fall on which, this frame (sim/shadows.ts). */
   readonly shadows: ShadowPlan;
+  /** The sky view's refraction and aberration, shared by the shaders. */
+  readonly optics = new SkyOptics();
   readonly textures: TextureStore;
   private cssWidth = 1;
   private cssHeight = 1;
@@ -98,14 +110,14 @@ export class SceneRenderer {
     const depth = d.engine.info.depth;
     this.textures = textures;
     this.shadows = new ShadowPlan(d.world);
-    this.bodies = new BodyLayer(d.world, d.scale, depth, textures, this.shadows);
-    this.rings = new RingLayer(d.world, d.scale, depth, textures);
+    this.bodies = new BodyLayer(d.world, d.scale, depth, textures, this.shadows, this.optics);
+    this.rings = new RingLayer(d.world, d.scale, depth, textures, this.optics);
     this.atmospheres = new AtmosphereLayer(d.world, d.scale, depth, textures, this.shadows);
     this.points = new BodyPointLayer(d.world, d.scale, depth, this.shadows);
     this.orbits = new OrbitLayer(d.sampler, d.scale);
     this.belts = new BeltLayer(depth);
     this.comets = new CometLayer(d.world, d.scale, depth);
-    this.stars = new StarLayer(45_000, depth);
+    this.stars = new StarLayer(45_000, depth, this.optics);
     this.labels = new LabelLayer(d.labelContainer, d.world, d.scale, d.onPick);
     this.glare = new GlareLayer(d.world, d.scale);
     const scene = d.engine.scene;
@@ -182,8 +194,11 @@ export class SceneRenderer {
     this.points.update(pose, this.cssHeight, shift);
     const sun = world.has('sun') ? world.get('sun') : null;
     this.glare.update(pose, sun ? this.points.magnitude[sun.index]! : NaN, shift);
-    this.bodies.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
-    this.rings.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
+    // In the sky view each body is drawn where it appears, its rays bent back (skyOptics.ts).
+    this.optics.update(sky, pose.forward, pose.up);
+    const pixelRatio = this.d.engine.size.pixelRatio;
+    this.bodies.update(pose, this.points.diskPx, pixelRatio, sky);
+    this.rings.update(pose, this.points.diskPx, pixelRatio, sky);
     this.atmospheres.update(pose, this.points.diskPx, this.d.engine.size.pixelRatio);
     this.orbits.focusId = focusId;
     // From the ground, orbits and the belts' dots would only clutter the sky.

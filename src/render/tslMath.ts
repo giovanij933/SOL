@@ -1,11 +1,12 @@
 /**
- * Shader functions whose accuracy does not depend on the platform (core/math/sinCos32.ts):
- * the GPU's own sin and cos may be off by 2 × 10⁻⁴ (SwiftShader) where these polynomials
- * keep to 8 × 10⁻⁸.
+ * Shader functions whose accuracy does not depend on the platform (core/math/sinCos32.ts,
+ * core/math/asin32.ts): the GPU's own sin and cos may be off by 2 × 10⁻⁴ (SwiftShader) where
+ * these polynomials keep to 8 × 10⁻⁸.
  */
 
 import type { Node } from 'three/webgpu';
-import { floor, round, select, vec2 } from 'three/tsl';
+import { abs, clamp, float, floor, round, select, sqrt, vec2 } from 'three/tsl';
+import { ASIN_COEFFS } from '@/core/math/asin32';
 import { COS_COEFFS, HALF_PI_PARTS, SIN_COEFFS } from '@/core/math/sinCos32';
 
 /** (sin x, cos x), the twin of `sinCos32`, operation for operation. */
@@ -30,4 +31,18 @@ export function sinCos(x: Node<'float'>): Node<'vec2'> {
     select(q.lessThan(1.5), s.negate(), select(q.lessThan(2.5), c.negate(), s)),
   );
   return vec2(sin, cos);
+}
+
+/** asin x, the twin of `asin32`, operation for operation. */
+export function asinPoly(x: Node<'float'>): Node<'float'> {
+  const [a0, a1, a2, a3, a4] = ASIN_COEFFS;
+  const xc = clamp(x, -1, 1).toVar();
+  const a = abs(xc).toVar();
+  const big = a.greaterThan(0.5);
+  const z = select(big, float(1).sub(a).mul(0.5), a.mul(a)).toVar();
+  const r = select(big, sqrt(z), a).toVar();
+  const p = z.mul(a4).add(a3).mul(z).add(a2).mul(z).add(a1).mul(z).add(a0).mul(z);
+  const s = p.mul(r).add(r).toVar();
+  const y = select(big, float(Math.PI / 2).sub(s.add(s)), s);
+  return select(xc.lessThan(0), y.negate(), y);
 }

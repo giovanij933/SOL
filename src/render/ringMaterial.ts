@@ -51,6 +51,7 @@ import {
 import { ALBEDO_SCALE, LUMA } from '@/core/optics/rings';
 import { AMBIENT_IRRADIANCE, type DepthMode } from './bodyMaterial';
 import { expose } from './hdr';
+import type { SkyOptics } from './skyOptics';
 import {
   ellipsoidShadow,
   muClamp,
@@ -78,6 +79,8 @@ export interface RingMaterialUniforms {
   readonly light: { value: number };
   /** Fill light so shadowed rings are not pure black, as for bodies. */
   readonly ambient: { value: number };
+  /** 1 where the sky view's air bends the rays, as for bodies. */
+  readonly refracts: { value: number };
 }
 
 export interface RingMaterial {
@@ -92,7 +95,11 @@ const CLEAR = /* @__PURE__ */ (() => {
   return t;
 })();
 
-export function createRingMaterial(opts: { readonly depth: DepthMode }): RingMaterial {
+export function createRingMaterial(opts: {
+  readonly depth: DepthMode;
+  /** The sky view's refraction, as for bodies. */
+  readonly optics?: SkyOptics;
+}): RingMaterial {
   const u = {
     viewToBody: uniform(new Matrix3()),
     camBody: uniform(new Vector3(0, 0, 1e6)),
@@ -103,6 +110,7 @@ export function createRingMaterial(opts: { readonly depth: DepthMode }): RingMat
     sunAngularRadius: uniform(0),
     light: uniform(1),
     ambient: uniform(AMBIENT_IRRADIANCE),
+    refracts: uniform(1),
   };
   const mapNode = texture(CLEAR);
 
@@ -119,8 +127,11 @@ export function createRingMaterial(opts: { readonly depth: DepthMode }): RingMat
   material.blendSrcAlpha = OneFactor;
   material.blendDstAlpha = OneMinusSrcAlphaFactor;
 
-  // The view ray meets the plane z = 0 at distance t (km) from the camera.
-  const dView = normalize(positionView);
+  // The view ray (un-refracted in the sky view, as for bodies) meets the plane z = 0 at
+  // distance t (km) from the camera.
+  const dView = opts.optics
+    ? opts.optics.unrefractedRay(normalize(positionView), u.refracts)
+    : normalize(positionView);
   const d = u.viewToBody.mul(dView);
   const t = u.camBody.z.negate().div(d.z);
   const p = u.camBody.xy.add(d.xy.mul(t));

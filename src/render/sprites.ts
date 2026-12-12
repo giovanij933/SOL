@@ -143,6 +143,8 @@ export class SpriteBatch {
       magnitudes?: boolean;
       /** What the sprites do to the meter's mask (hdr.ts). */
       mask: 'clear' | 'keep';
+      /** Moves each centre on the GPU (the stars' apparent places in the sky view). */
+      centre?: (c: Node<'vec3'>) => Node<'vec3'>;
     },
   ) {
     const g = spriteQuads();
@@ -180,7 +182,11 @@ export class SpriteBatch {
       radiusPx = select(drawn, r, float(0));
     }
     const m = spriteMaterial(
-      { centre: iPos, color: iStyle.xyz.mul(varying(gain)), radiusPx },
+      {
+        centre: opts.centre ? opts.centre(iPos) : iPos,
+        color: iStyle.xyz.mul(varying(gain)),
+        radiusPx,
+      },
       this.viewport,
       depth,
       opts,

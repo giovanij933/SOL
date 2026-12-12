@@ -7,12 +7,14 @@
  */
 
 import { getCatalog, type Catalog } from '@/catalog';
+import { airDensityRatio } from '@/core/frames/apparent';
 import { toHorizontal } from '@/core/frames/topocentric';
 import { IDENTITY } from '@/core/math/mat3';
 import { add, norm, scale as scaleVec, sub, type Vec3 } from '@/core/math/vec3';
 import { decimalYear, type Instant } from '@/core/time';
 import { AU_KM } from '@/core/units/constants';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
+import { ApparentPlaces } from '@/sim/apparent';
 import { CameraController, type CameraPose } from '@/sim/camera';
 import { inFullAccuracyRange, SimClock, formatRate } from '@/sim/clock';
 import type { OrbitJob, OrbitJobResult } from '@/sim/orbitJob';
@@ -20,6 +22,7 @@ import { OrbitSampler } from '@/sim/orbits';
 import { apparentMagnitude } from '@/sim/photometry';
 import { ScaleModel } from '@/sim/scale';
 import {
+  EYE_HEIGHT_M,
   FOV_DEFAULT_DEG,
   SkyView,
   skyFrame,
@@ -98,6 +101,8 @@ export class OrreryApp {
   readonly clock: SimClock;
   readonly world: World;
   readonly scale: ScaleModel;
+  /** The sky view's apparent places, written over the displayed positions each frame. */
+  readonly apparent: ApparentPlaces;
   readonly camera: CameraController;
   /** The view from the observer's place (camera mode 'sky'). */
   readonly sky = new SkyView();
@@ -151,6 +156,7 @@ export class OrreryApp {
       clock: this.clock.snapshot(),
     });
     this.scale = new ScaleModel(this.world);
+    this.apparent = new ApparentPlaces(this.world, this.scale);
     const beta = this.store.getState().scaleMode === 'readable' ? 1 : 0;
     this.scale.beta = this.scaleFrom = this.scaleTo = beta;
     const target = this.world.get(focus);
@@ -474,11 +480,25 @@ export class OrreryApp {
   /** The sky view's needs from the scene, or null in space. */
   private skyContext(): SkyContext | null {
     if (!this.skyActive) return null;
+    const ap = this.apparent;
     return {
       zenith: skyFrame(this.sky.place, this.earthNow()).up,
       fovDeg: this.sky.getLook().fovDeg,
       groundId: 'earth',
+      k: ap.active ? ap.k : 0,
+      beta: ap.active ? ap.beta : [0, 0, 0],
+      airless: ap.active ? ap.airless : this.scale.displayPos,
     };
+  }
+
+  /**
+   * The sky view: every body where the eye sees it, not where it is (sim/apparent.ts). The
+   * air thins with height, so refraction fades out as the view climbs away.
+   */
+  private seeApparent(pose: CameraPose): void {
+    const frame = skyFrame(this.sky.place, this.earthNow());
+    const k = airDensityRatio(pose.altitudeKm, EYE_HEIGHT_M / 1000);
+    this.apparent.apply(pose.position, 'earth', frame.up, k);
   }
 
   /** Earth as drawn now, for the sky view. */
@@ -503,16 +523,25 @@ export class OrreryApp {
     return [d[o]!, d[o + 1]!, d[o + 2]!];
   }
 
+  /**
+   * Where a body appears from the place, standing on the ground (SSB-relative ICRF km): as
+   * this frame drew it in the sky view, or reduced now (on entering, from space).
+   */
+  private seenPos(id: string, frame: SkyFrame): Vec3 {
+    if (this.apparent.active) return this.displayPos(id);
+    return this.apparent.seen(this.world.get(id), frame.eye, 'earth', frame.up, 1);
+  }
+
   /** Where to look on arriving: the focused body if it is up, else towards the Sun or the equator. */
   private defaultLook(frame: SkyFrame): SkyLook {
     const fovDeg = FOV_DEFAULT_DEG;
     const focus = this.store.getState().focus;
     if (focus !== 'earth' && this.world.has(focus) && this.world.get(focus).available) {
-      const h = toHorizontal(sub(this.displayPos(focus), frame.eye), frame);
+      const h = toHorizontal(sub(this.seenPos(focus, frame), frame.eye), frame);
       if (h.altDeg > 0) return { azDeg: h.azDeg, altDeg: h.altDeg, fovDeg };
     }
     if (this.world.has('sun')) {
-      const h = toHorizontal(sub(this.displayPos('sun'), frame.eye), frame);
+      const h = toHorizontal(sub(this.seenPos('sun', frame), frame.eye), frame);
       // Day: towards the Sun with the horizon in view; twilight: the glow above it.
       if (h.altDeg > 0) return { azDeg: h.azDeg, altDeg: Math.min(h.altDeg, 25), fovDeg };
       if (h.altDeg > -12) return { azDeg: h.azDeg, altDeg: 10, fovDeg };
@@ -524,7 +553,7 @@ export class OrreryApp {
   private lookAtBody(id: string): void {
     if (this.sky.moving) return;
     const frame = skyFrame(this.sky.place, this.earthNow());
-    this.sky.lookAt(sub(this.displayPos(id), frame.eye), frame);
+    this.sky.lookAt(sub(this.seenPos(id, frame), frame.eye), frame);
   }
 
   setScaleMode(mode: ScaleMode): void {
@@ -582,7 +611,11 @@ export class OrreryApp {
       this.afterFlight = null;
       next?.();
       pose = this.sky.update(dt, this.earthNow());
-    } else pose = this.camera.update(dt);
+      this.seeApparent(pose);
+    } else {
+      pose = this.camera.update(dt);
+      this.apparent.clear();
+    }
     this.sampler.focusId = state.focus;
     this.sampler.work(instant, ORBIT_BUDGET_MS);
     this.scene?.frame(pose, instant, state.settings, state.focus, this.skyContext());

@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view camera done; exit tests pass) · next: refraction and apparent places in the sky view
+## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view camera and apparent places done; exit tests pass) · next: alt-az grid, compass points and constellations
 
 ### M1 exit criteria
 
@@ -13,7 +13,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | `pnpm test` green with documented tolerances        | 147 unit and accuracy tests pass (`pnpm check`, which also runs typecheck, lint and format). Every tolerance has its measured maximum and reason in `tests/accuracy/tolerances.ts`.                                                                                                                                                                                                                                                            |
 | The app shows every v1 body at its correct position | Ephemeris accuracy tests per tier; `tests/e2e/placement.spec.ts`: planets drawn within 0.1 px of their float64 projected positions.                                                                                                                                                                                                                                                                                                            |
 | No jitter at 1 m and at 100 AU                      | `tests/e2e/precision.spec.ts`, both depth modes: the horizon reading 1 m above Earth varies by 0.0002 px over 4 frames with time running, 0.0000 px above Eris (96 AU), 0.0000 px on WebGPU; at 100 AU < 0.05 % of pixels change. Resolution (re-measured 2026-12-06): about ⅓ px, since 4× MSAA antialiases a level edge in quarter steps; each run tilts the camera by 0.64 px and checks the reading follows (0.63 px Earth, 0.82 px Eris). |
-| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). On GitHub, the default branch is `claude/orrery`; the Pages deploy runs from it once the web checks pass. CI's e2e job runs the functional tests only (`pnpm test:e2e:ci`, 29 tests; 21 took 13 minutes there); the rendering suite runs locally (see Environment notes).                                                                                                    |
+| Repo and CI                                         | `.github/workflows/ci.yml` (checks, pipeline, e2e, Pages deploy). On GitHub, the default branch is `claude/orrery`; the Pages deploy runs from it once the web checks pass. CI's e2e job runs the functional tests only (`pnpm test:e2e:ci`, 30 tests; 21 took 13 minutes there); the rendering suite runs locally (see Environment notes).                                                                                                    |
 
 ### M2 exit criteria
 
@@ -23,13 +23,13 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-12)
 
-- Vitest: 448 tests in 36 files (unit + accuracy + optics twins).
+- Vitest: 486 tests in 40 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 51 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 61 tests (52 on WebGL 2, 9 on WebGPU). The whole suite last ran with 47 of
-  them, 19.4 minutes on 2 workers; the two 1 m-above-Earth precision tests take about 3
+- Playwright: 62 tests (53 on WebGL 2, 9 on WebGPU). The whole suite last ran with all
+  62, 19.7 minutes on 2 workers; the two 1 m-above-Earth precision tests take about 3
   minutes each on the software renderer. The place spec's 6 tests take 1.8 minutes, the
-  Today spec's 4 about a minute, the sky spec's 4 49 s.
+  Today spec's 4 about a minute, the sky spec's 5 75 s.
 
 ## Done
 
@@ -296,8 +296,9 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | USNO rise, set and phase times ±1 min | `tests/accuracy/events.test.ts`: 5,909 rises and sets (all but one within 0.96 min; the last, the Sun grazing the South Pole's horizon, within 1.0″ of altitude), 1,038 Moon phases (0.65 min where ΔT is observed, 1.34 min by 2100). |
 | The 2024-04-08 eclipse path           | Same file: the point of greatest eclipse 4.1 km from NASA's, the path 200.6 km wide (NASA 198), totality 271.7 s on the central line (NASA 268), each difference explained by the radii NASA uses (tolerances.ts).                     |
 
-Place and time zones, the Today panel and the sky view's camera are done; the rest of sky
-mode (refraction, apparent places, constellations, Earth's sky) and shareable URLs remain.
+Place and time zones, the Today panel, the sky view's camera and apparent places are done;
+the rest of sky mode (the grid, compass points and constellations, Earth's sky) and
+shareable URLs remain.
 
 ### Done
 
@@ -454,6 +455,51 @@ mode (refraction, apparent places, constellations, Earth's sky) and shareable UR
     the Sun and the twilight sky grey-green (single scattering, no ozone); the ground is
     one flat colour, the satellite map's pixel. M3d-4 (Earth's sky from lookup tables)
     addresses the first two.
+- **Sky view, apparent places** (`src/core/frames/apparent.ts`, pure; `src/sim/apparent.ts`;
+  the shaders' half in `src/render/skyOptics.ts`, twinned in float32 by
+  `src/core/optics/skyOptics.ts`). From the ground every body is drawn where it is seen,
+  not where it is:
+  - Light time (the body where it was when the arriving light left it, to first order),
+    aberration (SOFA's `iauAb`; the observer moves with Earth and with the turning ground)
+    and refraction: Saemundsson's formula, the model Horizons uses, held at its −1° value
+    below −1° (29.0′ at the true horizon, 34.4′ for a body seen on it), scaled by the air's
+    density at the eye (8.3 km scale height), so it fades as the view climbs into space.
+    Light bent by the Sun's gravity is left out: 1.75″ at its limb, under 0.05″ beyond 10°.
+  - Written over `scale.displayPos` after the scale model each frame, for every body but
+    the ground, so labels, points, picking, the glare, look-at, the readouts and the comets
+    follow; lighting and shadows still use true positions. A look chosen between frames
+    goes through `seenPos` (on entering the sky the positions are still geometric).
+  - In the shaders each body's box stands at its apparent place, and each pixel's ray is
+    un-refracted (two Newton steps) to meet the body at its airless place, so a low Sun or
+    Moon is flattened as it is seen; the rings likewise. Stars are aberrated and refracted
+    in the vertex stage. The GPU's arcsine is too coarse for a test at sub-pixel level, so
+    a polynomial (Cephes' asinf) stands in, twinned by `core/math/asin32.ts`.
+  - Measured against JPL Horizons' observer tables (`tests/accuracy/topocentric.test.ts`:
+    17 tables, 3,262 rows from astronomy-engine's test suite, refracted and airless, rows
+    above −1°): the Moon over two days of 2018 from 29° N, 15° N and 30° S and the Sun over
+    the 2019 equinox within 0.85″ and 0.81″ (tolerance 1.3″); the tables over 1900–2099
+    within the B-tier ephemeris's own error (Sun 4.3″, Moon 4.8″, Mars 8.9″, Saturn
+    20.4″, …); refraction's lift alone within 0.22″ of Horizons' from −1° to 10°.
+    Against astronomy-engine's apparent places (9 bodies × 3 instants in Paris, with and
+    without air): 0.01″ in altitude, 0.17″ in azimuth. The float32 refraction and its
+    inverse against float64: 0.021″ and 0.025″.
+  - Future dates: past the Earth rotation it knows, Horizons takes UT1 = UTC, while the app
+    predicts ΔT's growth; at one clock time the Earth's turning then differs by 36″ by
+    2037 and 420″ by 2095. The test compares those rows at Horizons' UT1; the app keeps
+    its prediction.
+  - e2e (`tests/e2e/sky.spec.ts`, now 5 tests): the view aims at the Sun's and Saturn's
+    apparent places, within 7″ of astronomy-engine's (Saturn's test allowed 36″ while the
+    geometric place was drawn). New: Paris, 11 December 2026 at 15:45:10 UTC, eight minutes
+    before sunset, the Sun 0.300° up without air and 0.742° with it, drawn within 0.5 px
+    of astronomy-engine's apparent place at 250 px per degree, its limbs on the predicted
+    rows within 1 px (0.06 px at the top, 0.25 px at the bottom, the width to 0.08 px):
+    13 % flatter than wide.
+  - Reviewed in screenshots with everything drawn (that sunset at 24° and 2.5°, the
+    waning Moon rising on 29 December, its lit limb towards the Sun below the northern
+    horizon). Found: a night sky under-exposed when the Moon is in view (5 stars in 70°).
+    Not this step's doing: the frame drawn with the shaders' optics switched off shows the
+    same 5 stars at the same exposure; it is the metering (ROADMAP.md, known issues), for
+    Earth's sky to fix.
 - **Provenance corrected.** The twilight table in astronomy-engine's test suite does not
   state its source; against DE440 its times are truncated to the minute and one is a minute
   late. It now seeds the DE440 twilight times only. The 2018 opposition list (geometric
@@ -463,10 +509,9 @@ mode (refraction, apparent places, constellations, Earth's sky) and shareable UR
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Sky mode, the rest: refraction and apparent places (light time, aberration) with a
-   Horizons accuracy test; the alt-az grid, compass points and constellations
-   (d3-celestial, BSD-3); Earth's sky with ozone and multiple scattering from lookup tables,
-   which should also make the ground view cheap to draw.
+1. Sky mode, the rest: the alt-az grid, compass points and constellations (d3-celestial,
+   BSD-3); Earth's sky with ozone and multiple scattering from lookup tables, which should
+   also make the ground view cheap to draw.
 2. Shareable URLs for the full view state, favourites, curated moments.
 
 ## Environment notes

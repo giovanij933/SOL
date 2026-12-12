@@ -3,20 +3,33 @@
  *
  * Checked against independent computations: where the eye stands, from Earth's rotation as
  * the world reports it (geodetic latitude, longitude and height on the IAU ellipsoid the app
- * draws); where the Sun and Saturn are, from astronomy-engine (topocentric and airless: the
- * sky view does not refract yet). The frame's own math is checked to 0.1″ in
- * src/sim/sky.test.ts; here it is the whole app: URL, clock, world, view, projection,
- * readout and controls.
+ * draws); where the Sun and Saturn appear, from astronomy-engine (topocentric, with light
+ * time, aberration and refraction in the mode JPL Horizons uses); how the air lifts and
+ * flattens the low Sun, from astronomy-engine's airless place and our refraction formula,
+ * against the pixels. The frame's own math is checked to 0.1″ in src/sim/sky.test.ts, the
+ * apparent places to 1″ in src/sim/apparent.test.ts and against Horizons in
+ * tests/accuracy/topocentric.test.ts; here it is the whole app: URL, clock, world, view,
+ * projection, shaders, readout and controls.
  *
  * For the guessed Paris (48.853° N, 2.349° E) at 12:00 UTC on 11 December 2026,
- * astronomy-engine puts the Sun 18.035° up at azimuth 183.905° (a quarter of an hour past
- * noon); at 19:00 UTC, Saturn 41.955° up at 179.425°, with the Moon, Venus, Mars and
- * Jupiter below the horizon.
+ * astronomy-engine puts the Sun 18.035° up at azimuth 183.905° without air (18.084° with
+ * it); at 19:00 UTC, Saturn 41.955° up at 179.425° (41.974° with the air), with the Moon,
+ * Venus, Mars and Jupiter below the horizon.
  */
 
 import * as Astronomy from 'astronomy-engine';
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoProblems, openApp, waitFrames } from './helpers';
+import { refractionRad } from '@/core/frames/apparent';
+import { AU_KM } from '@/core/units/constants';
+import { SUN_CENTRE_LUMINANCE } from '@/sim/exposure';
+import {
+  clearScreen,
+  decode,
+  expectNoProblems,
+  hideInterface,
+  openApp,
+  waitFrames,
+} from './helpers';
 
 const NOON = 't=2026-12-11T12:00:00Z';
 const EVENING = 't=2026-12-11T19:00:00Z';
@@ -47,13 +60,17 @@ async function geometryOnly(page: Page): Promise<void> {
 
 const DEG = Math.PI / 180;
 
-/** Topocentric, airless altitude and azimuth from astronomy-engine. */
-function expected(body: Astronomy.Body, iso: string) {
-  const observer = new Astronomy.Observer(PARIS.latDeg, PARIS.lonDeg, 0);
+/**
+ * Where astronomy-engine sees a body from the place: topocentric, with light time and
+ * aberration, refracted as JPL Horizons refracts (its 'jplhor' mode, which holds the lift
+ * below −1° as ours does), or airless.
+ */
+function expected(body: Astronomy.Body, iso: string, air = true) {
+  const observer = new Astronomy.Observer(PARIS.latDeg, PARIS.lonDeg, 1.7);
   const time = Astronomy.MakeTime(new Date(iso));
-  const eq = Astronomy.Equator(body, time, observer, true, false);
-  const h = Astronomy.Horizon(time, observer, eq.ra, eq.dec);
-  return { azDeg: h.azimuth, altDeg: h.altitude };
+  const eq = Astronomy.Equator(body, time, observer, true, true);
+  const h = Astronomy.Horizon(time, observer, eq.ra, eq.dec, air ? 'jplhor' : undefined);
+  return { azDeg: h.azimuth, altDeg: h.altitude, distAu: eq.dist };
 }
 
 /** Geodetic latitude, longitude (degrees) and height (km) of an Earth-fixed point. */
@@ -141,10 +158,10 @@ test('stands at the place, true to scale, looking at the Sun', async ({ page }) 
   expect(Math.abs(s.place.heightKm - 0.0017)).toBeLessThan(1e-6);
   expect(s.magnified).toEqual({ earth: 1, jupiter: 1 });
 
-  // It starts looking at the Sun, which is where astronomy-engine puts it (to 7″: the two
-  // agree to about 1″, the rest is margin) and in the middle of the screen. The look was
-  // set at start-up, at 12:00:00; the Sun has since moved by 14″ a second (0.05 px), so
-  // the screen allows 1 px.
+  // It starts looking at the Sun, where it appears (lifted 3′ by the air), which is where
+  // astronomy-engine puts it (to 7″: the two agree to about 1″, the rest is margin) and in
+  // the middle of the screen. The look was set at start-up, at 12:00:00; the Sun has since
+  // moved by 14″ a second (0.05 px), so the screen allows 1 px.
   await page.evaluate(() => window.__orrery!.clock.pause());
   const sun = expected(Astronomy.Body.Sun, '2026-12-11T12:00:00Z');
   expect(Math.abs(s.look.azDeg - sun.azDeg)).toBeLessThan(0.002);
@@ -192,14 +209,14 @@ test('turns to a body chosen from the ground; only what is up is labelled', asyn
   await page.getByTestId('today-planet-saturn').click();
   await expect.poll(async () => (await where(page)).focus).toBe('saturn');
   const saturn = expected(Astronomy.Body.Saturn, (await where(page)).at);
-  // To 36″: the view aims at Saturn's geometric place; light time (and aberration, both
-  // still to come) move it by about 10″.
+  // To 7″: the view aims at where Saturn appears, lifted 1.1′ by the air; astronomy-engine
+  // agrees to 1″ (src/sim/apparent.test.ts).
   await expect
     .poll(async () => {
       const { look } = await where(page);
       return Math.max(Math.abs(look.azDeg - saturn.azDeg), Math.abs(look.altDeg - saturn.altDeg));
     })
-    .toBeLessThan(0.01);
+    .toBeLessThan(0.002);
   const s = await where(page);
   expect(s).toMatchObject({ mode: 'sky', inSky: true, altitudeKm: 0.0017 });
   await expect(page.getByRole('tab', { name: 'Saturn' })).toBeVisible();
@@ -285,5 +302,111 @@ test('dragging moves the sky with the pointer; the wheel zooms; Home resets', as
   await expect
     .poll(async () => rounded((await where(page)).look))
     .toEqual({ azDeg: 180, altDeg: 30, fovDeg: 70 });
+  expectNoProblems(app);
+});
+
+/**
+ * Where a profile across the Sun's disk (linear light) enters and leaves it, in pixels: the
+ * pixel straddling each limb holds light in proportion to how much of it the disk covers,
+ * judged against its inner neighbour (limb darkening makes that about 0.15 px short).
+ */
+function extent(p: number[]): { start: number; end: number } {
+  const peak = Math.max(...p);
+  const lit = p.map((v) => v > 0.02 * peak);
+  const i = lit.indexOf(true);
+  const j = lit.lastIndexOf(true);
+  const cover = (edge: number, inner: number) => Math.min(Math.max(p[edge]! / p[inner]!, 0), 1);
+  return { start: i + 1 - cover(i, i + 1), end: j + cover(j, j - 1) };
+}
+
+const linear = (v: number) => {
+  const c = v / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+
+test('the air lifts the low Sun and flattens its disk', async ({ page }) => {
+  // Paris, 11 December 2026, 15:45:10 UTC, eight minutes before sunset: the Sun's centre
+  // 0.300° up without air (astronomy-engine), 0.742° with it. Its upper limb is lifted
+  // 0.41°, its lower 0.48°: the disk is drawn 13 % flatter than it is wide.
+  const LOW = '2026-12-11T15:45:10Z';
+  const app = await openApp(page, `?gl=1&mode=sky&t=${LOW}`);
+  await clearScreen(page, { stars: false });
+  await hideInterface(page);
+  await page.evaluate(
+    ({ iso, exposure }) => {
+      const a = window.__orrery!;
+      a.clock.pause();
+      // Back to the instant exactly: loading took real seconds, the Sun 7″ a second.
+      a.jumpTo(a.clock.instant.plusSeconds((Date.parse(iso) - a.clock.instant.toUnixMs()) / 1000));
+      // The Sun and the dark ground only: no sky light, no glare; light held, linear.
+      a.scene!.atmospheres.group.visible = false;
+      a.scene!.glare.enabled = false;
+      a.engine!.hdr.fixedExposure = exposure;
+      a.engine!.hdr.dither = false;
+      a.engine!.toneMapped = false;
+    },
+    // The disk's centre at about half the display's white.
+    { iso: LOW, exposure: 0.5 / SUN_CENTRE_LUMINANCE },
+  );
+  const seen = expected(Astronomy.Body.Sun, LOW);
+  const airless = expected(Astronomy.Body.Sun, LOW, false);
+  expect(Math.abs(airless.altDeg - 0.3)).toBeLessThan(1e-3);
+  // Through a 2° field the Sun spans 135 px. Look exactly where astronomy-engine sees it.
+  const FOV = 2;
+  await page.evaluate((look) => window.__orrery!.sky.setLook(look), {
+    azDeg: seen.azDeg,
+    altDeg: seen.altDeg,
+    fovDeg: FOV,
+  });
+  await waitFrames(page, 3);
+  const app2 = await page.evaluate(() => {
+    const a = window.__orrery!;
+    const sun = a.world.get('sun');
+    return {
+      k: a.apparent.k,
+      active: a.apparent.active,
+      at: a.scene!.labels.projected[sun.index]!,
+    };
+  });
+  expect(app2).toMatchObject({ active: true, k: 1 });
+  // Where the app puts the Sun is where astronomy-engine sees it, to 0.5 px (7″).
+  expect(Math.abs(app2.at.x - W / 2)).toBeLessThan(0.5);
+  expect(Math.abs(app2.at.y - H / 2)).toBeLessThan(0.5);
+
+  const png = await page.screenshot();
+  await test.info().attach('the low Sun', { body: png, contentType: 'image/png' });
+  const img = await decode(page, png, { x: 0, y: 0, w: W, h: H });
+  const v = (x: number, y: number) => linear(img.value[y * W + x]!);
+  // Down the middle (the brightest of the four columns about it) and across the centre row.
+  const column = Array.from({ length: H }, (_, y) =>
+    Math.max(v(W / 2 - 2, y), v(W / 2 - 1, y), v(W / 2, y), v(W / 2 + 1, y)),
+  );
+  const row = Array.from({ length: W }, (_, x) => Math.max(v(x, H / 2 - 1), v(x, H / 2)));
+  const vertical = extent(column);
+  const across = extent(row);
+
+  // The prediction: each limb's true altitude lifted by our refraction (the formula is
+  // checked against Horizons' in tests/accuracy), projected about the look.
+  const rho = Math.asin(695_700 / (seen.distAu * AU_KM)) / DEG;
+  const lifted = (h: number) => h + refractionRad(h * DEG, 1) / DEG;
+  const f = H / 2 / Math.tan((FOV / 2) * DEG);
+  const rowOf = (altDeg: number) => H / 2 - Math.tan((altDeg - seen.altDeg) * DEG) * f;
+  const top = rowOf(lifted(airless.altDeg + rho));
+  const bottom = rowOf(lifted(airless.altDeg - rho));
+  const halfWidth = Math.tan(rho * DEG) * f;
+  test.info().annotations.push({
+    type: 'measured',
+    description:
+      `top ${vertical.start.toFixed(2)} (predicted ${top.toFixed(2)}), ` +
+      `bottom ${vertical.end.toFixed(2)} (${bottom.toFixed(2)}), ` +
+      `width ${(across.end - across.start).toFixed(2)} (${(2 * halfWidth).toFixed(2)})`,
+  });
+  expect(Math.abs(vertical.start - top)).toBeLessThan(1);
+  expect(Math.abs(vertical.end - bottom)).toBeLessThan(1);
+  expect(Math.abs(across.end - across.start - 2 * halfWidth)).toBeLessThan(1.5);
+  // Flattened: 13 % shorter than wide (unrefracted it would be round, 18 px taller).
+  const flat = (vertical.end - vertical.start) / (across.end - across.start);
+  expect(flat).toBeGreaterThan(0.85);
+  expect(flat).toBeLessThan(0.89);
   expectNoProblems(app);
 });

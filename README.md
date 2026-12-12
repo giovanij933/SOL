@@ -9,8 +9,9 @@ on the present moment and shows where everything is, to stated and tested tolera
 > renderer and the explorer work, with physical light, Earth's sky, Saturn's rings, eclipse
 > shadows, the belts and comets' tails. For daily use there is now an almanac tested
 > against the US Naval Observatory and NASA, your place and time zone, a Today panel, and a
-> first sky view from the ground. Next come refraction, constellations and a bluer sky
-> there, then shareable links and curated moments, then offline install. See
+> sky view from the ground that shows everything where you would see it, through the air.
+> Next come constellations and a bluer sky there, then shareable links and curated
+> moments, then offline install. See
 > [ROADMAP.md](ROADMAP.md).
 
 ## What it does today
@@ -84,10 +85,12 @@ on the present moment and shows where everything is, to stated and tested tolera
   as it is at the simulated moment. From space the view flies down to you and turns up to
   the sky; G climbs back. Drag to look around, zoom from 120° to half a degree; choosing a
   body turns to it, and the readout gives its altitude and azimuth. Only what is above the
-  horizon and bright enough to see is labelled. A test checks the Sun there against
-  astronomy-engine: within 7″ (they agree to about 1″). Not yet: refraction, light time
-  and aberration, constellations, and the blue of the sky (the colours are still single
-  scattering without ozone).
+  horizon and bright enough to see is labelled. Everything is where you would see it: the
+  light's travel time, the eye's motion and the air's refraction are applied, so the
+  setting Sun is lifted half a degree and drawn flattened. Altitudes and azimuths agree
+  with JPL Horizons' to under 1″ for the Moon and Sun (2018–2019) and within the
+  ephemeris's own error over 1900–2099. Not yet: constellations, and the blue of the sky
+  (the colours are still single scattering without ozone).
 - **Runs on WebGPU or WebGL 2**, and recovers by itself if the graphics driver resets.
 
 |                                                                    |                                                               |

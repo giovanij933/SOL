@@ -76,6 +76,7 @@ import { createEclipseUniforms, type EclipseUniforms, sunLeft } from './eclipseO
 import { equirectUv, sampleEquirect } from './equirect';
 import { expose } from './hdr';
 import { muClamp, ringTau } from './ringOptics';
+import type { SkyOptics } from './skyOptics';
 
 type V3 = Node<'vec3'>;
 
@@ -159,6 +160,8 @@ export interface BodyMaterialUniforms {
   readonly ambient: { value: number };
   /** City lights' share, by the camera's altitude (`nightLightsGain`). */
   readonly nightGain: { value: number };
+  /** 1 where the sky view's air bends the rays (every body but the ground), else 0. */
+  readonly refracts: { value: number };
   /** Ring strip radii (displayed km), for the rings' shadow; unused without rings. */
   readonly ringInner: { value: number };
   readonly ringOuter: { value: number };
@@ -202,6 +205,8 @@ export interface BodyMaterialOptions {
   readonly ocean?: boolean;
   /** A cloud deck shadows the surface. */
   readonly clouds?: boolean;
+  /** The sky view's refraction: rays are un-refracted where `refracts` is 1. */
+  readonly optics?: SkyOptics;
 }
 
 const WHITE = /* @__PURE__ */ (() => {
@@ -258,6 +263,7 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
     emissionScale: uniform(1),
     ambient: uniform(AMBIENT_IRRADIANCE),
     nightGain: uniform(1),
+    refracts: uniform(1),
     ringInner: uniform(1),
     ringOuter: uniform(2),
     oceanSlopeVariance: uniform(0.04),
@@ -278,8 +284,12 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
   material.alphaToCoverage = true;
   material.transparent = false;
 
-  // Shared ray setup, evaluated once per fragment (TSL de-duplicates the node graph).
-  const dView = normalize(positionView);
+  // Shared ray setup, evaluated once per fragment (TSL de-duplicates the node graph). In
+  // the sky view the ray is un-refracted first: the box sits where the body appears, the
+  // ray meets it where it is (render/skyOptics.ts).
+  const dView = opts.optics
+    ? opts.optics.unrefractedRay(normalize(positionView), u.refracts)
+    : normalize(positionView);
   const dBody = u.viewToBody.mul(dView);
   const dd = dBody.mul(u.invRadii);
   const a = dot(dd, dd);

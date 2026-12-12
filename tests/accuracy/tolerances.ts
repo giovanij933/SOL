@@ -191,6 +191,43 @@ export const TOL = {
      */
     magnitude: 1.5e-3,
   },
+  topocentric: {
+    /**
+     * Azimuth and altitude from the ground (core/frames/apparent.ts: light time, aberration,
+     * refraction, on the app's ephemeris) vs JPL Horizons observer tables, refracted and
+     * airless, rows with the body above −1°. Dense two-day tables of the Moon (three sites,
+     * 2018) and the Sun (2019 equinox at 0°, 0°), where the Earth's turning is measured and
+     * the B tier's Moon and Sun are within about an arcsecond: the pipeline's own error.
+     * Measured 0.85″ (Moon at 29° N) and 0.81″ (Sun). Tolerance = 1.5 × measured.
+     */
+    denseArcsec: 1.3,
+    /**
+     * Tables every 11 months over 1900–2099 (every 3 months over 1960–2019 for Neptune and
+     * Pluto), rows past our measured ΔT compared at Horizons' UT1 (see the test). Dominated
+     * by the B tier's error in direction (TOL.ephemeris.baseline), and before 1962 by the
+     * two ΔT models (0.5″ per second of ΔT for the Moon). Measured: Sun 4.3 · Moon 4.8 ·
+     * Mercury 7.8 · Venus 13.9 · Mars 8.9 · Jupiter 13.5 · Saturn 20.4 · Uranus 18.5 ·
+     * Neptune 20.6 · Pluto 3.3. Tolerance = 1.5 × measured, as for the B tier.
+     */
+    arcsec: {
+      sun: 6.5,
+      moon: 7.5,
+      mercury: 12,
+      venus: 21,
+      mars: 13.5,
+      jupiter: 20,
+      saturn: 31,
+      uranus: 28,
+      neptune: 31,
+      pluto: 5,
+    },
+    /**
+     * Refraction's lift of the Sun from −1° to 10° (refracted minus airless altitude), ours
+     * vs Horizons': the same formula, so only Horizons' rounding of altitudes to 0.0001°
+     * remains (0.72″ for a difference of two). Measured 0.22″.
+     */
+    liftArcsec: 0.8,
+  },
   events: {
     // ── Against JPL DE440, reduced by Skyfield (tests/fixtures/events/de440.json) ──
     // The B tier (astronomy-engine) is up to 3.2″ (Moon) and 2.0″ (Sun) off DE440 in direction

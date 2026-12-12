@@ -24,13 +24,21 @@ versions follow [Semantic Versioning](https://semver.org/).
     ones as you zoom in. The readout gives where the view points, its field, and the chosen
     body's altitude and azimuth; with no body chosen the panel shows the Today tab.
   - The eye stands on Earth as drawn (the IAU ellipsoid, turned by IAU 2006/2000B
-    precession–nutation and the Earth rotation angle). Altitudes and azimuths agree with
-    astronomy-engine's to 0.1″ in the frame tests; in the app, the Sun's to about 1″.
+    precession–nutation and the Earth rotation angle). Its horizon frame agrees with
+    astronomy-engine's to 0.1″.
   - City lights fade as the view descends below 50 km: from orbit they are a city's glow
     averaged over kilometres, which from the ground would light the whole land.
-  - Not yet: refraction, light time and aberration; compass points and constellations; and
-    the sky's colours, still single scattering without ozone, so the sky above twilight is
-    grey-green instead of deep blue.
+  - Everything is shown where you would see it, not where it is: each body as it was when
+    its light left it, tilted by the eye's motion (Earth's orbit and turning, up to 21″),
+    and lifted by the air, half a degree at the horizon, where the setting Sun and Moon are
+    drawn flattened by it (the Sun by 16 % as its lower edge touches the horizon). The
+    stars are aberrated and refracted too. Refraction is the formula JPL Horizons uses and
+    fades as the view climbs into thinner air. Altitudes and azimuths agree with Horizons'
+    to under 1″ for the Moon and Sun in 2018–2019, and within the ephemeris's own error
+    (about 20″ for Saturn, Uranus and Neptune) over 1900–2099; with astronomy-engine's to
+    1″.
+  - Not yet: compass points and constellations; and the sky's colours, still single
+    scattering without ozone, so the sky above twilight is grey-green instead of deep blue.
 
 - **Today, where you are** (the Today tab of the right-hand panel, or T). For the place
   and the simulated day:
