@@ -50,12 +50,13 @@ Exit: USNO rise/set/phase tests within ±1 min; the 2024-04-08 eclipse path test
   Meteor showers need a source whose radiants, dates and rates can be checked; without
   one they are cut.
 - Sky mode: the camera at your place, apparent places (light time, aberration,
-  refraction, with the low Sun flattened), the alt-az grid, compass points and the
-  constellations are done (PROGRESS.md). Still to come: metering the night sky as a
-  dark-adapted eye would (see Known issues); time-lapse. Its twilight needs ozone
-  absorption and multiple scattering in Earth's sky (ADR-0009): with neither, the sky
-  above the sunset glow is olive-grey where a real one is blue, and too dark; the day sky
-  is too pale around the Sun.
+  refraction, with the low Sun flattened), the alt-az grid, compass points, the
+  constellations and the night's metering (the Moon apart from the sky) are done
+  (PROGRESS.md). Still to come: time-lapse; the night sky's own light (airglow, and
+  moonlight in the air, which should thin the stars on a moonlit night). Its twilight
+  needs ozone absorption and multiple scattering in Earth's sky (ADR-0009): with neither,
+  the sky above the sunset glow is olive-grey where a real one is blue, and too dark; the
+  day sky is too pale around the Sun.
 - Location from geolocation, an offline city list, or by hand; time zones: done
   (`src/core/place/`, PROGRESS.md).
 - Shareable URLs for the full view state; favourites; curated moments (2024 eclipse,
@@ -154,12 +155,10 @@ Exit: P-tier tests within 1 m of DE440.
   (sky mode's next steps) should make it cheap.
 - **The ground in the sky view is one flat colour**, the satellite map's pixel under the
   place (about 5 km across): no terrain, no landscape.
-- **Night skies from the ground can be under-exposed.** The exposure keys on the largest
-  lit object in view, and from the ground the faintly lit sky is one object filling the
-  view, keyed on its brightest blocks. With a low gibbous Moon in a 70° view (Paris,
-  29 December 2026, 23:24 UTC) the exposure sits 325× below the dark-sky value and 5 stars
-  show where the eye would see hundreds (109 at 30× the exposure). Metering the night sky
-  as a dark-adapted eye would belongs with Earth's sky (sky mode's last step).
+- **A moonlit night from the ground shows as many stars as a moonless one.** The air
+  scatters no moonlight yet, and has no airglow: the night sky's only light is the stars'
+  (ADR-0010). The Moon itself no longer sets the night's exposure (it is metered apart),
+  and burns out white until it is some 40 px across, as in a photograph of the night sky.
 
 ## Later (out of scope for v1)
 

@@ -4,6 +4,7 @@ import {
   adapt,
   ADAPT_BRIGHTER_S,
   COVERAGE_FULL,
+  COVERAGE_MIN,
   darkExposure,
   KEY_VALUE,
   largestObject,
@@ -204,6 +205,92 @@ describe('metering', () => {
     expect(dusk).toBeLessThan(8);
     expect(levels(pointStyle(-1.46, dusk).gain), 'Sirius at dusk').toBeGreaterThan(5);
     expect(levels(pointStyle(3.5, dusk).gain), 'a 3.5-magnitude star at dusk').toBeLessThan(1);
+  });
+
+  describe('from the ground: disks metered apart', () => {
+    // A moonless night sky, one object over the whole frame (sim/exposure.ts), and the Moon:
+    // gibbous, its lit face at 0.1, its earthshine side 10 stops down.
+    const NIGHT = 1e-9;
+    const MOON = 0.1;
+    /** A Moon `radius` blocks across, centred at block (64, 32), as the GPU would meter it. */
+    function moon(
+      radius: number,
+      crescent = false,
+    ): { luminance: Float64Array; share: Float64Array } {
+      const luminance = new Float64Array(N);
+      const share = new Float64Array(N);
+      for (let y = 0; y < 64; y++)
+        for (let x = 0; x < W; x++) {
+          // 4 × 4 taps per block, as postprocess.ts takes them.
+          let on = 0;
+          let lit = 0;
+          for (let j = 0; j < 4; j++)
+            for (let i = 0; i < 4; i++) {
+              const dx = x + (i + 0.5) / 4 - 64;
+              const dy = y + (j + 0.5) / 4 - 32;
+              if (dx * dx + dy * dy > radius * radius) continue;
+              on++;
+              if (!crescent || dx > 0.6 * radius) lit++;
+            }
+          if (!on) continue;
+          share[y * W + x] = on / 16;
+          luminance[y * W + x] = (lit * MOON + ((on - lit) * MOON) / 1024) / on;
+        }
+      return { luminance, share };
+    }
+    const sky = frame(1, NIGHT);
+
+    it('a small Moon leaves the night exposed for the stars', () => {
+      // 0.3 blocks: the Moon in a 70° view.
+      const m = meter(sky, W, 0, E_DARK, moon(0.3));
+      expect(m.diskCoverage).toBeGreaterThan(0);
+      expect(m.diskCoverage).toBeLessThan(COVERAGE_MIN);
+      expect(m.diskKey).toBeCloseTo(MOON, 9);
+      expect(m.target).toBe(E_DARK);
+      // Metered with the sky instead, the Moon's blocks would be its bright part: the
+      // exposure falls by more than 10 magnitudes and no star is left.
+      const merged = Float64Array.from(sky);
+      const { luminance, share } = moon(0.3);
+      for (let i = 0; i < N; i++) merged[i] = merged[i]! + share[i]! * luminance[i]!;
+      const night = meter(merged, W, 0, E_DARK).target;
+      expect(pointMagnitudeShift(night, E_DARK)).toBeGreaterThan(10);
+    });
+
+    it('keys on the Moon once it fills the view, on its lit part', () => {
+      // 20 blocks across: 3.8 % of the frame.
+      const m = meter(sky, W, 0, E_DARK, moon(10));
+      expect(m.diskCoverage).toBeGreaterThan(COVERAGE_FULL);
+      expect(m.target).toBeCloseTo(KEY_VALUE / MOON, 9);
+      // A crescent: its earthshine side, 10 stops down, is left out, its antialiased edge in.
+      const c = meter(sky, W, 0, E_DARK, moon(10, true));
+      expect(c.diskKey).toBeLessThan(MOON);
+      expect(c.diskKey).toBeGreaterThan(MOON / 4);
+    });
+
+    it('blends in between, monotonically', () => {
+      let last = Infinity;
+      for (const r of [1, 1.5, 2, 2.5, 3, 3.5, 4]) {
+        const t = meter(sky, W, 0, E_DARK, moon(r)).target;
+        expect(t).toBeLessThanOrEqual(last * (1 + 1e-12));
+        last = t;
+      }
+      expect(last).toBeCloseTo(KEY_VALUE / MOON, 6);
+    });
+
+    it('leaves a daylight sky alone, and the Sun wins over it', () => {
+      const day = frame(1, 0.05);
+      expect(meter(day, W, 0, E_DARK, moon(0.3)).target).toBeCloseTo(KEY_VALUE / 0.05, 9);
+      const t = meter(day, W, SUN_COVERAGE_FULL, E_DARK, moon(10)).target;
+      expect(t).toBeCloseTo(SUN_KEY_VALUE / SUN_DISK_LUMINANCE, 9);
+    });
+
+    it('ignores disks with nothing lit on them', () => {
+      const dark = moon(10);
+      dark.luminance.fill(0);
+      const m = meter(sky, W, 0, E_DARK, dark);
+      expect(m.diskKey).toBe(0);
+      expect(m.target).toBe(meter(sky, W, 0, E_DARK).target);
+    });
   });
 
   it('Neptune at 30 au is exposed like Earth at 1 au', () => {

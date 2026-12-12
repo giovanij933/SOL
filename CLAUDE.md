@@ -85,7 +85,10 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   references, so `tsc --noEmit -p .` checks nothing and reports success.
 - Physical shaders write relative luminance through `expose()` (render/hdr.ts); overlays
   write display values, use `overlayBlending` and output `overlayAlpha(mask)` as their
-  alpha so the meter ignores them, fringes included (ADR-0010). The scene pass's alpha is
+  alpha so the meter ignores them, fringes included (ADR-0010). three.js clamps a node
+  material's output at zero: a negative value meant for the target (the cleared mask's
+  −1024) must be set as the material's `outputNode`, as `overlayBlending` does; an overlay
+  that sets its own `outputNode` must keep that alpha. The scene pass's alpha is
   the meter's mask, not coverage. Anything that must not move the exposure and lies over
   the whole frame (the Sun's glare) goes in the output pass (`HdrOutput.setOverlay`),
   after metering, not into the scene.

@@ -37,7 +37,7 @@ import { SkyOptics } from './skyOptics';
 import { SkyTextLayer, type SkyTextProjector } from './skyText';
 import { decodeStars, StarLayer, type StarRecord } from './stars';
 import { GlareLayer } from './glare';
-import { MAX_MAGNIFIED, type MagnifiedDisk } from './postprocess';
+import { MAX_DISKS, type MeterDisk } from './postprocess';
 import { TextureStore } from './textures';
 
 /** What the sky view needs from the scene; null in space. */
@@ -85,6 +85,12 @@ export interface SceneDeps {
 const NEAR_MIN_KM = 1e-6;
 /** Bodies magnified more than this are weighed down by the meter (postprocess.ts). */
 const METER_MAGNIFIED_MIN = 1.1;
+/**
+ * From the ground, bodies whose disk is at least this many CSS px in radius are metered
+ * apart. Smaller, a body is drawn as its point sprite, which marks its pixels non-physical
+ * already: listed, it would only add its margin to the disks' coverage.
+ */
+const SKY_METER_DISK_MIN_PX = 1;
 
 export class SceneRenderer {
   readonly bodies: BodyLayer;
@@ -115,7 +121,7 @@ export class SceneRenderer {
   private beltsRequested = false;
   private readonly sunView = new Vector3();
   private readonly inverseView = new Quaternion();
-  private readonly magnifiedDirs = Array.from({ length: MAX_MAGNIFIED }, () => new Vector3());
+  private readonly diskDirs = Array.from({ length: MAX_DISKS }, () => new Vector3());
 
   private constructor(
     private readonly d: SceneDeps,
@@ -306,7 +312,7 @@ export class SceneRenderer {
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     this.placeSun(pose);
-    this.placeMagnified(pose, focusId);
+    this.placeDisks(pose, focusId, sky);
     engine.render();
   }
 
@@ -397,10 +403,13 @@ export class SceneRenderer {
   }
 
   /**
-   * Bodies drawn magnified (readable scale), other than the one in focus, for the meter: in
-   * view, and not wholly behind a nearer body. The largest first.
+   * Bodies' disks the meter treats apart from the frame (postprocess.ts), in view and not
+   * wholly behind a nearer body, the largest first. In space: bodies drawn magnified
+   * (readable scale), other than the one in focus, weighed down by 1/S². From the ground:
+   * every body above the horizon but the Sun (metered on its own already) and the ground,
+   * the focus included, drawn as a disk a pixel or more across, metered apart.
    */
-  private placeMagnified(pose: CameraPose, focusId: string): void {
+  private placeDisks(pose: CameraPose, focusId: string, sky: SkyContext | null): void {
     const { engine, world, scale } = this.d;
     const disp = scale.displayPos;
     const c = pose.position;
@@ -420,8 +429,17 @@ export class SceneRenderer {
     const half = Math.hypot(1, engine.camera.aspect) * Math.tan(pose.fovY / 2);
     const candidates = seen.filter(({ i, u, a }) => {
       const b = world.bodies[i]!;
-      if (b.id === focusId || b.body.kind === 'star') return false;
-      if (!(scale.radiusScale[i]! > METER_MAGNIFIED_MIN)) return false;
+      if (b.body.kind === 'star') return false;
+      if (sky) {
+        if (b.id === sky.groundId || !(this.points.diskPx[i]! >= SKY_METER_DISK_MIN_PX)) {
+          return false;
+        }
+        // Wholly below the horizon: the ground hides it.
+        const z = sky.zenith;
+        if (u[0] * z[0] + u[1] * z[1] + u[2] * z[2] < -Math.sin(a)) return false;
+      } else if (b.id === focusId || !(scale.radiusScale[i]! > METER_MAGNIFIED_MIN)) {
+        return false;
+      }
       // In front of the camera and near enough the view (a cone about the frame's corners).
       const ahead = u[0] * f[0] + u[1] * f[1] + u[2] * f[2];
       return ahead > 0 && Math.acos(Math.min(ahead, 1)) < Math.atan(half) + a;
@@ -431,13 +449,14 @@ export class SceneRenderer {
     const shown = candidates
       .filter((m) => !seen.some((o) => o.dist < m.dist && angle(m.u, o.u) + m.a < o.a))
       .sort((p, q) => q.a - p.a)
-      .slice(0, MAX_MAGNIFIED);
+      .slice(0, MAX_DISKS);
     this.inverseView.copy(engine.camera.quaternion).invert();
-    const disks: MagnifiedDisk[] = shown.map((m, k) => {
-      const dir = icrfToRender(m.u, this.magnifiedDirs[k]!).applyQuaternion(this.inverseView);
-      return { dir, angularRadius: m.a, weight: 1 / scale.radiusScale[m.i]! ** 2 };
+    const disks: MeterDisk[] = shown.map((m, k) => {
+      const dir = icrfToRender(m.u, this.diskDirs[k]!).applyQuaternion(this.inverseView);
+      const weight = sky ? 'apart' : 1 / scale.radiusScale[m.i]! ** 2;
+      return { dir, angularRadius: m.a, weight };
     });
-    engine.hdr.setMagnified(disks);
+    engine.hdr.setDisks(disks);
   }
 
   /** The Sun's displayed disk in view space, for the meter (postprocess.ts). */

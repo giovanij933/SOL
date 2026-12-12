@@ -70,7 +70,9 @@ with unit tests. The GPU side is in `render/postprocess.ts` and `render/hdr.ts`.
     - air sets it to 1 (max blending);
     - markers and orbit lines write −1024 under themselves: a pixel they only partly
       cover (the multisampled edges of a line across a planet), and any meter tap that
-      touches it, still reads as non-physical instead of as the planet plus the line;
+      touches it, still reads as non-physical instead of as the planet plus the line.
+      three.js clamps a node material's output at zero, so the value is set as the
+      material's output node, after that clamp (`overlayBlending`);
     - stars leave it as it is.
 - **The output pass.** Adds the Sun's glare (below), then ACES tone mapping, sRGB encoding,
   a fixed triangular dither of ±1 code value (dark gradients band without it), alpha 1.
@@ -88,6 +90,14 @@ with unit tests. The GPU side is in `render/postprocess.ts` and `render/hdr.ts`.
     found by direction too and weigh 1/S², S their magnification: they show true surface
     brightness over S² times their true area. Without this, the inner planets, magnified
     a thousandfold beside the crescent of an outer planet, set the exposure.
+  - From the ground, bodies' disks other than the Sun's (the Moon, the planets), drawn a
+    pixel or more in radius, are found by direction and **metered apart**. The air joins
+    everything in view into one object, and a small Moon's few blocks would be its bright
+    part: the night would be exposed for them and the stars would go out. Apart, the disks
+    count as an object in space does: their key, on their bright part, weighs in by their
+    coverage of the frame, none below a disk about 20 px across, fully from about 40 px (a
+    telescope's view of the Moon). Smaller bodies are drawn as point sprites, which clear
+    the mask under themselves.
   - Otherwise the exposure rests at **E_dark**, the exposure at which point sources are
     physical.
   - The Sun has its own term, by its coverage:
@@ -159,6 +169,11 @@ with unit tests. The GPU side is in `render/postprocess.ts` and `render/hdr.ts`.
     - the meter's Sun cone against float64 geometry, and that no Sun-bright pixel falls
       outside it, on both backends;
     - no stars by day and stars at night, from the ground;
+    - from the ground, the Moon: the night at the dark-sky exposure with a full Moon in a
+      70° and a 30° view and with a Moon rising at the edge of a 70° view; at dusk, the
+      exposure the same to 2 % with the Moon drawn and not; keyed on the Moon in a 1.5°
+      view. And the mask read back over the air: no pixel a line touches reads as even
+      partly physical;
     - the dark-sky exposure in deep space;
     - Neptune against Earth;
     - a planet's disk against its magnitude, to 1.5 % (measured: Mercury −0.04 %, Neptune
@@ -182,6 +197,12 @@ with unit tests. The GPU side is in `render/postprocess.ts` and `render/hdr.ts`.
   - A small Sun in the frame does not move the exposure, so at the dark-sky exposure its
     glare is a few hundred pixels across.
   - No local tone mapping: a night side beside a day side is black, as in a photograph.
+    From the ground the Moon burns out white until it is some 40 px across, as in a
+    photograph of the night sky; between 20 and 40 px the stars dim while it is still
+    white.
+  - The night sky from the ground has no light of its own yet (no airglow, no moonlight
+    in the air): it is the stars' light through the air that the meter sees, and a
+    moonlit night shows as many stars as a moonless one.
   - The Sun-miss diagnostic works only up to E = 30. At higher exposures sunlit planets
     reach the clamp too, and it reports NaN.
   - HDR displays are not targeted.
@@ -213,3 +234,13 @@ with unit tests. The GPU side is in `render/postprocess.ts` and `render/hdr.ts`.
   pass passes alpha 1, because alpha here is the meter's mask, not coverage; otherwise
   every overlay on empty sky turns black.
 - The alpha-fill pass of ADR-0001's notes is gone: the output pass writes alpha 1.
+
+## Revisions
+
+- 2026-12-12: overlays' −1024 had never reached the target. three.js clamps a node
+  material's output at zero, and the lines' and markers' antialiased edges over air or a
+  planet were metered as light, their display value divided by the exposure: as the
+  exposure fell they read brighter (zoomed on the Moon from the ground, the constellation
+  lines set the key). The value is now the material's output node. Also, from the ground,
+  bodies' disks are metered apart (above): a rising Moon had put the night 445× below the
+  dark-sky exposure.

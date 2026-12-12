@@ -4,11 +4,21 @@
  * - stars at night and in deep space, none by day;
  * - Neptune as bright on screen as Earth, although it gets 900 times less sunlight.
  * A planet's disk carries the light its magnitude says, to the percent.
+ * From the ground the Moon is metered apart from the sky: a full Moon high in a 70° view
+ * leaves the night exposed for the stars, a Moon in the twilight leaves the twilight's
+ * exposure as it was, and zoomed in the exposure keys on the Moon. Lines and markers drawn
+ * over the air are never metered as light, their antialiased edges included.
  */
 
+import * as Astronomy from 'astronomy-engine';
 import { expect, test, type Page } from '@playwright/test';
 import { SUN_APPARENT_MAG_V } from '../../src/core/units/constants';
-import { KEY_VALUE, pointMagnitudeShift } from '../../src/sim/exposure';
+import {
+  COVERAGE_FULL,
+  COVERAGE_MIN,
+  KEY_VALUE,
+  pointMagnitudeShift,
+} from '../../src/sim/exposure';
 import { nearFieldFactor } from '../../src/sim/photometry';
 import {
   clearScreen,
@@ -423,6 +433,192 @@ test.describe('photometry', () => {
       expect(Math.abs(ratio - 1), id).toBeLessThan(0.015);
     }
     expect(maps.served, 'the flat maps were drawn').toBeGreaterThan(0);
+    expectNoProblems(app);
+  });
+});
+
+test.describe('from the ground, the Moon', () => {
+  // The sky view draws the air over the whole screen: a small window keeps it affordable.
+  const SKY = { width: 800, height: 500 };
+  test.use({ viewport: SKY, timezoneId: 'Europe/Paris' });
+
+  /** Where astronomy-engine sees the Moon from Paris (the place the app guesses here). */
+  function moonSeen(iso: string) {
+    const observer = new Astronomy.Observer(48.853, 2.349, 1.7);
+    const time = Astronomy.MakeTime(new Date(iso));
+    const eq = Astronomy.Equator(Astronomy.Body.Moon, time, observer, true, true);
+    const h = Astronomy.Horizon(time, observer, eq.ra, eq.dec, 'normal');
+    return { azDeg: h.azimuth, altDeg: h.altitude };
+  }
+
+  async function look(page: Page, at: { azDeg: number; altDeg: number }, fovDeg: number) {
+    await page.evaluate(({ at, fovDeg }) => window.__orrery!.sky.setLook({ ...at, fovDeg }), {
+      at,
+      fovDeg,
+    });
+    return settleExposure(page, 4, 300_000);
+  }
+
+  /**
+   * The meter's mask (the scene target's alpha, render/hdr.ts) in a rectangle of the view
+   * (CSS px from the top left), read back as drawn.
+   */
+  async function maskValues(page: Page, r: { x: number; y: number; w: number; h: number }) {
+    return page.evaluate(
+      async ({ r, height }) => {
+        const hdr = window.__orrery!.engine!.hdr as unknown as {
+          scenePass: { renderTarget: object };
+          renderer: {
+            readRenderTargetPixelsAsync(
+              t: object,
+              x: number,
+              y: number,
+              w: number,
+              h: number,
+            ): Promise<ArrayLike<number>>;
+          };
+        };
+        // Read from the bottom-left corner, as the target is stored.
+        const buf = await hdr.renderer.readRenderTargetPixelsAsync(
+          hdr.scenePass.renderTarget,
+          r.x,
+          height - r.y - r.h,
+          r.w,
+          r.h,
+        );
+        const half = (b: number) => {
+          const sign = b & 0x8000 ? -1 : 1;
+          const e = (b >> 10) & 0x1f;
+          const f = b & 0x3ff;
+          return sign * (e === 0 ? f * 2 ** -24 : 2 ** (e - 15) * (1 + f / 1024));
+        };
+        const out: number[] = [];
+        const isHalf = buf instanceof Uint16Array;
+        for (let i = 0; i < r.w * r.h; i++) {
+          const v = Number(buf[4 * i + 3]);
+          out.push(isHalf ? half(v) : v);
+        }
+        return out;
+      },
+      { r, height: SKY.height },
+    );
+  }
+
+  test('a small Moon leaves the night and the twilight as they were; a large one is the subject', async ({
+    page,
+  }) => {
+    // From the ground the air and the lit ground are drawn per pixel: slow on the software
+    // renderer.
+    test.slow();
+
+    // A full Moon 67° up, the Sun 62° down.
+    const NIGHT = '2026-12-23T23:00:00Z';
+    const moon = moonSeen(NIGHT);
+    const app = await openApp(page, `?gl=1&mode=sky&t=${NIGHT}`);
+    await clearScreen(page, { orbits: false });
+    await hideInterface(page);
+    await page.evaluate(() => window.__orrery!.clock.pause());
+
+    // In a 70° view the full Moon is a few pixels across: the night is exposed for the
+    // stars. (Its point sprite once leaked into the meter at its antialiased edge, the
+    // exposure fell 445× and the stars went out.)
+    const wide = await look(page, moon, 70);
+    test.info().annotations.push({
+      type: 'full Moon, 70°',
+      description: `exposure ${wide.exposure.toPrecision(3)} (dark sky ${wide.eDark.toPrecision(3)}), Moon's disk ${wide.diskCoverage.toExponential(2)} of the frame`,
+    });
+    expect(wide.exposure / wide.eDark, 'the night rests at the dark-sky exposure').toBeGreaterThan(
+      0.97,
+    );
+    expect(wide.diskCoverage).toBeGreaterThan(0);
+    expect(wide.diskCoverage).toBeLessThan(COVERAGE_MIN);
+    // At 30° it is drawn as a disk, 9 px across (its sprite gone): metered with the sky it
+    // would be the night's bright part; apart, the night stays as it is.
+    const disk = await look(page, moon, 30);
+    test.info().annotations.push({
+      type: 'full Moon, 30°',
+      description: `exposure ${disk.exposure.toPrecision(3)} (dark sky ${disk.eDark.toPrecision(3)}), Moon's disk ${disk.diskCoverage.toExponential(2)} of the frame, its key ${disk.diskKey.toPrecision(3)}`,
+    });
+    expect(disk.diskCoverage).toBeLessThan(COVERAGE_MIN);
+    expect(disk.diskKey, 'the Moon is drawn as a disk').toBeGreaterThan(1e-3);
+    expect(disk.exposure / disk.eDark).toBeGreaterThan(0.97);
+
+    // Lines drawn over the air leave the meter's mask non-physical wherever they touch a
+    // pixel, their multisampled edges included: −1024 where covered, −768 to −255 where
+    // partly covered, never a value between that and the air's 1.
+    await clearScreen(page, { orbits: false, grid: true, constellations: true });
+    await waitFrames(page, 2);
+    const mask = await maskValues(page, { x: SKY.width / 2 - 4, y: 0, w: 8, h: SKY.height });
+    const touched = mask.filter((a) => a <= -200).length;
+    const between = mask.filter((a) => a > -200 && a < 0.99);
+    test.info().annotations.push({
+      type: 'mask',
+      description: `${mask.length} pixels: ${touched} under lines or markers, ${between.length} in between`,
+    });
+    expect(touched, 'the grid crosses the strip').toBeGreaterThan(8);
+    expect(between, 'no partly physical pixel').toEqual([]);
+    await clearScreen(page, { orbits: false });
+
+    // Zoomed to 1.5°, the Moon fills a good part of the view: the exposure keys on it.
+    const close = await look(page, moon, 1.5);
+    const png = await page.screenshot();
+    await test.info().attach('full Moon, 1.5°', { body: png, contentType: 'image/png' });
+    const img = await decode(page, png, { x: 300, y: 150, w: 200, h: 200 });
+    const lit = img.value.filter((v) => v > 12).sort((a, b) => a - b);
+    const median = lit[lit.length >> 1]!;
+    test.info().annotations.push({
+      type: 'full Moon, 1.5°',
+      description: `exposure ${close.exposure.toPrecision(3)} = KEY/${(KEY_VALUE / close.exposure).toPrecision(3)}, Moon's key ${close.diskKey.toPrecision(3)}, ${(close.diskCoverage * 100).toFixed(1)} % of the frame, median ${median}`,
+    });
+    expect(close.diskCoverage).toBeGreaterThan(COVERAGE_FULL);
+    expect(Math.abs(Math.log((close.exposure * close.diskKey) / KEY_VALUE))).toBeLessThan(0.02);
+    expect(median, 'the Moon exposed for itself').toBeGreaterThan(60);
+    expect(median).toBeLessThan(220);
+
+    // A waning Moon rising, 0.8° up, at the bottom of a 70° view (the view that showed five
+    // stars before the Moon's disk was metered apart: the exposure was 445× too low).
+    const LATE = '2026-12-29T23:24:00Z';
+    await page.evaluate((iso) => {
+      const a = window.__orrery!;
+      a.jumpTo(a.clock.instant.plusSeconds((Date.parse(iso) - a.clock.instant.toUnixMs()) / 1000));
+    }, LATE);
+    const rising = await look(page, { azDeg: 75, altDeg: 20 }, 70);
+    test.info().annotations.push({
+      type: 'rising Moon, 70°',
+      description: `exposure ${rising.exposure.toPrecision(3)} (dark sky ${rising.eDark.toPrecision(3)})`,
+    });
+    expect(rising.exposure / rising.eDark).toBeGreaterThan(0.97);
+
+    // Dusk, the Sun 8° down: a Moon 42° up, two-thirds lit, in a 30° view (a disk 9 px
+    // across; wider, it is still mostly its point sprite, which the meter never sees; at 25°
+    // it begins to count, as an object 20 px across does). The lit sky is one object around
+    // it, and the Moon, many stops brighter, would be its bright part: metered apart, it
+    // leaves the exposure where the sky alone puts it (the same frame, the Moon not drawn).
+    const DUSK = '2026-12-18T16:45:52Z';
+    await page.evaluate((iso) => {
+      const a = window.__orrery!;
+      a.jumpTo(a.clock.instant.plusSeconds((Date.parse(iso) - a.clock.instant.toUnixMs()) / 1000));
+    }, DUSK);
+    const duskMoon = moonSeen(DUSK);
+    const withMoon = await look(page, duskMoon, 30);
+    await page.evaluate(() => {
+      // Its mesh is shown afresh every frame: it is drawn, but writes nothing.
+      const group = window.__orrery!.scene!.bodies.group as unknown as {
+        getObjectByName(name: string): { material: { colorWrite: boolean } };
+      };
+      group.getObjectByName('moon').material.colorWrite = false;
+    });
+    const without = await settleExposure(page, 4, 300_000);
+    test.info().annotations.push({
+      type: 'dusk',
+      description: `exposure ${withMoon.exposure.toPrecision(4)} with the Moon, ${without.exposure.toPrecision(4)} without (dark sky ${withMoon.eDark.toPrecision(3)}); sky's key ${withMoon.key.toPrecision(3)}, Moon's ${withMoon.diskKey.toPrecision(3)}`,
+    });
+    expect(withMoon.exposure / withMoon.eDark, 'the twilight sky is metered').toBeLessThan(0.5);
+    expect(withMoon.diskCoverage).toBeLessThan(COVERAGE_MIN);
+    expect(withMoon.diskKey / withMoon.key, 'the Moon far brighter than the sky').toBeGreaterThan(
+      64,
+    );
+    expect(Math.abs(Math.log(withMoon.exposure / without.exposure))).toBeLessThan(0.02);
     expectNoProblems(app);
   });
 });

@@ -16,7 +16,11 @@
  * a scatter of small disks (planets drawn magnified in the readable scale) leaves it at the
  * dark-sky value E_dark (`darkExposure`), the stars showing. The Sun counts on its own:
  * ignored while small (a photographer exposes for the scene and lets it burn out), the
- * subject once it fills a good part of the frame.
+ * subject once it fills a good part of the frame. From the ground so do the other bodies'
+ * disks (`DiskBlocks`): the sky joins everything in view into one object, whose bright
+ * part a small Moon would be, and the night would be exposed for the Moon's few pixels,
+ * hiding the stars. Metered apart, a disk counts as an object in space does: not at all
+ * below some 20 px across, fully from 40 px (a telescope's view of the Moon).
  *
  * Point sources (stars, distant bodies) are drawn by `pointStyle`, a display mapping tuned
  * for a dark sky as the eye sees it: brightness compressed (gain ∝ flux^0.55, capped) and the
@@ -137,21 +141,34 @@ export interface Metering {
   readonly key: number;
   /** Share of the frame covered by the object keyed on (0 if none). */
   readonly coverage: number;
+  /** The same for the disks metered apart (0 if none). */
+  readonly diskKey: number;
+  readonly diskCoverage: number;
   /** The exposure the frame calls for. */
   readonly target: number;
 }
 
 /**
+ * Bodies' disks metered apart, block by block like the frame: the mean luminance of each
+ * block's taps on a disk (relative units), and their share of the block (0 where none).
+ */
+export interface DiskBlocks {
+  readonly luminance: ArrayLike<number>;
+  readonly share: ArrayLike<number>;
+}
+
+/**
  * Meter a frame. `blocks` are block-average luminances of everything but the Sun's disk
- * (relative units, exposure divided out), row by row, `width` blocks to a row;
- * `sunCoverage` is the share of the frame on the Sun's disk; `eDark` is the resting exposure
- * for a dark frame (`darkExposure`).
+ * and the disks metered apart (relative units, exposure divided out), row by row, `width`
+ * blocks to a row; `sunCoverage` is the share of the frame on the Sun's disk; `eDark` is the
+ * resting exposure for a dark frame (`darkExposure`); `disks` are the disks metered apart.
  */
 export function meter(
   blocks: ArrayLike<number>,
   width: number,
   sunCoverage: number,
   eDark: number,
+  disks?: DiskBlocks,
 ): Metering {
   const n = blocks.length;
   const object = largestObject(blocks, width);
@@ -176,10 +193,47 @@ export function meter(
     const w = smoothstep(COVERAGE_MIN, COVERAGE_FULL, coverage);
     lnTarget = (1 - w) * lnTarget + w * Math.log(KEY_VALUE / key);
   }
+  const d = disks ? diskKey(disks) : { key: 0, coverage: 0 };
+  if (d.key > 0) {
+    const wd = smoothstep(COVERAGE_MIN, COVERAGE_FULL, d.coverage);
+    lnTarget = (1 - wd) * lnTarget + wd * Math.log(KEY_VALUE / d.key);
+  }
   const ws = smoothstep(SUN_COVERAGE_MIN, SUN_COVERAGE_FULL, sunCoverage);
   lnTarget = (1 - ws) * lnTarget + ws * Math.log(SUN_KEY_VALUE / SUN_DISK_LUMINANCE);
   const target = Math.min(Math.max(Math.exp(lnTarget), MIN_EXPOSURE), eDark);
-  return { key, coverage, target };
+  return { key, coverage, diskKey: d.key, diskCoverage: d.coverage, target };
+}
+
+/**
+ * The disks' key and coverage: as an object's, the log-mean over their bright part (the
+ * blocks within 6 stops of the brightest: a crescent, not its night side), each block
+ * weighed by its taps on a disk. Key 0 if none is lit.
+ */
+function diskKey(disks: DiskBlocks): { key: number; coverage: number } {
+  const { luminance, share } = disks;
+  const n = share.length;
+  let hi = 0;
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const c = share[i]!;
+    if (!(c > 0)) continue;
+    total += c;
+    hi = Math.max(hi, luminance[i]!);
+  }
+  const coverage = n > 0 ? total / n : 0;
+  if (!(hi > DARK_FLOOR)) return { key: 0, coverage };
+  const lo = Math.max(hi / REGION_RANGE, DARK_FLOOR);
+  let sum = 0;
+  let weight = 0;
+  for (let i = 0; i < n; i++) {
+    const c = share[i]!;
+    const v = luminance[i]!;
+    if (c > 0 && v >= lo) {
+      sum += c * Math.log(v);
+      weight += c;
+    }
+  }
+  return { key: Math.exp(sum / weight), coverage };
 }
 
 /**

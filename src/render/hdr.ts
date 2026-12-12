@@ -14,12 +14,15 @@
  * writes CLEARED_ALPHA, far below zero, rather than 0: a pixel an overlay only partly covers
  * (the multisampled edges of a line across a planet) then still reads as non-physical,
  * instead of as the planet with the line's light added; so do the meter's bilinear taps
- * that touch it.
+ * that touch it. three.js clamps a node material's output at zero ("unsigned floats for
+ * render targets"), so the value is set as the material's output node, after that clamp
+ * (`overlayBlending`): set as the colour node's alpha it arrived as 0, and the partly
+ * covered edges of every line and marker over air or a planet were metered as light.
  */
 
-import { AddEquation, CustomBlending, OneFactor, ZeroFactor, type Material } from 'three';
-import { min, uniform, vec3 } from 'three/tsl';
-import type { Node } from 'three/webgpu';
+import { AddEquation, CustomBlending, OneFactor, ZeroFactor } from 'three';
+import { min, output, uniform, vec3, vec4 } from 'three/tsl';
+import type { Node, NodeMaterial } from 'three/webgpu';
 
 /** Largest display value written (the half-float maximum is 65 504). */
 export const HDR_MAX = 6e4;
@@ -37,10 +40,11 @@ export const CLEARED_ALPHA = -1024;
 
 /**
  * Additive colour. `mask`: 'clear' marks the meter's mask non-physical where drawn
- * (markers, lines: not light), and the material must output `overlayAlpha('clear')`;
- * 'keep' leaves it alone (stars, the Sun's glare).
+ * (markers, lines: not light), writing CLEARED_ALPHA as the material's output alpha (set
+ * here, after three.js's clamp at zero; see above); 'keep' leaves it alone (stars, the
+ * Sun's glare). The material's colour node outputs `overlayAlpha(mask)` as its alpha.
  */
-export function overlayBlending(m: Material, mask: 'clear' | 'keep'): void {
+export function overlayBlending(m: NodeMaterial, mask: 'clear' | 'keep'): void {
   m.blending = CustomBlending;
   m.blendEquation = AddEquation;
   m.blendSrc = OneFactor;
@@ -48,6 +52,7 @@ export function overlayBlending(m: Material, mask: 'clear' | 'keep'): void {
   m.blendEquationAlpha = AddEquation;
   m.blendSrcAlpha = mask === 'keep' ? ZeroFactor : OneFactor;
   m.blendDstAlpha = mask === 'keep' ? OneFactor : ZeroFactor;
+  m.outputNode = mask === 'clear' ? vec4(output.rgb, CLEARED_ALPHA) : null;
 }
 
 /** The alpha an overlay's material outputs, with `overlayBlending(m, mask)`. */

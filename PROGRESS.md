@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid and compass points done; exit tests pass) · next: Earth's sky (night metering, ozone, multiple scattering)
+## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points and night metering done; exit tests pass) · next: Earth's sky (ozone, multiple scattering, the night sky's own light)
 
 ### M1 exit criteria
 
@@ -23,13 +23,14 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-12)
 
-- Vitest: 499 tests in 43 files (unit + accuracy + optics twins).
+- Vitest: 504 tests in 43 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 58 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 63 tests (54 on WebGL 2, 9 on WebGPU). The whole suite last ran with all
-  63, 20.4 minutes on 2 workers; the two 1 m-above-Earth precision tests take about 3
-  minutes each on the software renderer. The place spec's 6 tests take 1.8 minutes, the
-  Today spec's 4 about a minute, the sky spec's 6 1.9 minutes.
+- Playwright: 64 tests (55 on WebGL 2, 9 on WebGPU). The whole suite last ran with all
+  64, 15.9 minutes on 2 workers; the two 1 m-above-Earth precision tests take about 3
+  minutes each on the software renderer, the Moon-from-the-ground exposure test about
+  1.5. The place spec's 6 tests take 1.8 minutes, the Today spec's 4 about a minute, the
+  sky spec's 6 1.9 minutes.
 
 ## Done
 
@@ -535,7 +536,44 @@ the night's metering) and shareable URLs remain.
   - Reviewed in screenshots (night from Paris at 70° and 90°, the 390 × 844 phone). Found
     and fixed: lines too bright for a dark sky, names cut by the screen's edge, the phone's
     toolbar over the place line. Still: at night from the ground the meter draws few stars
-    (known issue, the next step), so a figure can join stars that are not drawn.
+    (known issue, the next step), so a figure can join stars that are not drawn. Fixed in
+    the next step.
+- **The night from the ground, metered** (`src/sim/exposure.ts`, `src/render/postprocess.ts`,
+  `src/render/scene.ts`, `src/render/hdr.ts`; ADR-0010 revised).
+  - The cause of the dark nights: from the ground the air joins everything in view into one
+    object, which the meter keys on by its bright part, and a rising Moon's few blocks
+    were that part (Paris, 29 December 2026, 23:24 UTC: the exposure 445× below the
+    dark-sky value, five stars in a 70° view). Not, as the roadmap said, the sky lacking
+    light: a moonless night was already exposed at the dark-sky value.
+  - Bodies' disks other than the Sun's, drawn a pixel or more in radius, are now found by
+    direction and metered apart from the sky, in a channel of their own: their key, on
+    their bright part, weighs in by their coverage as an object in space does (none below
+    about 20 px across, fully from 40 px). Smaller bodies are point sprites, which clear
+    the mask under themselves; listed, their margins alone had pushed a 9-px Moon over the
+    threshold.
+  - Found on the way: the cleared mask's −1024 never reached the target. three.js clamps a
+    node material's output at zero, so lines and markers wrote 0, and their multisampled
+    edges over air or a planet read as partly physical, their display value divided by the
+    exposure: as the exposure fell they read brighter (zoomed on the Moon at 8°, the
+    constellation lines set the key, 6,000× the night sky's). `overlayBlending` now sets
+    the value as the material's output node, after the clamp.
+  - Unit tests (5 new): a small Moon leaves the night at the dark-sky exposure, where
+    metered with the sky it would cost more than 10 magnitudes; the exposure keys on a
+    Moon that fills the view, on a crescent's lit part; monotonic in between; a daylight
+    sky and the Sun unaffected.
+  - e2e (`tests/e2e/exposure.spec.ts`, new test, 800 × 500): a full Moon 67° up at the
+    dark-sky exposure in a 70° and a 30° view (where it is a 9-px disk); the rising Moon
+    of 29 December too (7.60 × 10⁶, as the dark sky); at dusk (the Sun 8° down, the Moon
+    42° up), the exposure the same with the Moon drawn and not (3.761 × 10⁵ both; the Moon
+    14 stops brighter than the sky); at 1.5° the exposure keys on the Moon (KEY / its key
+    to 2 %, its median pixel 123). The mask read back over the air: of 4,000 pixels in a
+    strip, 56 under lines or markers, none partly physical. Mutations: without the disks
+    apart, the night at 30° falls to 7.6 × 10⁻⁶ of the dark-sky exposure, the rising
+    Moon's to 1/717, and dusk from 3.76 × 10⁵ to 35; without the fix to the mask, 56
+    pixels read partly physical.
+  - Still: the night sky has no light of its own (no airglow, no moonlight in the air), so
+    a moonlit night shows as many stars as a moonless one; the Moon burns out white until
+    it is some 40 px across.
 - **Provenance corrected.** The twilight table in astronomy-engine's test suite does not
   state its source; against DE440 its times are truncated to the minute and one is a minute
   late. It now seeds the DE440 twilight times only. The 2018 opposition list (geometric
@@ -545,9 +583,9 @@ the night's metering) and shareable URLs remain.
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Sky mode, the rest: metering the night sky as a dark-adapted eye would (few stars show
-   from the ground at night now); Earth's sky with ozone and multiple scattering from
-   lookup tables, which should also make the ground view cheap to draw.
+1. Sky mode, the rest: Earth's sky with ozone and multiple scattering from lookup tables,
+   which should also make the ground view cheap to draw; the night sky's own light
+   (airglow, moonlight in the air).
 2. Shareable URLs for the full view state, favourites, curated moments.
 
 ## Environment notes

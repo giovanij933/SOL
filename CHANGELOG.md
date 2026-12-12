@@ -45,8 +45,12 @@ versions follow [Semantic Versioning](https://semver.org/).
     horizon and clear of other labels and the panels. C turns the figures off.
   - The toolbar offers the layers each view draws: orbits and belts in space, the
     constellations and the grid from the ground.
+  - The night is exposed for the stars when the Moon is up: the Moon and the planets are
+    metered apart from the sky, so a small Moon no longer sets the exposure. Zoom in until
+    the Moon is some 40 px across and the exposure keys on it, showing its face.
   - Not yet: the sky's colours, still single scattering without ozone, so the sky above
-    twilight is grey-green instead of deep blue.
+    twilight is grey-green instead of deep blue; and no airglow or moonlight in the air, so
+    a moonlit night shows as many stars as a moonless one.
 
 - **Today, where you are** (the Today tab of the right-hand panel, or T). For the place
   and the simulated day:
@@ -100,6 +104,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed — found building the sky view
 
+- **A rising Moon put the night 445× too dark, and five stars showed in a 70° view.** From
+  the ground the air makes the whole view one metered object, and the Moon's few blocks
+  were its bright part. Bodies' disks are now metered apart from the sky (ADR-0010).
+- **Lines and markers were metered as light where they crossed air or a planet.** Their
+  mask value, −1024, was clamped to 0 by three.js on its way to the target, and their
+  antialiased edges read as partly physical: as the exposure fell they read brighter, and
+  zoomed on the Moon from the ground the constellation lines set the exposure. The value
+  is now written after the clamp; a read-back test checks that no pixel a line touches is
+  physical.
 - **With reduced motion, the scale switch did nothing on screen:** the blend was skipped
   and the old scale stayed. It now switches at once.
 - **A path of sunlight crossed dry land at grazing angles.** The water mask is a JPEG, and

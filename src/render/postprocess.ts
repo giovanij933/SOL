@@ -17,7 +17,10 @@
  * focus, are found by direction too and weigh 1/S² (S their magnification): their disks
  * show true surface brightness over S² times their true area, and the inner planets,
  * magnified a thousandfold beside the thin crescent of an outer planet, would otherwise
- * set the exposure. A fourth channel counts Sun-bright taps the direction test missed: zero
+ * set the exposure. From the ground every body's disk but the Sun's (the Moon, the planets)
+ * is metered apart, found by direction in the same way: the sky joins everything into one
+ * object, and a small Moon's few blocks would be its bright part and darken the whole night
+ * (sim/exposure.ts). A fourth channel counts Sun-bright taps the direction test missed: zero
  * unless the geometry is wrong (checked by the e2e tests). It can only tell while the Sun is
  * exposed below the half-float clamp; at the exposure of a dark sky every sunlit planet
  * reaches the clamp too, and the count is reported as unknown (NaN).
@@ -54,6 +57,7 @@ import {
   Fn,
   hash,
   Loop,
+  max,
   min,
   normalize,
   pass,
@@ -71,26 +75,35 @@ import {
 import { adapt, meter } from '@/sim/exposure';
 import { exposure, HDR_MAX } from './hdr';
 
-/** Meter grid (blocks across, down) and taps per block side. */
-export const METER_W = 128;
-export const METER_H = 64;
-const TAPS = 4;
 /** Meter every this many frames (a readback must also have returned). */
 const METER_EVERY = 4;
 /** Taps brighter than this (relative luminance) are the Sun's: its limb is above 10⁴. */
 const SUN_TAP_MIN = 1e3;
 /** The Sun's disk is widened by this many device pixels for the meter (its antialiased edge). */
 const SUN_MARGIN_PX = 2;
+/** Meter grid (blocks across, down) and taps per block side. */
+export const METER_W = 128;
+export const METER_H = 64;
+const TAPS = 4;
 /** Rec. 709 luminance weights (linear sRGB). */
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
-/** Magnified bodies the meter weighs down, at most (the largest on screen first). */
-export const MAX_MAGNIFIED = 16;
+/** Bodies' disks the meter is told of, at most (the largest on screen first). */
+export const MAX_DISKS = 16;
+/**
+ * The meter's second channel holds two tap counts, on the Sun and on disks metered apart, as
+ * sun + COUNT_STRIDE · disk (integers, exact in float32).
+ */
+const COUNT_STRIDE = TAPS * TAPS + 1;
 
-/** A magnified body for the meter: view-space unit direction, angular radius, weight. */
-export interface MagnifiedDisk {
+/**
+ * A body's disk for the meter: view-space unit direction, angular radius, and how it
+ * counts. A number weighs its luminance in the frame's meter (bodies drawn magnified);
+ * 'apart' meters it on its own (bodies seen from the ground).
+ */
+export interface MeterDisk {
   readonly dir: Vector3;
   readonly angularRadius: number;
-  readonly weight: number;
+  readonly weight: number | 'apart';
 }
 
 export interface ExposureState {
@@ -103,6 +116,9 @@ export interface ExposureState {
   /** Log-mean luminance of the metered region, and its share of the frame. */
   key: number;
   coverage: number;
+  /** The same for bodies' disks metered apart (sky view; 0 if none). */
+  diskKey: number;
+  diskCoverage: number;
   /** Share of the frame on the Sun's disk. */
   sunCoverage: number;
   /**
@@ -125,6 +141,8 @@ export class HdrOutput {
     eDark: 1,
     key: 0,
     coverage: 0,
+    diskKey: 0,
+    diskCoverage: 0,
     sunCoverage: 0,
     sunMissed: 0,
     meterings: 0,
@@ -140,15 +158,13 @@ export class HdrOutput {
   private readonly sunCos = uniform(2);
   private readonly tanHalf = uniform(new Vector2(1, 1));
   private readonly ditherAmount = uniform(1);
-  /** Magnified disks: xyz the direction, w the cosine of the radius (2: unused). */
-  private readonly magnifiedDisks = uniformArray(
-    Array.from({ length: MAX_MAGNIFIED }, () => new Vector4(0, 0, -1, 2)),
+  /** Bodies' disks: xyz the direction, w the cosine of the radius (2: unused). */
+  private readonly disks = uniformArray(
+    Array.from({ length: MAX_DISKS }, () => new Vector4(0, 0, -1, 2)),
     'vec4',
   );
-  private readonly magnifiedWeights = uniformArray(
-    new Array<number>(MAX_MAGNIFIED).fill(1),
-    'float',
-  );
+  /** Their weights in the frame's meter; −1: metered apart. */
+  private readonly diskWeights = uniformArray(new Array<number>(MAX_DISKS).fill(1), 'float');
   private overlay: Node<'vec3'> | null = null;
   private toneMapping: ToneMapping = ACESFilmicToneMapping;
   private pending = false;
@@ -172,7 +188,8 @@ export class HdrOutput {
     const material = new NodeMaterial();
     material.fragmentNode = Fn(() => {
       const lum = float(0).toVar();
-      const sun = float(0).toVar();
+      const counts = float(0).toVar();
+      const diskLum = float(0).toVar();
       const missed = float(0).toVar();
       const bright = exposure.mul(SUN_TAP_MIN);
       for (let j = 0; j < TAPS; j++) {
@@ -187,21 +204,28 @@ export class HdrOutput {
           const onSun = step(this.sunCos, dot(dir, this.sunView));
           const y = dot(c.rgb, LUMA);
           const weight = float(1).toVar();
-          Loop(MAX_MAGNIFIED, ({ i }) => {
+          const apart = float(0).toVar();
+          Loop(MAX_DISKS, ({ i }) => {
             // (The typings leave array elements untyped.)
-            const m = this.magnifiedDisks.element(i) as unknown as Node<'vec4'>;
-            const w = this.magnifiedWeights.element(i) as unknown as Node<'float'>;
+            const m = this.disks.element(i) as unknown as Node<'vec4'>;
+            const w = this.diskWeights.element(i) as unknown as Node<'float'>;
             const inside = step(m.w, dot(dir, m.xyz));
-            weight.assign(min(weight, inside.mul(w).add(float(1).sub(inside))));
+            const own = step(w, -0.5);
+            apart.assign(max(apart, inside.mul(own)));
+            const weighed = inside.mul(float(1).sub(own));
+            weight.assign(min(weight, weighed.mul(w).add(float(1).sub(weighed))));
           });
           const physical = clamp(c.a.mul(10), 0, 1).mul(weight);
-          lum.addAssign(y.mul(physical).mul(float(1).sub(onSun)));
-          sun.addAssign(onSun);
-          missed.addAssign(step(bright, y).mul(physical).mul(float(1).sub(onSun)));
+          const offSun = float(1).sub(onSun);
+          const onDisk = apart.mul(offSun);
+          lum.addAssign(y.mul(physical).mul(offSun.sub(onDisk)));
+          diskLum.addAssign(y.mul(physical).mul(onDisk));
+          counts.addAssign(onSun.add(onDisk.mul(COUNT_STRIDE)));
+          missed.addAssign(step(bright, y).mul(physical).mul(offSun));
         }
       }
       const n = TAPS * TAPS;
-      return vec4(lum.div(n), sun.div(n), 0, missed.div(n));
+      return vec4(lum.div(n), counts, diskLum.div(n), missed.div(n));
     })();
     this.meterMaterial = material;
     this.meterQuad = new QuadMesh(material);
@@ -258,24 +282,25 @@ export class HdrOutput {
   }
 
   /**
-   * Bodies drawn magnified, other than the one in focus, for the meter (at most
-   * MAX_MAGNIFIED; the rest are ignored). Directions in view space.
+   * Bodies' disks the meter treats apart from the rest of the frame (at most MAX_DISKS; the
+   * rest are ignored): magnified ones, weighed down, or ones metered on their own.
+   * Directions in view space.
    */
-  setMagnified(disks: readonly MagnifiedDisk[]): void {
+  setDisks(disks: readonly MeterDisk[]): void {
     const size = new Vector2();
     this.renderer.getDrawingBufferSize(size);
     const pixel = (2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(size.y, 1);
-    for (let k = 0; k < MAX_MAGNIFIED; k++) {
+    for (let k = 0; k < MAX_DISKS; k++) {
       const d = disks[k];
-      const v = this.magnifiedDisks.array[k] as Vector4;
+      const v = this.disks.array[k] as Vector4;
       if (!d) {
         v.set(0, 0, -1, 2);
-        this.magnifiedWeights.array[k] = 1;
+        this.diskWeights.array[k] = 1;
         continue;
       }
       const r = Math.min(d.angularRadius + SUN_MARGIN_PX * pixel, Math.PI);
       v.set(d.dir.x, d.dir.y, d.dir.z, Math.cos(r));
-      this.magnifiedWeights.array[k] = d.weight;
+      this.diskWeights.array[k] = d.weight === 'apart' ? -1 : d.weight;
     }
   }
 
@@ -343,19 +368,33 @@ export class HdrOutput {
 
   private read(buf: Float32Array, e: number, eDark: number): void {
     const n = METER_W * METER_H;
+    const taps = TAPS * TAPS;
     const blocks = new Float64Array(n);
+    const diskLuminance = new Float64Array(n);
+    const diskShare = new Float64Array(n);
     let sun = 0;
     let missed = 0;
     for (let i = 0; i < n; i++) {
       blocks[i] = buf[4 * i]! / e;
-      sun += buf[4 * i + 1]!;
+      const counts = Math.round(buf[4 * i + 1]!);
+      const onDisk = Math.floor(counts / COUNT_STRIDE);
+      sun += (counts - COUNT_STRIDE * onDisk) / taps;
+      if (onDisk > 0) {
+        diskShare[i] = onDisk / taps;
+        diskLuminance[i] = (buf[4 * i + 2]! * taps) / onDisk / e;
+      }
       missed += buf[4 * i + 3]!;
     }
-    const m = meter(blocks, METER_W, sun / n, eDark);
+    const m = meter(blocks, METER_W, sun / n, eDark, {
+      luminance: diskLuminance,
+      share: diskShare,
+    });
     const s = this.state;
     s.target = m.target;
     s.key = m.key;
     s.coverage = m.coverage;
+    s.diskKey = m.diskKey;
+    s.diskCoverage = m.diskCoverage;
     s.sunCoverage = sun / n;
     s.sunMissed = e * SUN_TAP_MIN <= HDR_MAX / 2 ? missed / n : NaN;
     s.blocks = blocks;
