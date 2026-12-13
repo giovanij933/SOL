@@ -1,0 +1,50 @@
+{
+  "$comment": "Curated moments. Each opens a view, written as link parameters (src/sim/viewState.ts). Every claim in a title or summary is checked by tests/unit/moments.test.ts, against the source named or against the app's ephemeris and events engine (themselves checked against JPL, USNO and NASA). `source` is a key of sources.json; a moment that rests on provisional data says so.",
+  "moments": [
+    {
+      "id": "eclipse-2024",
+      "title": "Total solar eclipse",
+      "when": "8 April 2024",
+      "summary": "The Moon's shadow on North America, on its way from Mexico to Canada. Under it, at Findlay, Ohio, the Sun was hidden for 3 min 45 s.",
+      "place": {
+        "name": "Findlay",
+        "detail": "Ohio, United States"
+      },
+      "view": "t=2024-04-08T19:12:35Z&paused=1&focus=earth&mode=lock&scale=readable&view=275,35,15000&at=41.0341,-83.6523&tz=America/New_York",
+      "source": "eclipsewise-local"
+    },
+    {
+      "id": "hale-bopp-1997",
+      "title": "Hale–Bopp at perihelion",
+      "when": "1 April 1997",
+      "summary": "The Great Comet of 1997 at its closest to the Sun, 0.91 AU, stands 24° up in the north-west after dusk.",
+      "place": {
+        "name": "Greenwich",
+        "detail": "United Kingdom"
+      },
+      "view": "t=1997-04-01T20:30:00Z&paused=1&focus=hale-bopp&mode=sky&scale=readable&look=312.3,23.6,45&at=51.4769,-0.0005,46&tz=Europe/London",
+      "source": "stellarium-mpc"
+    },
+    {
+      "id": "3i-atlas-mars-2025",
+      "title": "3I/ATLAS passes Mars",
+      "when": "3 October 2025",
+      "summary": "The third interstellar object known crosses the inner Solar System on a hyperbolic path, passing 29 million km from Mars.",
+      "view": "t=2025-10-03T05:00:00Z&paused=1&focus=3i-atlas&mode=orbit&scale=readable&view=235,80,4.2e8&hide=belts",
+      "source": "sbdb-pending",
+      "provisional": true
+    },
+    {
+      "id": "great-conjunction-2020",
+      "title": "Jupiter and Saturn, 6′ apart",
+      "when": "21 December 2020",
+      "summary": "The closest pairing of the two giants since 1623, low in the south-west at dusk from Rome.",
+      "place": {
+        "name": "Rome",
+        "detail": "Italy"
+      },
+      "view": "t=2020-12-21T16:30:00Z&paused=1&focus=jupiter&mode=sky&scale=readable&look=225.65,13.6,1.5&at=41.8933,12.4829&tz=Europe/Rome",
+      "source": "de440"
+    }
+  ]
+}

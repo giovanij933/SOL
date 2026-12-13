@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { loadCities } from '@/app/place';
+import { loadCities, ownPlace } from '@/app/place';
 import {
   deviceTimeZone,
   formatUtcOffset,
@@ -166,6 +166,8 @@ export function PlacePanel() {
           <br />
           {zoneLabel(place.timeZone)} · {offset}
         </p>
+
+        {place.source === 'link' && <LinkedPlace onBack={choose} />}
 
         <button
           type="button"
@@ -398,5 +400,18 @@ function ManualPlace({
         Use these coordinates
       </button>
     </form>
+  );
+}
+
+/** A place that came with a view: say so, and offer the user's own back. */
+function LinkedPlace({ onBack }: { onBack: (p: Place) => void }) {
+  const own = ownPlace();
+  return (
+    <p className="place-linked">
+      This place came with the view you opened, for that view only: yours is kept.{' '}
+      <button type="button" className="place-back" onClick={() => onBack(own)}>
+        Back to {own.name}
+      </button>
+    </p>
   );
 }

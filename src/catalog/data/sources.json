@@ -139,5 +139,9 @@
   "allen-2000": {
     "title": "Cox (ed.) (2000), Allen's Astrophysical Quantities, 4th edition, Springer (the Moon's colour indices)",
     "url": "https://doi.org/10.1007/978-1-4612-1186-0"
+  },
+  "eclipsewise-local": {
+    "title": "Espenak, EclipseWise: local circumstances of solar eclipses, as distributed in astronomy-engine's test data (generate/eclipse/local_solar_eclipse.txt, commit 865d3da)",
+    "url": "https://github.com/cosinekitty/astronomy/blob/865d3da7d8112bbc7911238052c6af4aaf877181/generate/eclipse/local_solar_eclipse.txt"
   }
 }

@@ -35,6 +35,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: 'I', action: 'Info panel' },
   { keys: 'T', action: 'Today: Sun, Moon, planets and events at your place' },
   { keys: 'P', action: 'Your place and time zone' },
+  { keys: 'V', action: 'Views: share this view, saved views, moments' },
   { keys: 'Home · F', action: 'Re-frame the focused body' },
   { keys: '?', action: 'This help' },
   { keys: 'Esc', action: 'Close panels, stop a flight' },
@@ -216,6 +217,10 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
         case 'P':
           actions.togglePanel(store, 'place');
           return true;
+        case 'v':
+        case 'V':
+          actions.togglePanel(store, 'views');
+          return true;
         case 'Home':
         case 'f':
         case 'F':
@@ -223,10 +228,11 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
           return true;
         case 'Escape': {
           const { panels } = store.getState();
-          if (panels.search || panels.help || panels.place) {
+          if (panels.search || panels.help || panels.place || panels.views) {
             actions.setPanel(store, 'search', false);
             actions.setPanel(store, 'help', false);
             actions.setPanel(store, 'place', false);
+            actions.setPanel(store, 'views', false);
           } else app.skipTransition();
           return true;
         }

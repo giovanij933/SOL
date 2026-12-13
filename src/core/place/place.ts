@@ -8,9 +8,10 @@ import { canonicalZone, isTimeZone } from './zone';
 
 /**
  * How a place was chosen: the device's position, a city from the list, typed in, or
- * guessed from the device's time zone before the user chose.
+ * guessed from the device's time zone before the user chose; or taken from a link or a
+ * curated moment, for that view only (never kept in place of the user's own).
  */
-export type PlaceSource = 'device' | 'city' | 'manual' | 'zone';
+export type PlaceSource = 'device' | 'city' | 'manual' | 'zone' | 'link';
 
 export interface Place {
   readonly name: string;
@@ -36,6 +37,7 @@ export const DEVICE_DECIMALS = 2;
 /** The Airy transit circle at Greenwich, for devices whose time zone names no city. */
 export const GREENWICH = { name: 'Greenwich', latDeg: 51.4769, lonDeg: -0.0005, heightM: 46 };
 
+/** The sources a stored place may have (a place from a link is never stored). */
 const SOURCES: readonly PlaceSource[] = ['device', 'city', 'manual', 'zone'];
 
 export function roundTo(x: number, decimals: number): number {

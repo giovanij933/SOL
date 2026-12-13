@@ -50,9 +50,9 @@ export interface DebugApp {
         lonDeg: number;
         heightM: number;
         timeZone: string;
-        source: 'device' | 'city' | 'manual' | 'zone';
+        source: 'device' | 'city' | 'manual' | 'zone' | 'link';
       };
-      panels: { info: boolean; search: boolean; help: boolean; place: boolean };
+      panels: { info: boolean; search: boolean; help: boolean; place: boolean; views: boolean };
       infoTab: 'body' | 'today';
       cameraMode: 'orbit' | 'track' | 'lock' | 'sky';
       scaleMode: 'true' | 'readable';
@@ -69,6 +69,13 @@ export interface DebugApp {
       targetDistanceKm: number;
     } | null;
     setView(v: { altitudeKm?: number; azDeg?: number; elDeg?: number; tiltDeg?: number }): void;
+    /** The view in the mode's frame, now or where it is going. */
+    getView(which?: 'current' | 'goal'): {
+      altitudeKm: number;
+      azDeg: number;
+      elDeg: number;
+      tiltDeg: number;
+    };
     /** Face the target `phaseDeg` from the Sun direction, `elDeg` above the frame's equator. */
     frameSunlit(phaseDeg?: number, elDeg?: number): void;
     /** Rows = the camera mode's frame axes in ICRF (body-fixed in lock mode, if known). */
@@ -271,7 +278,7 @@ export async function clearScreen(
       const a = window.__orrery!;
       const s = a.store.getState();
       a.store.setState({
-        panels: { info: false, search: false, help: false },
+        panels: { info: false, search: false, help: false, place: false, views: false },
         settings: {
           ...s.settings,
           showLabels: labels,

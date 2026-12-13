@@ -13,6 +13,7 @@ import { InfoPanel } from './InfoPanel';
 import { PlacePanel } from './PlacePanel';
 import { Search } from './Search';
 import { TimeBar } from './TimeBar';
+import { ViewsPanel } from './ViewsPanel';
 
 export function Shell({ app, start }: { app: OrreryApp; start: StartOptions }) {
   useEffect(bootReady, []);
@@ -44,7 +45,7 @@ function Viewport({ start }: { start: StartOptions }) {
 function Overlays() {
   const panels = useAppState((s) => s.panels);
   const fatal = useAppState((s) => s.fatal);
-  useTelemetryRescan([panels.info, panels.search, panels.help, panels.place]);
+  useTelemetryRescan([panels.info, panels.search, panels.help, panels.place, panels.views]);
   if (fatal) {
     return (
       <div className="fatal glass" role="alert">
@@ -67,6 +68,7 @@ function Overlays() {
       {panels.search && <Search />}
       {panels.help && <Help />}
       {panels.place && <PlacePanel />}
+      {panels.views && <ViewsPanel />}
     </>
   );
 }
@@ -94,6 +96,7 @@ function Clock() {
         <Icon name="pin" size={14} />
         <span data-testid="clock-place">{place.name}</span>
         {place.source === 'zone' && <span className="clock-place-hint">· set your place</span>}
+        {place.source === 'link' && <span className="clock-place-hint">· for this view</span>}
       </button>
       <p className="clock-warn" data-tm="accuracy" role="status" />
     </header>
@@ -287,6 +290,15 @@ function Toolbar() {
           <span>Info</span>
         </button>
       )}
+      <button
+        type="button"
+        className="tool glass"
+        onClick={() => actions.togglePanel(app.store, 'views')}
+        title="Share this view, saved views and moments (V)"
+      >
+        <Icon name="bookmark" />
+        <span>Views</span>
+      </button>
       <button
         type="button"
         className="tool glass icon-only"

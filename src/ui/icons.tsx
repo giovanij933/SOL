@@ -52,6 +52,7 @@ const paths: Record<string, ReactElement> = {
     </g>
   ),
   layers: <path d="m12 4.5 8 4-8 4-8-4zM4 12.5l8 4 8-4M4 16.5l8 4 8-4" />,
+  bookmark: <path d="M7 4.5h10v15l-5-3.6-5 3.6z" />,
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: number }) {

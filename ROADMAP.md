@@ -14,8 +14,10 @@ backlog for after v1's milestones, in order of value.
   (only the Sun has a glare). Rings as occulters of the Sun's glare: they do not dim it
   yet. HDR, automatic exposure, the Sun's glare, stars hidden by a bright sky and
   dithering are done (ADR-0010, PROGRESS.md).
-- Earth's atmosphere is done, its twilight included (ozone, multiple scattering; PROGRESS.md);
-  the other atmospheres are moved past v1 (see Cuts).
+- Earth's atmosphere is done, its twilight included (ozone, multiple scattering; PROGRESS.md).
+  Missing: the light the sunlit air around the Moon's umbra sends into it, so the sky of a
+  total solar eclipse is black instead of a deep twilight with a sunset all round. The
+  other atmospheres are moved past v1 (see Cuts).
 - Faint rings for Jupiter, Uranus and Neptune (narrow and dark; each needs its own radial
   profile). Saturn's rings are done (PROGRESS.md); still to add there: the opposition
   surge, planetshine on the rings and ringshine on the planet's night side.
@@ -41,7 +43,8 @@ backlog for after v1's milestones, in order of value.
 ## M3 Daily use
 
 Exit: USNO rise/set/phase tests within ±1 min; the 2024-04-08 eclipse path test. Both pass
-(`tests/accuracy/events.test.ts`); the features below remain.
+(`tests/accuracy/events.test.ts`), and PLAN.md's features for M3 are done (2026-12-13,
+PROGRESS.md); what is left below is backlog.
 
 - Today panel: done. The Sun, the Moon and the planets for your place (rise, set,
   transit, phase, tonight's visibility), the month's events and the next eclipses, built
@@ -54,11 +57,14 @@ Exit: USNO rise/set/phase tests within ±1 min; the 2024-04-08 eclipse path test
   constellations and the night's metering (the Moon apart from the sky) are done
   (PROGRESS.md), and so are the sky's colours (ozone and multiple scattering) and the night
   sky's own light: moonlight in the air and on the ground, and the airglow (ADR-0009).
-  Still to come: time-lapse.
+  Backlog: a time-lapse beyond the clock's rates, which already run the sky (star trails,
+  a steady run at high rates).
 - Location from geolocation, an offline city list, or by hand; time zones: done
   (`src/core/place/`, PROGRESS.md).
-- Shareable URLs for the full view state; favourites; curated moments (2024 eclipse,
-  Hale–Bopp in 1997, 3I/ATLAS's passage).
+- Links to the full view state, saved views and curated moments (the 2024 eclipse,
+  Hale–Bopp in 1997, 3I/ATLAS's passage, the 2020 great conjunction): done (PROGRESS.md).
+  More moments as their claims can be checked; a total eclipse seen from the ground waits
+  for the corona and the eclipse sky (M2 backlog).
 
 ## M4 Ship quality
 
@@ -67,7 +73,8 @@ Exit: installable PWA that works offline; Lighthouse PWA checks; accessibility r
 - PWA: service worker with precache, offline data, install prompt.
 - Quality tiers and dynamic resolution; performance budgets checked in CI (first frame on
   a mid-range phone under 2 s; the main bundle, 465 KB gzipped with the sky view, split by route).
-- Phone layout: the toolbar wraps to three rows below 400 px; collapse it into a menu.
+- Phone layout: the toolbar wraps to four rows beside the clock below 400 px; collapse it
+  into a menu.
 - Accessibility: keyboard paths through every control, screen-reader labels for the
   canvas state, reduced motion honoured, contrast checked.
 - Test on real devices (iOS Safari, Android Chrome, desktop Safari and Firefox).

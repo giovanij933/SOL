@@ -159,6 +159,19 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
 - A three.js node material compiled on a geometry that lacks an attribute it reads logs
   "Vertex attribute … not found" and draws nothing, even once the attribute arrives. A layer
   whose data loads later starts with empty attributes (`render/skyLines.ts`).
+- The address bar is rewritten from the view about once a second (`app/urlSync.ts`): the
+  view's parameters first, in the link's order, then the others (`gl`, `debug`). A test
+  that reads `location` after changing the view polls for it. The address bar holds a
+  place only when one came with a link or a moment (`source: 'link'`), never the user's own;
+  such places are never stored, and a view whose place is the user's own spot comes back as
+  theirs (`placeForView`, `app/place.ts`). Keep it so: people share address bars.
+- A curated moment's summary is a list of claims (`catalog/data/moments.json`): each is
+  checked in `tests/unit/moments.test.ts` against a fixture or the engine, and its place
+  label against the city list. Change a moment and its test together.
+- From the ground the software GPU draws 0.2–0.5 frames/s, and Chromium delivers a click in
+  step with the frames: there a click can take a minute. e2e tests that click on the
+  ground use an 800 × 500 window and hide the atmosphere and ground first, or act through
+  `page.evaluate`.
 - The constellation figures, the alt-az grid, the constellations' names and the compass
   points are drawn only in the sky view. Names and compass points keep clear of the
   interface's panels (`[data-chrome]`, measured twice a second): a test that checks where

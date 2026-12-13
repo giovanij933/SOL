@@ -11,7 +11,7 @@ import { airDensityRatio } from '@/core/frames/apparent';
 import { toHorizontal } from '@/core/frames/topocentric';
 import { IDENTITY } from '@/core/math/mat3';
 import { add, norm, scale as scaleVec, sub, type Vec3 } from '@/core/math/vec3';
-import { decimalYear, type Instant } from '@/core/time';
+import { decimalYear, Instant } from '@/core/time';
 import { AU_KM } from '@/core/units/constants';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
 import { ApparentPlaces } from '@/sim/apparent';
@@ -32,11 +32,13 @@ import {
 } from '@/sim/sky';
 import {
   createAppStore,
+  DEFAULT_SETTINGS,
   type AppStore,
   type CameraMode,
   type ScaleMode,
   type SpaceMode,
 } from '@/sim/store';
+import { applyLayers, layersOf, type PlaceLabel, type ViewState } from '@/sim/viewState';
 import { World } from '@/sim/world';
 import { Engine, type EngineOptions } from '@/render/engine';
 import { SceneRenderer, type SkyContext } from '@/render/scene';
@@ -50,19 +52,12 @@ import {
   formatSpeed,
   sig,
 } from '@/ui/format';
-import { persistPlace } from './place';
+import { ownPlace, persistPlace, placeForView } from './place';
 import { persistTab, TodayService } from './today';
 import { Telemetry } from './telemetry';
 
 export interface StartOptions extends EngineOptions {
   readonly baseUrl: string;
-}
-
-export interface InitialState {
-  readonly instant?: Instant;
-  readonly focus?: string;
-  readonly cameraMode?: CameraMode;
-  readonly scaleMode?: ScaleMode;
 }
 
 /** Telemetry refresh period (s): numbers change ~10× a second, not every frame. */
@@ -140,21 +135,29 @@ export class OrreryApp {
   /** Frames rendered, for tests and the debug overlay. */
   frames = 0;
 
-  constructor(initial: InitialState = {}) {
+  /** Start from `initial`, a link's view (sim/viewState.ts); what it leaves out has defaults. */
+  constructor(initial: ViewState = {}) {
     this.reducedMotion =
       typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.catalog = getCatalog();
     const ephemeris = createEphemeris(this.catalog);
     this.world = new World(this.catalog, ephemeris);
     this.clock = new SimClock(initial.instant ? { start: initial.instant } : {});
+    if (initial.rate !== undefined && initial.rate !== 1) this.clock.setRate(initial.rate);
+    if (initial.paused) this.clock.pause();
     this.world.update(this.clock.instant);
-    const focus = initial.focus && this.world.has(initial.focus) ? initial.focus : 'earth';
+    const focus = initial.focus && this.canFocus(initial.focus) ? initial.focus : 'earth';
     this.store = createAppStore({
       focus,
-      cameraMode: initial.cameraMode ?? 'orbit',
-      scaleMode: initial.scaleMode ?? 'readable',
+      cameraMode: initial.mode ?? 'orbit',
+      scaleMode: initial.scale ?? 'readable',
       clock: this.clock.snapshot(),
+      settings: applyLayers(DEFAULT_SETTINGS, initial.layers),
     });
+    // The user's own place, then a link's over it for this view (never stored).
+    persistPlace(this.store);
+    persistTab(this.store);
+    if (initial.place) this.store.setState({ place: placeForView(initial.place) });
     this.scale = new ScaleModel(this.world);
     this.apparent = new ApparentPlaces(this.world, this.scale);
     const beta = this.store.getState().scaleMode === 'readable' ? 1 : 0;
@@ -172,13 +175,21 @@ export class OrreryApp {
     this.sky.place = this.store.getState().place;
     this.sky.onPathEnd = (kind) => this.skyPathEnded(kind);
     const mode = this.store.getState().cameraMode;
-    if (mode === 'sky') this.enterSky({ instant: true });
-    else this.camera.setMode(mode);
+    if (mode === 'sky') {
+      this.enterSky({ instant: true });
+      if (initial.look) this.sky.setLook(initial.look);
+    } else {
+      this.camera.setMode(mode);
+      if (initial.view) this.camera.setView(initial.view);
+    }
     this.sampler = new OrbitSampler(this.world, createEphemeris(this.catalog));
     this.sampler.focusId = focus;
     this.clock.subscribe((snap) => this.store.setState({ clock: snap }));
-    persistPlace(this.store);
-    persistTab(this.store);
+  }
+
+  /** A body the camera can be centred on. */
+  private canFocus(id: string): boolean {
+    return this.world.has(id) && this.world.get(id).renderable;
   }
 
   /** Move orbit sampling to a worker; on any failure the sampler stays inline (budgeted). */
@@ -446,8 +457,8 @@ export class OrreryApp {
     };
   }
 
-  /** Climb from the ground back into space, above the place, in `mode`. */
-  private leaveSky(mode: SpaceMode): void {
+  /** Climb from the ground back into space, above the place, in `mode` (`instant`: be there). */
+  private leaveSky(mode: SpaceMode, opts: { instant?: boolean } = {}): void {
     if (!this.skyActive) return;
     const earth = this.world.get('earth');
     this.store.setState({ cameraMode: mode, focus: 'earth' });
@@ -466,7 +477,7 @@ export class OrreryApp {
     );
     this.sky.depart(target, now);
     this.store.setState({ flying: true });
-    if (this.reducedMotion) this.sky.finishPath(now);
+    if (this.reducedMotion || opts.instant) this.sky.finishPath(now);
   }
 
   private skyPathEnded(kind: 'arrive' | 'depart'): void {
@@ -579,6 +590,100 @@ export class OrreryApp {
 
   jumpTo(instant: Instant): void {
     this.clock.jumpTo(instant);
+  }
+
+  /**
+   * The view now, as a link holds it (sim/viewState.ts). The time is left out while the
+   * clock follows the present, so that the link shows its reader's present, unless `time`
+   * asks for it. The place is left out unless `place` asks for it or it came with a link:
+   * the address bar, which shows this, never holds the user's own place. A running clock
+   * is written to the second, a paused one exactly.
+   */
+  captureView(opts: { time?: boolean; place?: boolean } = {}): ViewState {
+    const s = this.store.getState();
+    const clock = this.clock;
+    const inSky = s.cameraMode === 'sky';
+    let instant: Instant | undefined;
+    if (opts.time ?? !clock.live) {
+      instant = clock.paused
+        ? clock.instant
+        : Instant.fromUnixMs(Math.round(clock.instant.toUnixMs() / 1000) * 1000);
+    }
+    const p = s.place;
+    return {
+      ...(instant ? { instant } : {}),
+      rate: clock.rate,
+      paused: clock.paused,
+      focus: s.focus,
+      mode: s.cameraMode,
+      // The sky is seen true to scale; the link keeps the scale to go back to.
+      scale: inSky ? (this.scaleBeforeSky ?? s.scaleMode) : s.scaleMode,
+      ...(inSky ? { look: this.sky.getGoal() } : { view: this.camera.getView('goal') }),
+      ...((opts.place ?? p.source === 'link')
+        ? {
+            place: { latDeg: p.latDeg, lonDeg: p.lonDeg, heightM: p.heightM, timeZone: p.timeZone },
+          }
+        : {}),
+      layers: layersOf(s.settings),
+    };
+  }
+
+  /**
+   * Show a view at once: a saved view or a curated moment (a link's is read at start-up).
+   * Its time, place and layers first (layers it does not name go back to their defaults, a
+   * view without a time is the present), then its body, mode and camera. A view without a
+   * camera flies to its body as a choice from the list would.
+   */
+  applyView(v: ViewState, placeLabel?: PlaceLabel): void {
+    // Settle any transition: a flight (and the arrival it leads to), an arrival on the
+    // ground or a departure from it.
+    this.camera.cancelFlight();
+    this.afterFlight = null;
+    if (this.skyActive && this.sky.moving) this.sky.finishPath(this.earthNow());
+    // Time first: where the bodies are sets the camera's frames.
+    if (v.instant) {
+      this.clock.jumpTo(v.instant);
+      this.clock.setRate(v.rate ?? 1);
+    } else {
+      this.clock.now();
+      if (v.rate !== undefined && v.rate !== 1) this.clock.setRate(v.rate);
+    }
+    if (v.paused) this.clock.pause();
+    else this.clock.play();
+    this.world.update(this.clock.instant);
+    this.store.setState((s) => ({ settings: applyLayers(s.settings, v.layers) }));
+    // A view without a place is seen from the user's own, as a link without one is.
+    if (v.place) this.store.setState({ place: placeForView(v.place, placeLabel) });
+    else if (this.store.getState().place.source === 'link')
+      this.store.setState({ place: ownPlace() });
+
+    const state = this.store.getState();
+    const focus = v.focus && this.canFocus(v.focus) ? v.focus : state.focus;
+    const mode = v.mode ?? state.cameraMode;
+    this.scene?.bodies.prefetch(focus);
+    if (mode === 'sky') {
+      this.store.setState({ focus });
+      if (!this.skyActive) this.enterSky({ instant: true });
+      if (v.scale) this.scaleBeforeSky = v.scale;
+      if (v.look) this.sky.setLook(v.look);
+      else this.sky.setLook(this.defaultLook(skyFrame(this.sky.place, this.earthNow())));
+      return;
+    }
+    if (this.skyActive) this.leaveSky(mode, { instant: true });
+    const scale = v.scale ?? state.scaleMode;
+    this.store.setState({ focus, cameraMode: mode, scaleMode: scale });
+    // The scale at once, without the blend.
+    this.scale.beta = this.scaleFrom = this.scaleTo = scale === 'readable' ? 1 : 0;
+    this.scaleT = 1;
+    const target = this.world.get(focus);
+    if (v.view) {
+      this.camera.flyTo(target, { instant: true });
+      this.camera.setMode(mode);
+      this.camera.setView(v.view);
+    } else {
+      this.camera.setMode(mode);
+      if (target !== this.camera.target) this.camera.flyTo(target, { instant: this.reducedMotion });
+    }
   }
 
   // ---------------------------------------------------------------------------------------

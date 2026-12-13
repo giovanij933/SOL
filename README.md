@@ -5,14 +5,14 @@ on the present moment and shows where everything is, to stated and tested tolera
 
 ![Earth at 13:00 UTC on 5 December 2026, with the info panel open](docs/images/earth.jpg)
 
-> **Status: milestone 3 of 5 (daily use) in progress.** The simulation, the precision
-> renderer and the explorer work, with physical light, Earth's sky, Saturn's rings, eclipse
-> shadows, the belts and comets' tails. For daily use there is now an almanac tested
-> against the US Naval Observatory and NASA, your place and time zone, a Today panel, and a
-> sky view from the ground that shows everything where you would see it, through the air,
-> with the constellations. Next come a bluer sky and darker nights there, then shareable
-> links and curated moments, then offline install. See
-> [ROADMAP.md](ROADMAP.md).
+> **Status: milestones 1–3 of 5 done (foundation, visual fidelity, daily use).** The
+> simulation, the precision renderer and the explorer work, with physical light, Earth's
+> sky, Saturn's rings, eclipse shadows, the belts and comets' tails. For daily use there is
+> an almanac tested against the US Naval Observatory and NASA, your place and time zone, a
+> Today panel, a sky view from the ground that shows everything where you would see it,
+> through the air, with the constellations, and links to any view, views saved on your
+> device and curated moments. Next comes ship quality: offline install, phones,
+> accessibility (milestone 4). See [ROADMAP.md](ROADMAP.md).
 
 ## What it does today
 
@@ -161,10 +161,35 @@ Press **?** in the app for every control. The main ones:
 | S · O · L                       | Scale · orbits · labels                       |
 | C · Z                           | Sky view: constellations · alt-az grid        |
 | T · P · I                       | Today · your place · the body's data          |
+| V                               | Views: share this view, saved views, moments  |
 
-URL options: `?t=2024-04-08T18:17:00Z` (a moment, UTC), `focus=moon`,
-`mode=orbit|track|lock|sky`, `scale=true|readable`, `gl=1` (force WebGL 2), `depth=log`
-(force logarithmic depth).
+### Links
+
+The address bar follows the view: a reload comes back to it, and the link can be shared as
+it is. **V** (or Views) gives a link with or without the time and the place, keeps views on
+this device, and opens curated moments: the 2024 total eclipse, Hale–Bopp at perihelion,
+3I/ATLAS passing Mars and the 2020 great conjunction, each claim in them tested against the
+engine or a published catalogue (3I/ATLAS's orbit is still provisional).
+
+| Parameter                                               | Holds                                                                                |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `t=2024-04-08T18:17:00Z`                                | The moment, UTC; without it, the present                                             |
+| `rate=3600` · `paused=1`                                | Simulated seconds per second · the clock stopped                                     |
+| `focus=moon`                                            | The body in view                                                                     |
+| `mode=orbit\|track\|lock\|sky` · `scale=true\|readable` | Camera mode · scale                                                                  |
+| `view=az,el,alt[,tilt]`                                 | The camera in space: degrees in the mode's frame, km above the surface               |
+| `look=az,alt,fov`                                       | The sky view: where the eye looks, degrees                                           |
+| `at=lat,lon[,height]` · `tz=Europe/Rome`                | A place (degrees, metres) and its time zone                                          |
+| `show=…` · `hide=…`                                     | Layers changed from the defaults: orbits, labels, stars, belts, constellations, grid |
+| `gl=1` · `depth=log`                                    | Force WebGL 2 · force logarithmic depth                                              |
+
+A parameter that does not read is ignored (the console says which); the rest still apply.
+
+**Your place stays yours.** It is kept on this device and sent nowhere. The address bar
+never holds it. A link holds it only when the "the place" box is ticked: by default for a
+view of the sky from a city, never by default for your device's position or one typed in.
+A place that comes with a link or a moment is used for that view only and never replaces
+yours.
 
 **Browsers:** current Chrome, Edge, Safari and Firefox. WebGPU is used where available,
 WebGL 2 elsewhere. Continuous testing runs on headless Chromium with software rendering;

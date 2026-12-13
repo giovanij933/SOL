@@ -5,8 +5,30 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added — M3 Daily use (in progress)
+### Added — M3 Daily use
 
+- **Links to any view, saved views and curated moments** (Views, or V).
+  - The address bar follows what is on screen, about once a second: a reload comes back to
+    it, and the link can be shared as it is. It holds the time (unless the clock follows
+    the present), the rate and pause, the body, the camera mode and scale, the camera
+    (`view=az,el,alt[,tilt]`, to a thousandth of its altitude from 1 m to 100 AU) or the
+    sky view's look (`look=az,alt,fov`), and the layers changed from the defaults. Links
+    read as written (`view=30,20,250000`, not `%2C`).
+  - Links shared before keep working (`?t=…&focus=…&mode=…&scale=…`). A parameter that does
+    not read is ignored with a note in the console, and the rest still apply; times without
+    a zone are UTC; times and cameras out of range are brought into it.
+  - The Views panel copies or shares a link with or without the time and the place, saves
+    views on this device (named, opened again, deleted) and opens curated moments: the
+    total solar eclipse of 8 April 2024 over North America, Hale–Bopp at perihelion seen
+    from Greenwich, 3I/ATLAS passing Mars on 3 October 2025, and Jupiter and Saturn 6′
+    apart from Rome on 21 December 2020. Every claim a moment makes (3 min 45 s of totality
+    at Findlay, Ohio; 0.91 AU from the Sun; 29 million km from Mars; the closest pairing
+    since 1623) is checked against EclipseWise's tables or the engine.
+  - Your place stays yours: the address bar never holds it, and a link holds it only when
+    the "the place" box is ticked, by default for a view of the sky from a city, never by
+    default for the device's position or one typed in. A place that comes with a link or a
+    moment is used for that view only (the clock says "for this view"; the place panel goes
+    back to yours) and is never stored.
 - **The sky from your place** (the Sky button, G or 4; `?mode=sky`). The view stands
   1.7 m above the ground at your place and looks at the sky as it is at the simulated
   moment.

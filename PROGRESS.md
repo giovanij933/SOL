@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, and the night sky's own light (moonlight, airglow) done; exit tests pass) · next: shareable URLs
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · next: M4 Ship quality (offline install)
 
 ### M1 exit criteria
 
@@ -23,11 +23,13 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-13)
 
-- Vitest: 562 tests in 52 files (unit + accuracy + optics twins).
+- Vitest: 596 tests in 55 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 72 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 71 tests (59 on WebGL 2, 12 on WebGPU). The whole suite last ran on
-  2026-12-13 (19.7 minutes on 2 workers, before the sampling spec's 4 tests were added):
+- Playwright: 77 tests (65 on WebGL 2, 12 on WebGPU); CI runs 39 of them
+  (`pnpm test:e2e:ci`). The views spec's 6 tests take 2.3 minutes on one worker. The whole
+  suite last ran on 2026-12-13 (19.7 minutes on 2 workers, before the sampling spec's 4
+  tests and the views spec's 6 were added):
   66 of 67 passed. The one failure, the Moon-from-the-ground exposure test, expected a
   full-Moon night to be exposed like a dark one, which the Moon's light in the air now
   changes (12× shorter); it now checks that the exposure is the same with the Moon drawn
@@ -295,7 +297,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
   `tests/e2e/boot.spec.ts` covers each case but the slow start, which was checked by hand
   (the message at 20 s, then gone once the code arrived at 23 s).
 
-## M3 Daily use — in progress
+## M3 Daily use — done 2026-12-13
 
 ### Exit criteria
 
@@ -696,11 +698,69 @@ shareable URLs remain.
   - Reviewed: Earth from 400 km over the Mediterranean on WebGPU, before (texels as squares, land and
     clouds) and after (smooth, as on WebGL 2).
 
+- **Links, saved views and curated moments** (`sim/viewState.ts`, `sim/moments.ts`,
+  `catalog/data/moments.json`; `app/urlSync.ts`, `app/savedViews.ts`, `OrreryApp.captureView`
+  and `applyView`; `ui/ViewsPanel.tsx`). Closes M3's scope in PLAN.md.
+  - A link holds the view: time (none while the clock follows the present, so a link
+    shows its reader's present), rate and pause, body, camera mode, scale, the camera in
+    space (`view=az,el,alt[,tilt]`, degrees in the mode's frame, km above the drawn
+    surface; in lock mode Earth-fixed longitude and latitude) or the look from the ground
+    (`look=az,alt,fov`), a place (`at`, `tz`) and the layers that differ from the defaults.
+    Angles are written with as many decimals as the altitude needs: the camera comes back
+    within 10⁻³ of its altitude from 1 m above the Moon to 1.5 × 10⁹ km. Links read as
+    written (`view=30,20,250000`, `formatQuery`), with '+' kept escaped (`Etc/GMT+5`).
+  - Read leniently: links of earlier versions still work; a bad parameter is dropped with
+    a note in the console and the rest applies; times without a zone are UTC, a '+' that
+    arrived as a space is read back, fractions beyond milliseconds are cut; times and
+    cameras out of range are brought into it; a place without a usable zone gets
+    `Etc/GMT±N` from its longitude.
+  - The address bar follows the view about once a second (`history.replaceState`, never a
+    new history entry; not while flying or hidden), the other parameters (`gl`, `debug`)
+    kept after the view's. A reload comes back to the same view.
+  - Privacy: the address bar never holds the user's own place, only a place that came with
+    a link or a moment. The share box ticks "the place" by default only for a view of the
+    sky from a city, a zone's guess or a link's place, never for the device's position or
+    one typed in. A place from a link is used for that view only: named by its
+    coordinates ("from the link") or by its moment, never stored, marked "for this view"
+    on the clock, with "Back to …" in the place panel; a view without a place goes back to
+    the user's own. A view whose place is the user's own spot (to the link's 5 decimals,
+    the zone compared canonically) comes back as theirs, so a saved view of home does not
+    put home in the address bar.
+  - Views panel (V): copy or share the link with or without the time and the place, save
+    views on the device (`orrery.views.v1`, up to 200; named, opened, deleted), open
+    moments.
+  - Moments, each claim checked (`tests/unit/moments.test.ts`, 18 tests): the 2024 eclipse
+    over North America from 15,000 km (totality at Findlay, Ohio: 3 min 45 s in
+    EclipseWise's local circumstances, the time within them, total by the engine too, and
+    at Mazatlán and Niagara Falls); Hale–Bopp at perihelion from Greenwich (within a day
+    of T, 0.91 AU, 24° up in the north-west with the Sun 17° down); 3I/ATLAS passing Mars
+    (29.0 million km at 05:00 UTC by an hourly scan, a hyperbolic orbit; provisional
+    elements, so marked); Jupiter and Saturn 5.9′ apart from Rome at dusk (the closest
+    since 1623, by a scan from 1623 to 2020). Place labels match the city list's nearest
+    city and the zone.
+  - Unit tests: the codec (13), places from views (3). e2e (`tests/e2e/views.spec.ts`, 6
+    tests, in CI's list): a link opens its view and the address bar keeps it across a
+    reload; the share box's defaults and link; a saved view survives a reload and is
+    deleted; the eclipse moment opens with Findlay's place, the stored place untouched,
+    and the place panel goes back to it; the conjunction from the panel puts Jupiter and
+    Saturn within 17 px of the centre and 33 px apart (5.95′ at 1.5°); in the sky view the
+    address bar holds the look and not the user's place.
+  - Reviewed in screenshots: the panel at 1280 × 800 and 390 × 844, a saved view, the
+    eclipse moment (the umbra over Ohio, "Findlay · for this view", 15:12:35 EDT), the
+    place panel's notice, the conjunction from Rome in twilight with four moons.
+  - Found on the way: from the ground the software GPU draws 0.2 frames/s at 1280 × 800
+    and a click waits on the frames (57 s; 24 s at 800 × 500): e2e tests click in space or
+    in a small window with the air hidden (CLAUDE.md). A total eclipse seen from the ground
+    shows a black sky without a corona: that moment is a view from space until both exist
+    (ROADMAP, M2 backlog).
+
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Shareable URLs for the full view state, favourites, curated moments.
+1. M4 Ship quality: the PWA (service worker, offline data, install), quality tiers and
+   dynamic resolution, the phone layout (the toolbar's four rows into a menu), an
+   accessibility review, real devices.
 
 ## Environment notes
 

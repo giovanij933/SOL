@@ -204,14 +204,23 @@ export class CameraController {
     }
   }
 
-  /** Current spherical view (degrees, km), for deep links. */
-  getView(): { altitudeKm: number; azDeg: number; elDeg: number; tiltDeg: number } {
+  /**
+   * Spherical view (degrees, km), for links: where the camera is now, or where it is
+   * settling after a drag or a zoom (`goal`).
+   */
+  getView(which: 'current' | 'goal' = 'current'): {
+    altitudeKm: number;
+    azDeg: number;
+    elDeg: number;
+    tiltDeg: number;
+  } {
+    const s = which === 'goal' ? this.goal : this.cur;
     const r = 180 / Math.PI;
     return {
-      altitudeKm: Math.exp(this.cur.logAlt),
-      azDeg: this.cur.az * r,
-      elDeg: this.cur.el * r,
-      tiltDeg: this.cur.tilt * r,
+      altitudeKm: Math.exp(s.logAlt),
+      azDeg: s.az * r,
+      elDeg: s.el * r,
+      tiltDeg: s.tilt * r,
     };
   }
 
