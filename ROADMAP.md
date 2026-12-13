@@ -5,6 +5,26 @@ current state is in [PROGRESS.md](PROGRESS.md). If time forces a cut, it is a cu
 breadth (fewer textured moons, fewer event types), never in correctness, and it is
 recorded at the bottom of this file.
 
+## Next: five proposed upgrades
+
+All five milestones are done (PROGRESS.md). [docs/final-report.md](docs/final-report.md)
+gives each upgrade's reason, work and proof; in order:
+
+1. **Real devices, then quality tiers**: iOS Safari, Android Chrome, desktop Safari and
+   Firefox, with a screen reader on each; quality tiers and the first-frame budget from
+   what they measure; a runner with a GPU so the rendering suite runs on every push.
+2. **The moons at JPL's precision**: JPL's satellite ephemerides (jup365, sat441, …) cut
+   into chunks like DE440's; the loader and evaluator carry over. The Galilean moons are
+   210–670 km off now.
+3. **Asteroids and comets at JPL's precision**: JPL's own solutions, non-gravitational
+   forces included, fetched from Horizons by the monthly refresh and fitted with Chebyshev
+   series in DE440's chunk format (replaces the cut n-body item; see Cuts).
+4. **The night sky's missing light**: the Milky Way (integrated starlight, without the
+   stars drawn one by one) and zodiacal light, calibrated to Leinert et al. (1998), with
+   earthshine on the Moon (Known issues).
+5. **Pointing the phone at the sky**: the sky view follows the device's orientation, with
+   a one-tap calibration on a bright body; alignment as good as the phone's sensors.
+
 ## M2 Visual fidelity
 
 Exit: reviewed screenshots of every hero view. Met 2026-12-11 (PROGRESS.md); what follows is

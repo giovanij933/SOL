@@ -14,7 +14,7 @@ on the present moment and shows where everything is, to stated and tested tolera
 > to any view, views saved on your device and curated moments. It installs, works offline,
 > has a layout for phones and has had an accessibility review. From 1890 to 2101 the Sun,
 > the planets and the Moon are placed by JPL's DE440 itself. Trials on real devices come
-> next. See [ROADMAP.md](ROADMAP.md).
+> next. See [ROADMAP.md](ROADMAP.md) and the [final report](docs/final-report.md).
 
 ## What it does today
 

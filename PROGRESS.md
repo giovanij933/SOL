@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · next: the final report
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md)
 
 ### M1 exit criteria
 
@@ -23,15 +23,17 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-13)
 
-- Vitest: 607 tests in 56 files (unit + accuracy + optics twins).
-- Pipeline (pytest): 72 tests; ruff and mypy --strict clean. The Triton calibration test
+- Vitest: 644 tests in 58 files (unit + accuracy + optics twins).
+- Pipeline (pytest): 83 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 78 tests (66 on WebGL 2, 12 on WebGPU); CI runs 40 of them
-  (`pnpm test:e2e:ci`, 5.8 minutes here on 2 workers). The whole suite last ran on
-  2026-12-13 (30.4 minutes on 2 workers, before the offline spec was added): 76 of 77
-  passed. The one failure, the WebGPU 1 m-above-Earth test, ran out of the default
-  3 minutes (it takes 2.9–3.0); it now has the slow budget its WebGL 2 twin had, and
-  passes on its own.
+- Playwright: 94 tests (82 on WebGL 2, 12 on WebGPU); CI runs 54 of them
+  (`pnpm test:e2e:ci`, in two shards side by side: 12.7 and 22.5 minutes on GitHub's
+  runners for the M4 commits). The whole suite ran on the M5 commit's build on 2026-12-13:
+  93 of 94 passed in 31.6 minutes on 2 workers. The one failure compared where Saturn
+  appears from the ground with astronomy-engine's place, to 7″; DE440's Saturn, which the
+  app now uses, is 10.5″ from it that evening. The test now moves astronomy-engine's place
+  to DE440's, read from the same chunk in Node, and the sky spec's 6 tests pass against
+  the same build (2.4 minutes).
 - Slow tests: the three 1 m-above-Earth tests (two precision tests on WebGL 2, one on
   WebGPU) take 3–4 minutes each on the software renderer and have the slow budget
   (9 minutes); the Moon-from-the-ground exposure test takes about 4 (it settles the
@@ -306,8 +308,8 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 Place and time zones, the Today panel, the sky view's camera, apparent places,
 constellations, grid, compass points, the night's metering, Earth's sky (ozone, multiple
-scattering) and the night sky's own light (moonlight in the air, airglow) are done;
-shareable URLs remain.
+scattering), the night sky's own light (moonlight in the air, airglow), links to any
+view, saved views and curated moments are done.
 
 ### Done
 
@@ -934,8 +936,9 @@ stable.py`, 5 tests). Checked by rebuilding everything from the cached inputs: e
 
 ### Next
 
-1. The final report.
-2. Real devices (M4), and the refresh workflow's first run on GitHub.
+The final report is written ([docs/final-report.md](docs/final-report.md)). Next: real
+devices (M4), the refresh workflow's first run on GitHub, then the upgrades it proposes
+(ROADMAP.md, "Next").
 
 ## Environment notes
 
