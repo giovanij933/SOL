@@ -70,7 +70,11 @@ PROGRESS.md); what is left below is backlog.
 
 Exit: installable PWA that works offline; Lighthouse PWA checks; accessibility review.
 
-- PWA: service worker with precache, offline data, install prompt.
+- PWA: service worker with precache, offline data, install prompt: done (PROGRESS.md).
+  Lighthouse dropped its PWA category in version 12; the checks it ran are Chrome's
+  installability checks, which `tests/e2e/offline.spec.ts` asserts. Install is offered by
+  the browser's own controls; an Install item of the app's own (`beforeinstallprompt`,
+  Chromium only) can join the phone menu.
 - Quality tiers and dynamic resolution; performance budgets checked in CI (first frame on
   a mid-range phone under 2 s; the main bundle, 465 KB gzipped with the sky view, split by route).
 - Phone layout: the toolbar wraps to four rows beside the clock below 400 px; collapse it

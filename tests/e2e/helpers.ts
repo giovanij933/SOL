@@ -196,7 +196,14 @@ declare global {
 }
 
 /** Console messages that are not failures: SwiftShader performance notes, dev chatter. */
-const BENIGN = [/GL Driver Message/, /\[vite\]/, /React DevTools/, /GPU stall due to ReadPixels/];
+const BENIGN = [
+  /GL Driver Message/,
+  /\[vite\]/,
+  /React DevTools/,
+  /GPU stall due to ReadPixels/,
+  // Playwright's own note, where it blocks the service worker (playwright.config.ts).
+  /Service Worker registration blocked by Playwright/,
+];
 
 export interface OpenedApp {
   /** Errors and warnings logged so far (benign ones dropped). */
@@ -211,7 +218,9 @@ export async function openApp(page: Page, query: string, minFrames = 3): Promise
     if (m.type() !== 'error' && m.type() !== 'warning') return;
     const text = m.text();
     if (BENIGN.some((re) => re.test(text))) return;
-    problems.push(`[${m.type()}] ${text}`);
+    // Chrome's "Failed to load resource" does not say which: the location does.
+    const url = text.startsWith('Failed to load resource') ? ` (${m.location().url})` : '';
+    problems.push(`[${m.type()}] ${text}${url}`);
   });
   const sep = query.includes('?') ? '&' : '?';
   await page.goto(`/${query}${sep}debug=1`);

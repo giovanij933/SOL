@@ -5,6 +5,22 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — M4 Ship quality (in progress)
+
+- **Install it; it works offline.** A web manifest with icons (any and maskable) and a
+  service worker: after the first visit the code, the data (the city list and the belts
+  included), the fonts and every body's first map are kept, about 10 MB, and larger maps
+  as they are first seen. A link opens offline too. A new version installs in the
+  background (an open app looks hourly); a line above the time controls offers to reload
+  into it, back to the same view.
+
+### Fixed — found making it work offline
+
+- **A map that failed to load was asked for again every frame.** Offline (or on a failing
+  network) that meant a failed request, and a console error, 60 times a second. A file
+  that fails is now left alone for a minute, and the next smaller one better than the map
+  in use is tried instead.
+
 ### Added — M3 Daily use
 
 - **Links to any view, saved views and curated moments** (Views, or V).

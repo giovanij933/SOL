@@ -2,7 +2,8 @@
  * Entry point: read the view from the URL, build the app, mount the UI.
  *
  * The URL holds the view (sim/viewState.ts: time, body, mode, scale, camera or look,
- * place, layers) and is kept up to date as the view changes (app/urlSync.ts). Besides:
+ * place, layers) and is kept up to date as the view changes (app/urlSync.ts). The service
+ * worker keeps the app for offline use (app/pwa.ts). Besides:
  *   gl=1 force WebGL 2 · depth=log force logarithmic depth
  *   debug=1 expose window.__orrery for automated tests
  */
@@ -15,6 +16,7 @@ import './ui/styles.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { OrreryApp, type StartOptions } from './app/app';
+import { registerPwa } from './app/pwa';
 import { syncUrl } from './app/urlSync';
 import { decodeView } from './sim/viewState';
 import { bootFailed } from './ui/boot';
@@ -31,6 +33,7 @@ const start: StartOptions = {
   forceLogDepth: params.get('depth') === 'log',
 };
 syncUrl(app);
+registerPwa(app.store);
 
 if (params.get('debug') === '1' || import.meta.env.DEV) {
   (window as unknown as { __orrery: OrreryApp }).__orrery = app;

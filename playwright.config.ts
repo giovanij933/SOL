@@ -29,6 +29,9 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     reducedMotion: 'reduce',
     trace: 'off',
+    // The service worker would store 9 MB in the background of every test: only the
+    // offline spec lets it run.
+    serviceWorkers: 'block',
   },
   projects: [
     {

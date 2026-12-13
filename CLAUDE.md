@@ -172,6 +172,14 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   step with the frames: there a click can take a minute. e2e tests that click on the
   ground use an 800 × 500 window and hide the atmosphere and ground first, or act through
   `page.evaluate`.
+- The service worker (`VitePWA` in vite.config.ts; `app/pwa.ts`) keeps what its
+  `globPatterns` match at install: a new file under `public/data/` is kept by `data/*`; a
+  new texture only if it is 720 or 1024 px wide or a PNG (larger maps are cached on first
+  use, in a cache named after the maps' contents); a new kind of file in the build (a font
+  format, say) needs its own pattern, or it is missing offline. The e2e tests block the
+  worker (`serviceWorkers: 'block'` in playwright.config.ts) except
+  `tests/e2e/offline.spec.ts`. Workers only run from a build (`pnpm build && pnpm preview`),
+  not from `pnpm dev`.
 - The constellation figures, the alt-az grid, the constellations' names and the compass
   points are drawn only in the sky view. Names and compass points keep clear of the
   interface's panels (`[data-chrome]`, measured twice a second): a test that checks where

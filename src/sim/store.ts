@@ -41,6 +41,14 @@ export interface RendererInfo {
   readonly depth: 'reversed-z' | 'logarithmic';
 }
 
+/** The service worker's news (app/pwa.ts). */
+export interface PwaState {
+  /** The app has just been stored for offline use (the first visit). */
+  readonly offlineReady: boolean;
+  /** A new version is stored and waits for a reload. */
+  readonly updateReady: boolean;
+}
+
 export interface AppState {
   readonly focus: BodyId;
   readonly cameraMode: CameraMode;
@@ -49,6 +57,7 @@ export interface AppState {
   readonly settings: Settings;
   /** Where the observer is, for local times, rise and set, and the sky view. */
   readonly place: Place;
+  readonly pwa: PwaState;
   readonly panels: {
     readonly info: boolean;
     readonly search: boolean;
@@ -88,6 +97,7 @@ export function createAppStore(initial: Partial<AppState> = {}): AppStore {
     place: guessPlace(deviceTimeZone()),
     panels: { info: true, search: false, help: false, place: false, views: false },
     infoTab: 'body',
+    pwa: { offlineReady: false, updateReady: false },
     renderer: null,
     flying: false,
     fatal: null,

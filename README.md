@@ -191,6 +191,13 @@ view of the sky from a city, never by default for your device's position or one 
 A place that comes with a link or a moment is used for that view only and never replaces
 yours.
 
+**Install it, use it offline.** The browser offers to install Orrery (Install, or Add
+to Home Screen). After the first visit it works without a network: it keeps the code, the
+data and every body's first map (about 10 MB, fetched in the background on the first
+visit); the larger maps of what you zoom in on are kept as you first see them. An open app
+looks for a new version every hour; when one is ready, a line above the time controls
+offers to reload into it, back to the same view.
+
 **Browsers:** current Chrome, Edge, Safari and Firefox. WebGPU is used where available,
 WebGL 2 elsewhere. Continuous testing runs on headless Chromium with software rendering;
 real phones have not been tested yet (milestone 4).

@@ -11,6 +11,7 @@ import { AppContext, useApp, useAppState, useTelemetryRescan } from './context';
 import { Icon } from './icons';
 import { InfoPanel } from './InfoPanel';
 import { PlacePanel } from './PlacePanel';
+import { PwaNotice } from './PwaNotice';
 import { Search } from './Search';
 import { TimeBar } from './TimeBar';
 import { ViewsPanel } from './ViewsPanel';
@@ -69,6 +70,7 @@ function Overlays() {
       {panels.help && <Help />}
       {panels.place && <PlacePanel />}
       {panels.views && <ViewsPanel />}
+      <PwaNotice />
     </>
   );
 }

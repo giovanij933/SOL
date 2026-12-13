@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Orrery's icon to be masked (full bleed): the same, within the central 80 % circle. -->
+  <defs>
+    <radialGradient id="sky" cx="0.5" cy="0.42" r="0.7">
+      <stop offset="0" stop-color="#16213a" />
+      <stop offset="1" stop-color="#04060c" />
+    </radialGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe9a8" stop-opacity="0.9" />
+      <stop offset="0.35" stop-color="#ffb648" stop-opacity="0.45" />
+      <stop offset="1" stop-color="#ff8a1f" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)" />
+  <g fill="none" stroke="#9fb3d6" stroke-width="7" stroke-opacity="0.6" transform="rotate(-20 256 256)">
+    <ellipse cx="256" cy="256" rx="118" ry="50" />
+    <ellipse cx="256" cy="256" rx="178" ry="78" />
+  </g>
+  <circle cx="256" cy="256" r="74" fill="url(#glow)" />
+  <circle cx="256" cy="256" r="34" fill="#fff4d2" />
+  <circle cx="146" cy="278" r="17" fill="#5fb0ff" />
+  <circle cx="387.5" cy="166.6" r="12" fill="#f0a35e" />
+</svg>

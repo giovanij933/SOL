@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · next: M4 Ship quality (offline install)
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality in progress (installable and offline done) · next: quality tiers
 
 ### M1 exit criteria
 
@@ -23,20 +23,18 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-13)
 
-- Vitest: 596 tests in 55 files (unit + accuracy + optics twins).
+- Vitest: 598 tests in 55 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 72 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 77 tests (65 on WebGL 2, 12 on WebGPU); CI runs 39 of them
-  (`pnpm test:e2e:ci`). The views spec's 6 tests take 2.3 minutes on one worker. The whole
-  suite last ran on 2026-12-13 (19.7 minutes on 2 workers, before the sampling spec's 4
-  tests and the views spec's 6 were added):
-  66 of 67 passed. The one failure, the Moon-from-the-ground exposure test, expected a
-  full-Moon night to be exposed like a dark one, which the Moon's light in the air now
-  changes (12× shorter); it now checks that the exposure is the same with the Moon drawn
-  and without, as its dusk part did, and passes on its own. The sampling spec passes on
-  both back-ends (21 s).
-- Slow tests: the two 1 m-above-Earth precision tests take about 3 minutes each on the
-  software renderer, the Moon-from-the-ground exposure test about 4 (it settles the
+- Playwright: 78 tests (66 on WebGL 2, 12 on WebGPU); CI runs 40 of them
+  (`pnpm test:e2e:ci`, 5.8 minutes here on 2 workers). The whole suite last ran on
+  2026-12-13 (30.4 minutes on 2 workers, before the offline spec was added): 76 of 77
+  passed. The one failure, the WebGPU 1 m-above-Earth test, ran out of the default
+  3 minutes (it takes 2.9–3.0); it now has the slow budget its WebGL 2 twin had, and
+  passes on its own.
+- Slow tests: the three 1 m-above-Earth tests (two precision tests on WebGL 2, one on
+  WebGPU) take 3–4 minutes each on the software renderer and have the slow budget
+  (9 minutes); the Moon-from-the-ground exposure test takes about 4 (it settles the
   exposure seven times). The place spec's 6 tests take 1.8 minutes, the Today spec's 4
   about a minute, the sky spec's 6 1.9 minutes.
 
@@ -754,13 +752,48 @@ shareable URLs remain.
     shows a black sky without a corona: that moment is a view from space until both exist
     (ROADMAP, M2 backlog).
 
+## M4 Ship quality — in progress
+
+### Done
+
+- **Installable, offline after the first visit (2026-12-13).** `vite-plugin-pwa` writes the
+  web manifest (name, icons any and maskable, standalone, black) and a Workbox service
+  worker; `app/pwa.ts` registers it and `ui/PwaNotice.tsx` says when the app works offline
+  or a new version is ready (ARCHITECTURE.md, "Offline (service worker)").
+  - What is kept at install: 70 files, 10.2 MB: the code (1.9 MB with both workers), its
+    fonts (255 KiB), the data (5.2 MB: the city list and the belts' 2.3 MB included) and
+    every body's first map (2.5 MB). Larger maps are kept as they are first used, from the
+    first visit on (the worker takes the page over when it activates), in a cache named
+    after the maps' contents: their file names never change, so a changed map gets a new
+    cache, and the app deletes the old ones.
+  - Verified: `tests/e2e/offline.spec.ts` (25 s, in the CI list): Chrome reports no
+    installability problem but the one any automated (incognito-like) window has, and
+    the manifest parses without errors; the files above are kept and a larger map is
+    kept once used; with the network off, a file never kept fails and the kept map
+    loads; a reload offline boots, is served by the worker, draws Earth with its 1024 px
+    map, finds Vienna as "wien" and computes Today. Built with the Pages base
+    (`VITE_BASE=/SOL/`), the icon and manifest links and the worker carry it.
+  - Checked by hand on a copy of the build: the "works offline" line appears about 5 s
+    after the first load and goes after 8; with the worker file changed, a reload offers
+    the new version, and Reload activates it and comes back to the same view. Screenshots
+    at 1280 × 800 and 390 × 844 (on a phone the line covers the open panel's foot until
+    it goes or is closed).
+  - Found on the way: a map that failed to load was asked for again every frame (now left
+    alone for a minute, the next smaller one tried; 2 unit tests); the fonts were not
+    kept (no pattern for woff2); a large map seen on the first visit was not kept, as the
+    worker only controlled later visits; Chrome's "Failed to load resource" console error
+    does not name the file, so the e2e helpers now add its URL; the notice's live region
+    now stays in the page (screen readers can miss a region that arrives with its text).
+  - An open app looks for a new version hourly. Not yet tried on a real phone.
+
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. M4 Ship quality: the PWA (service worker, offline data, install), quality tiers and
-   dynamic resolution, the phone layout (the toolbar's four rows into a menu), an
-   accessibility review, real devices.
+1. Quality tiers and dynamic resolution; a bundle-size budget checked on CI.
+2. The phone layout: the toolbar's four rows into a menu.
+3. An accessibility review (axe, keyboard paths, the canvas's label, reduced motion).
+4. Real devices.
 
 ## Environment notes
 

@@ -7,7 +7,9 @@
  * the store loads the smallest file that covers it — nothing at all for bodies a few pixels
  * across. Upgrades replace and free the previous texture, so memory follows what is on screen
  * rather than the size of the catalogue. Missing keys are not errors: the body keeps its
- * catalogue colour.
+ * catalogue colour. A file that fails to load (offline, a larger file never seen online) is
+ * not asked for again for `RETRY_FAILED_MS`; meanwhile the next smaller file better than
+ * the one in use is tried, which the service worker may have kept.
  */
 
 import {
@@ -22,6 +24,14 @@ import {
 
 /** Anisotropic filtering of the body maps (radial strips excepted). */
 export const MAP_ANISOTROPY = 8;
+
+/** How long a file that failed to load is left alone before it is asked for again, ms. */
+export const RETRY_FAILED_MS = 60_000;
+
+/** What loads a file into a texture (three.js's `TextureLoader`; a stand-in in tests). */
+export interface FileLoader {
+  loadAsync(url: string): Promise<Texture>;
+}
 
 /**
  * How every body map is sampled: trilinear and anisotropic, except a radial strip (one texel
@@ -88,15 +98,19 @@ interface Slot {
   /** Not a colour: no sRGB decoding. */
   readonly data: boolean;
   readonly listeners: Set<Listener>;
+  /** When each file that failed to load was asked for (ms, `performance.now()`), by width. */
+  readonly failedAt: Map<number, number>;
 }
 
 export class TextureStore {
   private manifest: TextureManifest | null = null;
-  private readonly loader = new TextureLoader();
   private readonly slots = new Map<string, Slot>();
   private disposed = false;
 
-  constructor(private readonly baseUrl: string) {}
+  constructor(
+    private readonly baseUrl: string,
+    private readonly loader: FileLoader = new TextureLoader(),
+  ) {}
 
   async init(): Promise<void> {
     try {
@@ -149,12 +163,14 @@ export class TextureStore {
    * at least that wide (or the largest there is) if it is better than what is loaded. Cheap
    * when nothing changes: call it every frame.
    */
-  want(key: string, wantWidth: number): void {
+  want(key: string, wantWidth: number, nowMs = performance.now()): void {
     if (!(wantWidth > 0)) return;
     const slot = this.slot(key);
     if (!slot || slot.loadingWidth > 0) return;
-    const target =
-      slot.files.find((f) => f.width >= wantWidth) ?? slot.files[slot.files.length - 1];
+    const usable = slot.files.filter(
+      (f) => !(nowMs - (slot.failedAt.get(f.width) ?? -Infinity) < RETRY_FAILED_MS),
+    );
+    const target = usable.find((f) => f.width >= wantWidth) ?? usable[usable.length - 1];
     if (!target || target.width <= slot.currentWidth) return;
     slot.loadingWidth = target.width;
     this.loader
@@ -170,12 +186,14 @@ export class TextureStore {
         const old = slot.current;
         slot.current = t;
         slot.currentWidth = target.width;
+        slot.failedAt.delete(target.width);
         for (const fn of slot.listeners) fn(t, target.width);
         // Listeners have switched to the new texture; free the old one's GPU memory.
         old?.dispose();
       })
       .catch(() => {
-        // Leave currentWidth as it was; a later request may retry a smaller file.
+        // Keep the file in use; leave this one alone for a while (not every frame).
+        slot.failedAt.set(target.width, nowMs);
       })
       .finally(() => {
         slot.loadingWidth = 0;
@@ -215,6 +233,7 @@ export class TextureStore {
       strip: !!entry.radiiKm,
       data: entry.data === true,
       listeners: new Set(),
+      failedAt: new Map(),
     };
     this.slots.set(key, slot);
     return slot;
