@@ -5,15 +5,16 @@ on the present moment and shows where everything is, to stated and tested tolera
 
 ![Earth at 13:00 UTC on 5 December 2026, with the info panel open](docs/images/earth.jpg)
 
-> **Status: milestones 1–3 of 5 done (foundation, visual fidelity, daily use).** The
-> simulation, the precision renderer and the explorer work, with physical light, Earth's
-> sky, Saturn's rings, eclipse shadows, the belts and comets' tails. For daily use there is
-> an almanac tested against the US Naval Observatory and NASA, your place and time zone, a
-> Today panel, a sky view from the ground that shows everything where you would see it,
-> through the air, with the constellations, and links to any view, views saved on your
-> device and curated moments. Ship quality (milestone 4) is under way: it installs, works
-> offline, has a layout for phones and has had an accessibility review; trials on real
-> devices come next. See [ROADMAP.md](ROADMAP.md).
+> **Status: all five milestones done (foundation, visual fidelity, daily use, ship
+> quality, precision).** The simulation, the precision renderer and the explorer work,
+> with physical light, Earth's sky, Saturn's rings, eclipse shadows, the belts and comets'
+> tails. For daily use there is an almanac tested against the US Naval Observatory and
+> NASA, your place and time zone, a Today panel, a sky view from the ground that shows
+> everything where you would see it, through the air, with the constellations, and links
+> to any view, views saved on your device and curated moments. It installs, works offline,
+> has a layout for phones and has had an accessibility review. From 1890 to 2101 the Sun,
+> the planets and the Moon are placed by JPL's DE440 itself. Trials on real devices come
+> next. See [ROADMAP.md](ROADMAP.md).
 
 ## What it does today
 
@@ -124,22 +125,25 @@ Measured against JPL's DE440 ephemeris, JPL Horizons and ERFA (the IAU's SOFA li
 These are the largest errors found; every bound and its justification is in
 [tests/accuracy/tolerances.ts](tests/accuracy/tolerances.ts).
 
-| What                                           | Largest error measured (1900–2100)                                                                                                                                                                                                                                                                           |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Time scales (UTC, TAI, TT, TDB) vs ERFA        | 10⁻¹⁶ day; TDB − TT 8 µs                                                                                                                                                                                                                                                                                     |
-| Sidereal time vs ERFA (same IAU 2000B model)   | 4 µas                                                                                                                                                                                                                                                                                                        |
-| Planets, as seen from Earth                    | 2″ (Sun) to 21.5″ (Saturn)                                                                                                                                                                                                                                                                                   |
-| The Moon, from Earth's centre                  | 15 km                                                                                                                                                                                                                                                                                                        |
-| Galilean moons                                 | 210–670 km                                                                                                                                                                                                                                                                                                   |
-| Moons of Saturn, Uranus and Mars               | the published theories (TASS 1.7, GUST86, Lainey 2007), ported to within 1 mm of their original code; not yet checked against Horizons here                                                                                                                                                                  |
-| Asteroids and comets (two-body orbits)         | 49″ (main belt) to 83″ (Bennu) within a year of the elements' epoch; grows after                                                                                                                                                                                                                             |
-| Belt dots (two-body orbits from 2013 elements) | 1.4° (main belt) within 13 years of 2013, 2.5° within 27; Pluto's dot 146″ within 10 years. The GPU draws each within 0.05 px of the float64 result                                                                                                                                                          |
-| Stars (HYG v4.1, to magnitude 8)               | within 0.5″ of their J2000 places for the fast movers checked, after correcting HYG's right ascensions (up to 15″ off)                                                                                                                                                                                       |
-| Eclipses vs NASA's catalogues                  | the Moon's shadow axis within 10.9 km of greatest eclipse (264 central solar eclipses); type and magnitude as catalogued                                                                                                                                                                                     |
-| Almanac against USNO, DE440 and NASA           | rises and sets within 0.96 min of USNO's tables (5,909); Moon phases within 0.65 min and seasons within 1.04 min where ΔT is observed (up to 1.8 min by 2100, as USNO's forecast of ΔT and ours part); phases within 7.3 s of DE440; the type of all 452 solar eclipses of 1901–2100 as NASA catalogues them |
-| Comets' tails (the Finson–Probstein model)     | each dust packet within 7 mm of an independent integrator; the light drawn within 0.5 % of the model's. The model's brightness is an estimate, good to a factor of a few                                                                                                                                     |
+| What                                             | Largest error measured (1900–2100)                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sun, planets and Moon, 1890–2101 (JPL DE440)     | 1.2 mm from jplephem reading the same DE440 file; against JPL Horizons (DE441), 0.1 m for Mercury, Venus and Earth (its rounding) and 3.5 m for the Moon, where the two integrations differ. Before a decade's data arrives, and offline in a decade not yet seen, astronomy-engine's places below           |
+| Time scales (UTC, TAI, TT, TDB) vs ERFA          | 10⁻¹⁶ day; TDB − TT 8 µs                                                                                                                                                                                                                                                                                     |
+| Sidereal time vs ERFA (same IAU 2000B model)     | 4 µas                                                                                                                                                                                                                                                                                                        |
+| Planets (astronomy-engine), seen from Earth      | 2″ (Sun) to 21.5″ (Saturn)                                                                                                                                                                                                                                                                                   |
+| The Moon (astronomy-engine), from Earth's centre | 15 km                                                                                                                                                                                                                                                                                                        |
+| Galilean moons                                   | 210–670 km                                                                                                                                                                                                                                                                                                   |
+| Moons of Saturn, Uranus and Mars                 | the published theories (TASS 1.7, GUST86, Lainey 2007), ported to within 1 mm of their original code; not yet checked against Horizons here                                                                                                                                                                  |
+| Asteroids and comets (two-body orbits)           | 49″ (main belt) to 83″ (Bennu) within a year of the elements' epoch; grows after                                                                                                                                                                                                                             |
+| Belt dots (two-body orbits from 2013 elements)   | 1.4° (main belt) within 13 years of 2013, 2.5° within 27; Pluto's dot 146″ within 10 years. The GPU draws each within 0.05 px of the float64 result                                                                                                                                                          |
+| Stars (HYG v4.1, to magnitude 8)                 | within 0.5″ of their J2000 places for the fast movers checked, after correcting HYG's right ascensions (up to 15″ off)                                                                                                                                                                                       |
+| Eclipses vs NASA's catalogues                    | the Moon's shadow axis within 10.9 km of greatest eclipse (264 central solar eclipses); type and magnitude as catalogued                                                                                                                                                                                     |
+| Almanac against USNO, DE440 and NASA             | rises and sets within 0.96 min of USNO's tables (5,909); Moon phases within 0.65 min and seasons within 1.04 min where ΔT is observed (up to 1.8 min by 2100, as USNO's forecast of ΔT and ours part); phases within 7.3 s of DE440; the type of all 452 solar eclipses of 1901–2100 as NASA catalogues them |
+| Comets' tails (the Finson–Probstein model)       | each dust packet within 7 mm of an independent integrator; the light drawn within 0.5 % of the model's. The model's brightness is an estimate, good to a factor of a few                                                                                                                                     |
 
-A precision tier built from DE440 itself (≤ 1 m for planets and the Moon) is milestone 5.
+Where DE440 holds the instant, its own Chebyshev records are evaluated in the browser:
+the app fetches the decade on screen (0.7 MB) and keeps the present one for offline use.
+The information panel names the source of each body's place and its tier.
 
 ## Use it
 
@@ -195,8 +199,9 @@ yours.
 
 **Install it, use it offline.** The browser offers to install Orrery (Install, or Add
 to Home Screen). After the first visit it works without a network: it keeps the code, the
-data and every body's first map (about 10 MB, fetched in the background on the first
-visit); the larger maps of what you zoom in on are kept as you first see them. An open app
+data, every body's first map and JPL's ephemeris for the present decade (about 10.5 MB,
+fetched in the background on the first visit); the larger maps of what you zoom in on,
+and other decades, are kept as you first see them. An open app
 looks for a new version every hour; when one is ready, a line above the time controls
 offers to reload into it, back to the same view.
 

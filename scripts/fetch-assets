@@ -7,15 +7,16 @@
 #   scripts/fetch-assets                 fetch whatever is missing
 #   scripts/fetch-assets --force         fetch everything again (picks up new IERS data)
 #   scripts/fetch-assets --only iers     only sources whose name starts with "iers"
-#   scripts/fetch-assets --regenerate    then rebuild tables, fixtures, star data and
-#                                        textures, and list what changed
+#   scripts/fetch-assets --regenerate    then rebuild tables, fixtures, star data,
+#                                        textures and DE440 chunks, and list what changed
 #
 # Needs uv (https://docs.astral.sh/uv/). The raw inputs take about 270 MB and are never
 # committed; .cache/raw/fetch-log.json records which URL each file came from.
 #
 # From the cached inputs the rebuild is reproducible: on unchanged inputs it changes no
-# file. A diff after --force --regenerate is new upstream data: run `pnpm check` and
-# `pnpm test:e2e`, read the diff, then commit it.
+# file, whatever the day (a rebuilt file keeps its date: pipeline/.../stable.py). A diff
+# after --force --regenerate is new upstream data: run `pnpm check` and `pnpm test:e2e`,
+# read the diff, then commit it. .github/workflows/refresh-data.yml does this monthly.
 
 set -euo pipefail
 
@@ -56,7 +57,7 @@ if ((status != 0)); then
 fi
 
 if $regenerate; then
-  for step in tables fixtures data textures; do
+  for step in tables fixtures data textures de; do
     echo "Regenerating: $step"
     uv run orrery-pipeline "$step"
   done

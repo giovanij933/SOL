@@ -21,6 +21,7 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
 | Refresh all data, see diff    | `scripts/fetch-assets --force --regenerate`                                  |
 | Pipeline: regenerate tables   | `cd pipeline && uv run orrery-pipeline tables`                               |
 | Pipeline: regenerate fixtures | `cd pipeline && uv run orrery-pipeline fixtures`                             |
+| Pipeline: DE440 chunks        | `cd pipeline && uv run orrery-pipeline de` (needs `.cache/raw/de440s.bsp`)   |
 | Pipeline checks               | `cd pipeline && uv run ruff check && uv run mypy src tests && uv run pytest` |
 
 ## Invariants — never break these
@@ -200,3 +201,20 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   it over a canvas: `tests/e2e/contrast.spec.ts` (local, it reads pixels) measures it
   over the Moon and Earth's limb. Dim text drawn over the scene without a panel uses
   `--ink-2`; `--ink-3` is for panels.
+- Positions come from DE440 (tier P) only where its chunk for that decade is held
+  (`app/precision.ts`); before it arrives, astronomy-engine's places differ by up to 2,900
+  km from the barycentre (Earth and the Moon together) and, seen from Earth, up to 21.5″
+  (Saturn). `openApp` waits for `precision.settled`; a test that jumps in time and measures
+  positions waits for it again. The orbit worker and the events worker have no chunks:
+  orbit paths and the Today report stay on the B tier. A test that compares where a planet
+  appears with astronomy-engine to arcseconds moves astronomy-engine's place to DE440's
+  first (`expectedFromDe440`, tests/e2e/sky.spec.ts): its Saturn is 10.5″ from DE440's on
+  that test's evening.
+- Generated text files carry the date they were generated, and keep it when a rebuild
+  changes nothing else (`pipeline/src/orrery_pipeline/stable.py`). A new generator writes
+  through `tsgen.write`, `write_fixture` or `stable.write_text`, or the monthly refresh
+  (`.github/workflows/refresh-data.yml`) opens a pull request for a date alone.
+- Playwright loads the test files in each worker as it starts: editing
+  `tests/e2e/helpers.ts` while a suite runs changes what its later workers run (an
+  M4 run failed this way). Run a long suite from a separate worktree, or leave the tests
+  alone until it ends.

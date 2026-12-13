@@ -88,6 +88,13 @@ export class CompositeEphemeris {
     return out;
   }
 
+  /** Forget the memoised states: a provider's coverage changed (a DE440 chunk arrived). */
+  invalidate(): void {
+    this.cache.clear();
+    this.cacheJd1 = NaN;
+    this.cacheJd2 = NaN;
+  }
+
   /** Which provider and tier produced `body` at `tdb`. */
   sourceOf(body: BodyId, tdb: JulianDate): StateSource {
     return this.resolve(body, tdb).source;

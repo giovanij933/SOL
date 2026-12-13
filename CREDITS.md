@@ -112,7 +112,8 @@ in the Latin alphabet; one entry left out, a house listed as a populated place
 | Leap seconds, UT1−UTC (ΔT tables)                                                             | [IERS](https://www.iers.org/) Earth Orientation Centre                                                                                                            | Free to use with attribution                           |
 | Two-body elements and magnitude laws of comets and small bodies                               | [Minor Planet Center](https://minorplanetcenter.net/) (via Stellarium's `ssystem_minor.ini`, numbers only) and [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) | MPC: free use with acknowledgement; JPL: public domain |
 | Rotation models                                                                               | IAU WGCCRE (Archinal et al. 2018, Celest. Mech. Dyn. Astron. 130:22)                                                                                              | Published reference                                    |
-| GMs, DE440                                                                                    | JPL (Park et al. 2021, AJ 161:105)                                                                                                                                | Public domain                                          |
+| JPL DE440's Chebyshev records, 1890–2101 (`public/data/de440/`: planets, Moon; tier P)        | JPL (R. S. Park, W. M. Folkner, J. G. Williams & D. H. Boggs 2021, AJ 161:105), from `de440s.bsp`                                                                 | Public domain                                          |
+| GMs from DE440                                                                                | JPL (Park et al. 2021, AJ 161:105)                                                                                                                                | Public domain                                          |
 | Kepler's equation's starting value, in the belts' shader                                      | S. Mikkola (1987, Celest. Mech. 40, 329)                                                                                                                          | Published method                                       |
 | Polynomial sine and cosine, in the belts' shader                                              | Coefficients of `sinf` and `cosf` from S. L. Moshier's Cephes Math Library; range reduction after W. J. Cody & W. Waite (1980)                                    | Cephes: "may be used freely"                           |
 | Comets' dust tails: grains released over time, each on its own orbit under radiation pressure | M. L. Finson & R. F. Probstein (1968, ApJ 154, 327)                                                                                                               | Published method                                       |
@@ -196,8 +197,9 @@ catalogue cites the numbers' sources per value (`src/catalog/data/sources.json`)
 
 ## Used for validation only (not shipped)
 
-- **JPL DE440** (`de440s.bsp`, Park et al. 2021): barycentric reference vectors in
-  `tests/fixtures/`. Public domain.
+- **JPL DE440** (`de440s.bsp`, Park et al. 2021): besides the records shipped above,
+  reference vectors in `tests/fixtures/`, evaluated with
+  [jplephem](https://github.com/brandon-rhodes/python-jplephem) (MIT). Public domain.
 - **JPL Horizons, USNO and NASA eclipse catalogue outputs**: reference fixtures for the
   accuracy tests. Public domain.
 - **ERFA** (BSD-3-Clause): the C library, run by the pipeline to produce reference values

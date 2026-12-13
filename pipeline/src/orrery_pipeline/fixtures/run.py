@@ -8,6 +8,7 @@ STEPS = {
     "erfa": "orrery_pipeline.fixtures.erfa_fixtures",
     "horizons": "orrery_pipeline.fixtures.horizons_parse",
     "de440": "orrery_pipeline.fixtures.de440_vectors",
+    "de440-exact": "orrery_pipeline.fixtures.de440_exact",
     "usno": "orrery_pipeline.fixtures.usno",
     "eclipses": "orrery_pipeline.fixtures.eclipses",
     "events": "orrery_pipeline.fixtures.events_de440",

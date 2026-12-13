@@ -1,0 +1,224 @@
+{
+  "format": "ORDE",
+  "version": 1,
+  "source": "JPL DE440 (de440s.bsp; Park et al. 2021, AJ 161, 105), public domain",
+  "sourceBytes": 32726016,
+  "sourceSha256": "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2",
+  "generator": "pipeline/src/orrery_pipeline/de/chunks.py",
+  "generated": "2026-12-13",
+  "startJd": 2396752.5,
+  "spanDays": 3680.0,
+  "emrat": 81.30056822149722,
+  "chunks": [
+    {
+      "index": 4,
+      "file": "de440-04.bin",
+      "startJd": 2411472.5,
+      "endJd": 2415152.5,
+      "from": "1890-04-15",
+      "to": "1900-05-13",
+      "bytes": 751024,
+      "sha256": "38212115d0dc5ee0a09f31ef72d3fbcad5e4eb42a3ef19ccdbfe94d577150fb7"
+    },
+    {
+      "index": 5,
+      "file": "de440-05.bin",
+      "startJd": 2415152.5,
+      "endJd": 2418832.5,
+      "from": "1900-05-13",
+      "to": "1910-06-10",
+      "bytes": 751024,
+      "sha256": "13418ba38918719bdb1524eaf1aa5f9590c84cb1111e7bbf7df1a2a4e9818972"
+    },
+    {
+      "index": 6,
+      "file": "de440-06.bin",
+      "startJd": 2418832.5,
+      "endJd": 2422512.5,
+      "from": "1910-06-10",
+      "to": "1920-07-07",
+      "bytes": 751024,
+      "sha256": "b6e48ff58d61e252c64ddf0616ece7498b52ca0cd9e663e987b464c1916d0367"
+    },
+    {
+      "index": 7,
+      "file": "de440-07.bin",
+      "startJd": 2422512.5,
+      "endJd": 2426192.5,
+      "from": "1920-07-07",
+      "to": "1930-08-04",
+      "bytes": 751024,
+      "sha256": "1e73b7c4a54c5c153df3f853355d87605fdfb8387f2c538027ba51ebafe01116"
+    },
+    {
+      "index": 8,
+      "file": "de440-08.bin",
+      "startJd": 2426192.5,
+      "endJd": 2429872.5,
+      "from": "1930-08-04",
+      "to": "1940-08-31",
+      "bytes": 751024,
+      "sha256": "5b5f84a3d44008deb7e72875ff3c073536868cea82f45ad16b4626da357ad40f"
+    },
+    {
+      "index": 9,
+      "file": "de440-09.bin",
+      "startJd": 2429872.5,
+      "endJd": 2433552.5,
+      "from": "1940-08-31",
+      "to": "1950-09-28",
+      "bytes": 751024,
+      "sha256": "74508cc2e86a4c742cef2ab6877fb530f8264a07dbdb4c5126eb262493e17dde"
+    },
+    {
+      "index": 10,
+      "file": "de440-10.bin",
+      "startJd": 2433552.5,
+      "endJd": 2437232.5,
+      "from": "1950-09-28",
+      "to": "1960-10-25",
+      "bytes": 751024,
+      "sha256": "ed4553dca8e3677bc3f291e988134a15eceb67bb80d4c6c5a03ecefcb32cdaea"
+    },
+    {
+      "index": 11,
+      "file": "de440-11.bin",
+      "startJd": 2437232.5,
+      "endJd": 2440912.5,
+      "from": "1960-10-25",
+      "to": "1970-11-22",
+      "bytes": 751024,
+      "sha256": "710246efe246302334d1deee9f49d232155b7c8fe730620b53f692af94fa7299"
+    },
+    {
+      "index": 12,
+      "file": "de440-12.bin",
+      "startJd": 2440912.5,
+      "endJd": 2444592.5,
+      "from": "1970-11-22",
+      "to": "1980-12-19",
+      "bytes": 751024,
+      "sha256": "23c768c94904dad56f576fcbf16ea6419d4f35ac7ff7b090fa85c15546de832a"
+    },
+    {
+      "index": 13,
+      "file": "de440-13.bin",
+      "startJd": 2444592.5,
+      "endJd": 2448272.5,
+      "from": "1980-12-19",
+      "to": "1991-01-16",
+      "bytes": 751024,
+      "sha256": "9d342386ee2f78181b059d40f73be9351f3f020fb4e8ed230669daa12158a470"
+    },
+    {
+      "index": 14,
+      "file": "de440-14.bin",
+      "startJd": 2448272.5,
+      "endJd": 2451952.5,
+      "from": "1991-01-16",
+      "to": "2001-02-12",
+      "bytes": 751024,
+      "sha256": "eba07aa0baf5089e7447cbf1bafb92f730e1788541adbcd2543a3460fbb01b38"
+    },
+    {
+      "index": 15,
+      "file": "de440-15.bin",
+      "startJd": 2451952.5,
+      "endJd": 2455632.5,
+      "from": "2001-02-12",
+      "to": "2011-03-12",
+      "bytes": 751024,
+      "sha256": "9f9b663444949304b7647308a8e18e3062ccc1578d9299e07140f5b6d9a26b89"
+    },
+    {
+      "index": 16,
+      "file": "de440-16.bin",
+      "startJd": 2455632.5,
+      "endJd": 2459312.5,
+      "from": "2011-03-12",
+      "to": "2021-04-08",
+      "bytes": 751024,
+      "sha256": "4d1f5fbe597d3a777a0b0b9d6e4aac3b5eca25a09b7a42e45dec4cd3adc396a7"
+    },
+    {
+      "index": 17,
+      "file": "de440-17.bin",
+      "startJd": 2459312.5,
+      "endJd": 2462992.5,
+      "from": "2021-04-08",
+      "to": "2031-05-06",
+      "bytes": 751024,
+      "sha256": "ab23aa66fbb619b8d9fe962492c6bdc57f1fdd96551b9457e1f1574a5157d497"
+    },
+    {
+      "index": 18,
+      "file": "de440-18.bin",
+      "startJd": 2462992.5,
+      "endJd": 2466672.5,
+      "from": "2031-05-06",
+      "to": "2041-06-02",
+      "bytes": 751024,
+      "sha256": "4400d9daf00350bedaea1117b1b233f0fb78641148c9b71ac998e6923e958add"
+    },
+    {
+      "index": 19,
+      "file": "de440-19.bin",
+      "startJd": 2466672.5,
+      "endJd": 2470352.5,
+      "from": "2041-06-02",
+      "to": "2051-06-30",
+      "bytes": 751024,
+      "sha256": "f6f1cc462726eb39a5a72d4a5131bbfcdf5b08f50169b5b8d2c045b97085b4e4"
+    },
+    {
+      "index": 20,
+      "file": "de440-20.bin",
+      "startJd": 2470352.5,
+      "endJd": 2474032.5,
+      "from": "2051-06-30",
+      "to": "2061-07-27",
+      "bytes": 751024,
+      "sha256": "715583a89d6c81039acc2b6a26fb9fe79184ce16e8242aea80a8482d8e0a7200"
+    },
+    {
+      "index": 21,
+      "file": "de440-21.bin",
+      "startJd": 2474032.5,
+      "endJd": 2477712.5,
+      "from": "2061-07-27",
+      "to": "2071-08-24",
+      "bytes": 751024,
+      "sha256": "08458913f5b9d8b0875bc6ca0809274fdb3d7f25c1af5a952faa2306c459ef07"
+    },
+    {
+      "index": 22,
+      "file": "de440-22.bin",
+      "startJd": 2477712.5,
+      "endJd": 2481392.5,
+      "from": "2071-08-24",
+      "to": "2081-09-20",
+      "bytes": 751024,
+      "sha256": "5cd953ea0d38d3acbc6fa2033c99583fdf776a7b3a4887148497e98d4a6b85c9"
+    },
+    {
+      "index": 23,
+      "file": "de440-23.bin",
+      "startJd": 2481392.5,
+      "endJd": 2485072.5,
+      "from": "2081-09-20",
+      "to": "2091-10-18",
+      "bytes": 751024,
+      "sha256": "ba69d2d408ea78ff03466a7dc9f66430af5543958be3a463e477470512346e24"
+    },
+    {
+      "index": 24,
+      "file": "de440-24.bin",
+      "startJd": 2485072.5,
+      "endJd": 2488752.5,
+      "from": "2091-10-18",
+      "to": "2101-11-15",
+      "bytes": 751024,
+      "sha256": "75332ebbb5f746042fda8f950cc65d5618f70ef59acaa3c743349f9975d1055a"
+    }
+  ]
+}

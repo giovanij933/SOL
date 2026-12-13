@@ -5,6 +5,8 @@ from __future__ import annotations
 import datetime as dt
 from pathlib import Path
 
+from .stable import write_text
+
 
 def header(source: str, license_: str, generator: str) -> str:
     today = dt.date.today().isoformat()
@@ -18,10 +20,11 @@ def header(source: str, license_: str, generator: str) -> str:
 
 
 def write(path: Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content)
+    """Write a generated module; unchanged content keeps its date (stable.py)."""
+    changed = write_text(path, content)
     print(
-        f"wrote {path.relative_to(path.parents[2]) if len(path.parents) > 2 else path} ({len(content)} bytes)"
+        f"{'wrote' if changed else 'unchanged'} "
+        f"{path.relative_to(path.parents[2]) if len(path.parents) > 2 else path} ({len(content)} bytes)"
     )
 
 

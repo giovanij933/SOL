@@ -59,8 +59,8 @@ export const TOL = {
      * Moon 2903/3.18 · Mars 7484/11.6 · Jupiter 55 630/11.9 · Saturn 153 800/21.5 ·
      * Uranus 253 300/19.3 · Neptune 440 800/20.2 · Pluto 314 400/7.9.
      * Tolerance = 1.5 × measured: 124 random epochs sample the error distribution, and
-     * the true maximum over two centuries can exceed the sampled one. The P tier (M5)
-     * replaces these with sub-km DE440 chunks.
+     * the true maximum over two centuries can exceed the sampled one. Where a DE440 chunk is
+     * loaded, the P tier replaces these (`precision` below).
      */
     baseline: {
       sun: { km: 2_500, arcsec: 3 },
@@ -78,6 +78,36 @@ export const TOL = {
     },
     /** Geocentric Moon vs Horizons (DE441), 214 epochs 1970–2040. Measured 14.8 km. */
     geoMoonKm: 20,
+    /**
+     * P tier: DE440's own Chebyshev records in the pipeline's chunks (precision.test.ts).
+     */
+    precision: {
+      /**
+       * Against jplephem, unrounded, at 160 instants: chunk and record edges, 1900–2100.
+       * The coefficients are DE440's, so only rounding differs: float64 holds Pluto's
+       * 6 × 10⁹ km to 1e-6 km, and jplephem sums in another order. Measured 1.17e-6 km
+       * (Pluto barycentre) and 2.8e-14 km/s (Mercury).
+       */
+      exactKm: 2e-6,
+      exactKmS: 1e-13,
+      /**
+       * Against the DE440 vectors every tier is measured with (barycentric.json, 124 epochs),
+       * which are given to 1e-4 km: M5's exit criterion, 1 m. Measured 8.4e-5 km, the
+       * fixture's rounding.
+       */
+      de440Km: 1e-3,
+      /**
+       * Against Horizons (DE441) centres of Mercury, Venus and Earth, 1980–2019, given to
+       * 1e-4 km. Measured 9.9e-5 km: DE440 and DE441 agree there to their rounding.
+       */
+      horizonsKm: 1e-3,
+      /**
+       * Geocentric Moon against Horizons (DE441), 214 epochs 1970–2040. Measured 3.5 m:
+       * DE441 is a separate integration, fitted to a longer span, and its Moon differs from
+       * DE440's by metres. PLAN.md allowed 50 m.
+       */
+      horizonsMoonKm: 5e-3,
+    },
     /** L1.2 (astronomy-engine) vs Horizons jup365, 1916–2056. Measured 349/210/321/670 km. */
     galileanKm: { io: 450, europa: 300, ganymede: 450, callisto: 900 },
     /**

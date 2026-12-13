@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · next: M5 Precision tier
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · next: the final report
 
 ### M1 exit criteria
 
@@ -873,12 +873,69 @@ Quality tiers and trials on real devices wait for devices (Next, below).
 
 ### Next
 
-Order of work (see ROADMAP.md for the full list):
+Real devices (iOS Safari, Android Chrome, desktop Safari and Firefox), with a screen reader
+on each; then quality tiers, from what the phones measure. These wait for the devices.
 
-1. M5 Precision tier: DE440 in Chebyshev chunks, loaded on demand, with tests within 1 m.
-2. Real devices (iOS Safari, Android Chrome, desktop Safari and Firefox), with a screen
-   reader on each; then quality tiers, from what the phones measure. These wait for the
-   devices.
+## M5 Precision tier — done 2026-12-13
+
+### Exit criteria
+
+| Criterion                     | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P-tier tests ≤ 1 m vs DE440   | `tests/accuracy/precision.test.ts` (31 tests): against the DE440 vectors every tier is measured with (jplephem, 124 epochs, 1900–2100, rounded to 0.1 m) every body is within 8.4 × 10⁻⁵ km, that rounding; against JPL Horizons (DE441), Mercury, Venus and Earth within 9.9 × 10⁻⁵ km and the geocentric Moon within 3.5 m; against jplephem, unrounded, at 160 instants (chunk and record edges, 86 ms either side), 1.2 × 10⁻⁶ km and 2.8 × 10⁻¹⁴ km/s. Tolerances: `ephemeris.precision`. |
+| The app uses them             | `tests/e2e/ephemeris.spec.ts` (CI): only the manifest and the clock's chunk are fetched at start; the browser's positions match jplephem's within 2 mm; a jump to 1997 fetches that decade's chunk and, with the clock stopped, the Moon drawn becomes DE440's; 1650 is astronomy-engine's, and the information panel says so.                                                                                                                                                                 |
+| Offline, the present decade   | `tests/e2e/offline.spec.ts`: the install keeps the manifest and the present chunk, no other; after an offline reload, today's Moon comes from DE440.                                                                                                                                                                                                                                                                                                                                           |
+| Scheduled data-refresh Action | `.github/workflows/refresh-data.yml`. Its steps were checked here (shell syntax, a dry run of the pull-request step, the rebuild from cached inputs changing nothing); it has not run on GitHub yet.                                                                                                                                                                                                                                                                                           |
+
+### Done
+
+- **Chunks** (`orrery-pipeline de`, `pipeline/src/orrery_pipeline/de/chunks.py`;
+  ADR-0003's notes; format in ARCHITECTURE.md). DE440's own records, cut into 3680-day
+  chunks: 21 files from 1890-04-15 to 2101-11-15, 751,024 bytes each, 15.0 MiB in all,
+  with a manifest (SHA-256s of the chunks and of de440s.bsp). 12 segments: the Sun,
+  Mercury, Venus, the EMB, the Moon from the EMB, and the Mars to Pluto barycentres.
+  Earth and the geocentric Moon follow from the Moon by EMRAT; Earth's own segment agrees
+  with that to 1.05 × 10⁻¹² km. `pipeline/tests/test_de_chunks.py` (6 tests): the format
+  round-trips and refuses bad files; the shipped chunks match the manifest; records join
+  up (< 10⁻⁵ km, < 10⁻¹² km/s); the Python evaluator reproduces jplephem (< 2 × 10⁻⁶ km).
+- **Edge fixture** (`fixtures/de440_exact.py` → `tests/fixtures/de440/exact.json`):
+  jplephem's states, unrounded, at 160 instants: the first and last covered, two chunk
+  edges and Moon record edges each 86 ms either side, and seeded random instants.
+- **Evaluator** (`src/ephemeris/providers/de440.ts`): parses a chunk (DataView, so any
+  alignment), evaluates the Chebyshev recurrence and its derivative. Forming the time
+  within a record as jplephem does (whole days first, the day fraction last) took
+  Mercury's error from 1.1 mm to 0.02 mm.
+- **Loading** (`src/app/precision.ts`, 6 unit tests): the manifest, then the clock's chunk
+  and the next one near an edge (2 %, or 30 s at the clock's rate); four held, least
+  recently needed dropped; a failure retried after a minute, unreported offline. A
+  chunk's arrival clears the composite's memoised states (`invalidate()`). Removing that
+  call makes the e2e test fail: the panel keeps "astronomy-engine" with the chunk in.
+- **What it changes**: at 1997-06-01 astronomy-engine places Earth and the Moon 1,333 km
+  from DE440's barycentric places, together; seen from Earth its Moon is 10 km (0.38″)
+  off, Mars 2.8″ and Jupiter 5.9″. The information panel names the source ("JPL DE440",
+  "Tier P · numerical integration").
+- **Offline**: the service worker keeps the manifest and the build's decade (and its
+  neighbour within 2 % of an edge), 0.7 MiB; others as used, in `orrery-de440-<hash>`,
+  which `app/pwa.ts` replaces when the manifest changes. Offline 10.5 of 11 MiB; main
+  bundle 471 KiB gzipped (+4 KiB).
+- **Stable rebuilds**: rebuilding on another day rewrote every generated file, though only
+  its date changed (fixtures, TypeScript tables, the small-body elements). A rebuilt text
+  file now keeps its date unless its content changed (`pipeline/src/orrery_pipeline/
+stable.py`, 5 tests). Checked by rebuilding everything from the cached inputs: every
+  file came out unchanged, its earlier date kept.
+- **Monthly refresh** (`.github/workflows/refresh-data.yml`): `scripts/fetch-assets
+--force --regenerate` (now with the `de` step), then, if anything changed, `pnpm check`,
+  the pipeline's checks, the build and its budgets; their results go into a pull request
+  from `data-refresh` (one at a time), and CI is dispatched on the branch, since a pull
+  request opened with the workflow's token starts no workflow. Needs "Allow GitHub
+  Actions to create and approve pull requests" in the repository's settings.
+- **Cut**: n-body orbits for named small bodies (ROADMAP.md, Cuts): the reference vectors
+  at hand cannot prove them over two centuries.
+
+### Next
+
+1. The final report.
+2. Real devices (M4), and the refresh workflow's first run on GitHub.
 
 ## Environment notes
 

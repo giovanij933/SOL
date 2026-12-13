@@ -40,16 +40,16 @@ file under `src/` (tests aside) may use Node built-ins.
 | `src/core/optics` | Plain-math twins of shaders, tested in Node: rings (`rings.ts`), atmospheric scattering, with a second, nearer light for the Moon (`atmosphere.ts`), the airglow's emitting shells (`airglow.ts`), spectra and colour indices to white-balanced linear sRGB (`colour.ts`), sun glint (`ocean.ts`), the Sun seen past bodies and air (`eclipse.ts`), eclipse shadows' table and occulter test (`shadow.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `src/core/belts`  | The belt files (`format.ts`), the twin of the belt shader's two-body motion (`propagate.ts`), each orbit class's crowding (`density.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `src/core/place`  | Places and civil time: `Place` (latitude, longitude, height, IANA zone, how it was chosen) and typed coordinates (`place.ts`), zone offsets and the start of a local day from the runtime's time-zone data, midnight DST gaps included (`zone.ts`), the offline city list and its search (`cities.ts`, `fold.ts`), each zone's largest city as a first guess (`generated/zonePlaces.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `src/ephemeris`   | `EphemerisProvider` interface, providers (tiers B, M, K), composite router, frames                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `src/ephemeris`   | `EphemerisProvider` interface, providers (tiers P, B, M, K; P is `providers/de440.ts`, DE440's own Chebyshev records), composite router (memoised per instant; `invalidate()` when a provider's coverage changes), frames                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `src/events`      | Almanac events from astronomy-engine with our ΔT, refined where its conventions differ from the almanacs' (Moon phases on apparent longitudes): rise, set, transit, twilight (`sky.ts`), phases and lunar apsides (`moon.ts`), seasons and Earth's apsides (`seasons.ts`), oppositions, conjunctions, elongations, approaches (`planets.ts`), solar and lunar eclipses with local circumstances (`eclipses.ts`). Tested against DE440, USNO and NASA (`tests/accuracy/events.test.ts`). `today.ts` builds the Today tab's report from them (the local day, tonight's planet visibility, the month's events, the next eclipses), run in `eventsWorker.ts`                                                                                                                                                                                                 |
 | `src/catalog`     | `data/*.json` bodies with sources, zod `schema.ts`, `createEphemeris(catalog)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `src/sim`         | `clock`, `world` (float64 state of every body), `camera`, `scale` (readable scale), `shadows` (which bodies shadow which, light-time corrected), `orbits` (path sampling, in a worker), `comets` (comae and tails as packets of light: Finson–Probstein dust, the ion tail, brightness from the magnitude law), `sky` (the view from the ground), `apparent` (the sky view's apparent places), `moonlight` (the Moon's light on a body: phase law and colour) and `airglowSpec` (the catalogue's airglow lines as shells), `constellations` (figures as great-circle pieces on the stars) and `altAzGrid` (the grid and compass points), `viewState` (the view as a link: what a URL, a saved view and a moment hold, read leniently and written in a fixed order), `moments` (the curated moments, from `catalog/data/moments.json`), `store` (zustand) |
 | `src/render`      | `engine` (renderer bootstrap, device loss), `dynamicResolution` (fewer pixels while frames are slow), `postprocess` + `hdr` (HDR and exposure), `scene` (one frame), body layers, `rings`, `atmosphere`, `airglowOptics` (the airglow in the sky shader), `moonlight` (when the Moon's light can show), `eclipseOptics` (shadows in the shaders), `orbits`, `belts` (minor-planet belts moved on the GPU), `splats` (physical Gaussian blobs of light) and `comets`, `tslMath` (shader functions independent of the platform's), `skyOptics` (refraction and aberration in the shaders), `stars`, `labels`, `skyLines` and `skyText` (the sky view's figures and grid, names and compass points), `textures`                                                                                                                                             |
-| `src/app`         | `OrreryApp` (frame loop, recovery), `input` (pointer, keys), `telemetry` (DOM writes), `place` (the place kept in localStorage, never replaced by a link's; the city list fetched on first use), `urlSync` (the address bar follows the view), `savedViews` (views kept on this device), `pwa` (the service worker's registration and news), `today` (asks the events worker for a Today report when the place, the local day or the hour changes)                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `src/app`         | `OrreryApp` (frame loop, recovery), `input` (pointer, keys), `telemetry` (DOM writes), `place` (the place kept in localStorage, never replaced by a link's; the city list fetched on first use), `urlSync` (the address bar follows the view), `savedViews` (views kept on this device), `pwa` (the service worker's registration and news), `precision` (DE440 chunks fetched as the clock needs them), `today` (asks the events worker for a Today report when the place, the local day or the hour changes)                                                                                                                                                                                                                                                                                                                                           |
 | `src/ui`          | React UI; never re-renders per frame. The right-hand panel has two tabs: the focused body (`InfoPanel.tsx`) and Today (`TodayPanel.tsx`, worded by `todayText.ts`); `ViewsPanel.tsx` shares the view, keeps saved views and opens moments; `PwaNotice.tsx` says when the app works offline or a new version is ready; `Toolbar.tsx` holds the toolbar, which on a phone (`useMediaQuery.ts`, 760 px wide or less) keeps search, views and the camera modes and puts the rest behind More; dialogs keep the focus while open and give it back (`useModalFocus.ts`), and a sentence in the view describes the scene for screen readers (`SceneDescription` in `Shell.tsx`)                                                                                                                                                                                 |
 | `pipeline/`       | Python (uv): fetches raw data, writes tables, fixtures and static data                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `tests/accuracy`  | Accuracy tests against fixtures, with `tolerances.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `tests/e2e`       | Playwright: precision, placement, controls, the place and the Today panel, links, saved views and moments, device loss, rings, sky, eclipse shadows, belt dots and comets' light against their twins, exposure, glare, WebGPU                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `tests/e2e`       | Playwright: precision, placement, controls, the place and the Today panel, links, saved views and moments, device loss, rings, sky, eclipse shadows, belt dots and comets' light against their twins, exposure, glare, DE440 in the app (`ephemeris.spec.ts`), WebGPU                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ## One frame
 
@@ -58,7 +58,9 @@ file under `src/` (tests aside) may use Node built-ins.
 1. **Clock** advances the simulation `Instant` by wall time × rate (`sim/clock.ts`).
 2. **World** asks the composite ephemeris for every body's state at that instant: float64
    positions and velocities, km and km/s, ICRF axes, relative to the solar-system barycentre
-   (`sim/world.ts`). Rotation matrices come from the IAU models in the catalogue.
+   (`sim/world.ts`): DE440 where its chunk for that decade is held, which
+   `app/precision.ts` fetches as the clock needs it. Rotation matrices come from the IAU
+   models in the catalogue.
 3. **Scale** computes each body's radius magnification and each satellite system's offset
    magnification for the current camera distance (`sim/scale.ts`, ADR-0008), and the
    displayed positions `displayPos`.
@@ -91,8 +93,9 @@ day or the simulated hour changes; replies to superseded requests are dropped. I
 main-thread fallback: that would pull the eclipse searches and the constellation
 boundaries into the main bundle (48 kB).
 
-Orbit paths are sampled in a Web Worker (`sim/orbitWorker.ts`) from the full ephemeris and
-resampled only when time runs past the sampled span (half a sample spacing ahead, a tenth
+Orbit paths are sampled in a Web Worker (`sim/orbitWorker.ts`) from the full ephemeris
+without DE440's chunks (the B tier: arcseconds, invisible along a path, and the renderer
+ends each path at the body itself) and resampled only when time runs past the sampled span (half a sample spacing ahead, a tenth
 of a period back along the trail); the frame loop only transforms them.
 
 ## Precision (ADR-0002)
@@ -148,15 +151,17 @@ ERFA (`tests/accuracy`).
 Every source of positions implements `EphemerisProvider` (`ephemeris/types.ts`). The
 composite router (`ephemeris/composite.ts`) chains each body to the barycentre through its
 parents and derives planet centres from system barycentres minus the satellites' μ-weighted
-reflex.
+reflex. Precision providers come first wherever they cover the instant
+(`createEphemeris(catalog, { precision: [de440] })`); elsewhere each body's own tier
+answers, and `sourceOf(body, tdb)` says which did (the information panel shows it).
 
-| Tier | Provider                                  | Bodies                                                                        | Accuracy (1900–2100)                                         |
-| ---- | ----------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| B    | astronomy-engine 2.1.19                   | Sun, planets, Moon, Pluto system, Galilean moons                              | ≤ 21.5″ planets, 15 km Moon (geocentric), ≤ 670 km Galileans |
-| M    | TASS 1.7, GUST86, Mars satellites (ports) | Saturn I–VIII, Uranus I–V, Phobos, Deimos                                     | bit-close to the original C (1 mm)                           |
-| —    | synchronous (IAU rotation + phase)        | Charon, Triton                                                                | Triton ≤ 516 km vs JPL nep097                                |
-| K    | universal-variable Kepler                 | asteroids, comets, interstellar objects, Eris/Haumea/Makemake (about the SSB) | 49″ main belt within a year of epoch; degrades with time     |
-| P    | DE440 Chebyshev chunks (M5)               | planets, Moon                                                                 | target ≤ 1 m vs DE440                                        |
+| Tier | Provider                                  | Bodies                                                                                                  | Accuracy (1900–2100)                                         |
+| ---- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| P    | JPL DE440, its own Chebyshev records      | Sun, Mercury, Venus, Earth, Moon, the Mars to Pluto system barycentres, 1890–2101 where a chunk is held | 1.2 × 10⁻⁶ km vs jplephem; 3.5 m Moon vs Horizons (DE441)    |
+| B    | astronomy-engine 2.1.19                   | Sun, planets, Moon, Pluto system, Galilean moons                                                        | ≤ 21.5″ planets, 15 km Moon (geocentric), ≤ 670 km Galileans |
+| M    | TASS 1.7, GUST86, Mars satellites (ports) | Saturn I–VIII, Uranus I–V, Phobos, Deimos                                                               | bit-close to the original C (1 mm)                           |
+| —    | synchronous (IAU rotation + phase)        | Charon, Triton                                                                                          | Triton ≤ 516 km vs JPL nep097                                |
+| K    | universal-variable Kepler                 | asteroids, comets, interstellar objects, Eris/Haumea/Makemake (about the SSB)                           | 49″ main belt within a year of epoch; degrades with time     |
 
 Measured errors and the reason for every bound: `tests/accuracy/tolerances.ts`.
 
@@ -342,7 +347,7 @@ React state.
 `vite-plugin-pwa` writes the web manifest and a Workbox service worker at build time
 (`vite.config.ts`). At install the worker keeps the code and its fonts, `public/data/*`,
 the texture manifest, every body's first map (1024 px wide or less) and the rings' strip,
-about 10 MB; the manifest's PNG icons are left out (installing happens online). It takes
+about 10.5 MB; the manifest's PNG icons are left out (installing happens online). It takes
 the page over as soon as it is active (`clientsClaim`), so larger maps are kept as they
 are first used, from the first visit on: cache first, in a cache named after a hash of
 every file in `public/textures/` (`orrery-maps-…`). Map file names never change, so a
@@ -353,6 +358,11 @@ hourly): `app/pwa.ts` puts the news in the store and `ui/PwaNotice.tsx` offers t
 which comes back to the same view (the address bar holds it). Offline, a map that was
 never kept fails to load: the texture store leaves that file alone for a minute
 (`RETRY_FAILED_MS`) and tries the next smaller one better than the one in use.
+
+DE440's manifest and the chunk for the build's decade (with its neighbour when the build is
+within 2 % of an edge) are kept at install; other decades are kept as they are first used,
+in a cache named after the manifest (`orrery-de440-…`). Offline, a decade never kept is
+astronomy-engine's, as the information panel says, without a warning.
 
 ## Data pipeline
 
@@ -365,9 +375,14 @@ never kept fails to load: the texture store leaves that file alone for a minute
 | `orrery-pipeline fixtures` | `tests/fixtures/`: ERFA, DE440, Horizons, USNO, eclipse and C-reference fixtures                                                                      |
 | `orrery-pipeline data`     | `public/data/`: star catalogue and names, constellation figures, minor-planet belts, cities (and `src/core/place/generated/`), sky tables             |
 | `orrery-pipeline textures` | `public/textures/`: resized textures and `manifest.json` (source, licence)                                                                            |
+| `orrery-pipeline de`       | `public/data/de440/`: DE440's records in ten-year chunks and `manifest.json` (below)                                                                  |
 
-From the same raw inputs the outputs are byte-for-byte reproducible.
-`scripts/fetch-assets --force --regenerate` refetches everything and lists what changed.
+From the same raw inputs the outputs are byte-for-byte reproducible, on any day: a rebuilt
+text file keeps the date it says it was generated unless its content changed
+(`pipeline/src/orrery_pipeline/stable.py`). `scripts/fetch-assets --force --regenerate`
+refetches everything and lists what changed; `.github/workflows/refresh-data.yml` does so
+on the 3rd of each month and, when something changed, runs the checks and opens a pull
+request with the diff.
 
 ### City list format (`public/data/cities.json`)
 
@@ -463,6 +478,30 @@ attributes are read as unsigned normalised integers, so the shader sees unit flo
 encoder is `belts.py` and the decoder `src/core/belts/format.ts`; both are tested against
 the shipped files and against a reference of six numbered bodies
 (`tests/fixtures/belts/reference.json`).
+
+### DE440 chunk format (`public/data/de440/de440-NN.bin`)
+
+Little-endian. Chunk NN covers days [3680·NN, 3680·(NN+1)) from DE440's start, JD
+2396752.5 (1849-12-26); the manifest lists each file's span, size and SHA-256, and the
+source's SHA-256. ADR-0003 explains the choices.
+
+| Offset | Type       | Field                                                                             |
+| ------ | ---------- | --------------------------------------------------------------------------------- |
+| 0      | 4 bytes    | magic `ORDE`                                                                      |
+| 4      | u16        | version = 1                                                                       |
+| 6      | u16        | segment count S                                                                   |
+| 8      | u32        | chunk index NN                                                                    |
+| 12     | u32        | reserved                                                                          |
+| 16     | f64        | start, Julian date (TDB)                                                          |
+| 24     | f64        | span, days (3680)                                                                 |
+| 32     | f64        | EMRAT, the Earth–Moon mass ratio                                                  |
+| 40     | 24 bytes·S | per segment: NAIF target i32, centre i32, n u32, records u32, length f64 (days)   |
+|        | f64[]      | per segment in order: coefficients by record, then axis (x, y, z), then order (n) |
+
+The encoder is `pipeline/src/orrery_pipeline/de/chunks.py`, the decoder
+`parseDe440Chunk` in `src/ephemeris/providers/de440.ts`; both are tested against the
+shipped files, and the evaluator against jplephem at chunk and record edges
+(`tests/fixtures/de440/exact.json`).
 
 ## Tests
 

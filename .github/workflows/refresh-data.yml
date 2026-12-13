@@ -1,0 +1,136 @@
+# Once a month, and on demand: fetch every raw input again from its primary source, rebuild
+# everything derived from it (scripts/fetch-assets --force --regenerate), and when anything
+# changed, run the checks on it and open a pull request with the diff. New IERS data, a
+# new leap second, fresher small-body elements or a corrected texture arrive this way; a
+# month with nothing new opens nothing (the pipeline's rebuilds are reproducible, and a file
+# rebuilt to the same content keeps its date: pipeline/src/orrery_pipeline/stable.py).
+#
+# One pull request at a time, from the branch `data-refresh`: a later run replaces the branch
+# and updates the pull request. A person reviews it: the checks' results are in its
+# description, and CI's own run (end-to-end tests included) is started on the branch, since
+# a pull request opened with the workflow's token starts no workflow by itself.
+#
+# Needs Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to
+# create and approve pull requests". Scheduled runs use the workflow as it is on the default
+# branch. Actions are pinned as in ci.yml.
+
+name: Refresh data
+
+on:
+  schedule:
+    - cron: '23 5 3 * *' # 05:23 UTC on the 3rd of each month
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Fetch, regenerate, check, propose
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BRANCH: data-refresh
+      # The branch the run is for: the default branch on schedule (whose event carries no
+      # repository), the chosen one when run by hand. The refresh is proposed back to it.
+      BASE: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: pipeline
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Fetch from the primary sources and regenerate
+        run: scripts/fetch-assets --force --regenerate
+
+      - name: Anything new?
+        id: diff
+        run: |
+          changed="$(git status --porcelain -- src tests/fixtures public/data public/textures)"
+          if [[ -z $changed ]]; then
+            echo "Nothing new upstream."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$changed"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The checks run on the new data whatever their outcome: a pull request whose checks
+      # fail is how a person learns that upstream moved more than a tolerance allows.
+      - name: Typecheck, lint, format, unit and accuracy tests
+        id: web
+        if: steps.diff.outputs.changed == 'true'
+        continue-on-error: true
+        run: pnpm check
+      - name: Pipeline checks
+        id: pipeline
+        if: steps.diff.outputs.changed == 'true'
+        continue-on-error: true
+        working-directory: pipeline
+        run: uv run ruff check && uv run ruff format --check src tests && uv run mypy src tests && uv run pytest
+      - name: Build within the size budgets
+        id: build
+        if: steps.diff.outputs.changed == 'true'
+        continue-on-error: true
+        run: pnpm build && pnpm budgets
+
+      - name: Open or update the pull request
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEB: ${{ steps.web.outcome }}
+          PIPELINE: ${{ steps.pipeline.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          today="$(date -u +%F)"
+          git switch -c "$BRANCH"
+          git add -- src tests/fixtures public/data public/textures
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "chore(data): refresh from the primary sources, $today"
+          git push --force origin "$BRANCH"
+
+          {
+            echo "The monthly data refresh (\`.github/workflows/refresh-data.yml\`) fetched every raw"
+            echo "input again from its primary source and rebuilt what derives from it, on $today."
+            echo "Review the diff: a change is new upstream data, or a source that moved."
+            echo
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| \`pnpm check\` (typecheck, lint, format, unit and accuracy tests) | $WEB |"
+            echo "| Pipeline (ruff, mypy, pytest) | $PIPELINE |"
+            echo "| \`pnpm build\` and \`pnpm budgets\` | $BUILD |"
+            echo
+            echo "Logs: $RUN_URL. CI, end-to-end tests included, runs on the branch."
+            echo
+            echo "<details><summary>Files changed</summary>"
+            echo
+            echo '```'
+            git diff --stat HEAD~1 HEAD
+            echo '```'
+            echo
+            echo "</details>"
+          } > "$RUNNER_TEMP/body.md"
+
+          title="Data refresh, $today"
+          if [[ "$WEB$PIPELINE$BUILD" != successsuccesssuccess ]]; then title="$title (checks failing)"; fi
+          if [[ "$(gh pr view "$BRANCH" --json state --jq .state 2>/dev/null)" == OPEN ]]; then
+            gh pr edit "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base "$BASE" --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          # A token's pull request starts no workflow; a dispatch does.
+          gh workflow run ci.yml --ref "$BRANCH"

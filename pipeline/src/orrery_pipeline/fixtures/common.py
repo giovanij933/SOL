@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..paths import FIXTURES_DIR
+from ..stable import write_text
 
 
 def meta(generator: str, source: str, **extra: Any) -> dict[str, Any]:
@@ -21,7 +22,9 @@ def meta(generator: str, source: str, **extra: Any) -> dict[str, Any]:
 
 def write_fixture(name: str, data: dict[str, Any]) -> Path:
     path = FIXTURES_DIR / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=None, separators=(",", ":")) + "\n")
-    print(f"wrote tests/fixtures/{name} ({path.stat().st_size // 1024} KiB)")
+    changed = write_text(path, json.dumps(data, indent=None, separators=(",", ":")) + "\n")
+    print(
+        f"{'wrote' if changed else 'unchanged'} tests/fixtures/{name} "
+        f"({path.stat().st_size // 1024} KiB)"
+    )
     return path

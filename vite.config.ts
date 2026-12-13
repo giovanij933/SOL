@@ -27,6 +27,22 @@ for (const name of readdirSync(texturesDir).sort()) {
 }
 const mapsCache = `orrery-maps-${mapsHash.digest('hex').slice(0, 12)}`;
 
+// DE440 chunks (data/de440/, the precision tier): the one that holds the build's date is kept
+// at install, so the present is precise offline, with its neighbour when that date is as near
+// an edge as the app fetches ahead (2 % of a chunk: EDGE_SHARE in app/precision.ts). Others
+// are kept as they are first used, in a cache named after the chunk list.
+const de440List = readFileSync(new URL('./public/data/de440/manifest.json', import.meta.url));
+const de440Layout = JSON.parse(de440List.toString()) as {
+  spanDays: number;
+  chunks: { file: string; startJd: number; endJd: number }[];
+};
+const jdNow = Date.now() / 86_400_000 + 2440587.5;
+const de440Ahead = 0.02 * de440Layout.spanDays;
+const de440Now = de440Layout.chunks.filter(
+  (c) => c.startJd <= jdNow + de440Ahead && jdNow - de440Ahead < c.endJd,
+);
+const de440Cache = `orrery-de440-${createHash('sha256').update(de440List).digest('hex').slice(0, 12)}`;
+
 export default defineConfig({
   base,
   plugins: [
@@ -66,10 +82,13 @@ export default defineConfig({
       includeManifestIcons: false,
       workbox: {
         // Kept at install: the code, its fonts, the data (the city list and the belts
-        // included) and every body's first map (1024 px wide or less), about 10 MB.
+        // included), every body's first map (1024 px wide or less) and the DE440 chunk for
+        // the present, about 11 MB.
         globPatterns: [
           '**/*.{js,css,html,svg,woff2}',
           'data/*',
+          'data/de440/manifest.json',
+          ...de440Now.map((c) => `data/de440/${c.file}`),
           'textures/manifest.json',
           'textures/*-{720,1024}.jpg',
           'textures/*.png',
@@ -85,6 +104,11 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: { cacheName: mapsCache, expiration: { maxEntries: 64 } },
           },
+          {
+            urlPattern: /\/data\/de440\/de440-\d+\.bin$/,
+            handler: 'CacheFirst',
+            options: { cacheName: de440Cache, expiration: { maxEntries: 32 } },
+          },
         ],
       },
     }),
@@ -95,6 +119,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __MAPS_CACHE__: JSON.stringify(mapsCache),
+    __DE440_CACHE__: JSON.stringify(de440Cache),
   },
   worker: { format: 'es' },
   build: {

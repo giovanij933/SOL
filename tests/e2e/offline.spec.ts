@@ -1,12 +1,25 @@
 /**
  * Installable, and offline after the first visit. The service worker (vite.config.ts)
- * keeps the code, the data and every body's first map at install, and larger maps as they
- * are used; with the network gone a reload boots and draws, finds a city and computes the
- * Today report.
+ * keeps the code, the data, every body's first map and DE440's chunk for the present decade
+ * at install, and larger maps and other decades as they are used; with the network gone a
+ * reload boots and draws, finds a city, computes the Today report and places today's Moon
+ * from DE440.
  */
 
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { expectNoProblems, openApp, waitFrames } from './helpers';
+
+// DE440's chunks kept at install: the one that holds the build's date (the build is made just
+// before the tests), and its neighbour within 2 % of an edge (vite.config.ts).
+const de440 = JSON.parse(
+  readFileSync(new URL('../../public/data/de440/manifest.json', import.meta.url), 'utf8'),
+) as { spanDays: number; chunks: { file: string; startJd: number; endJd: number }[] };
+const jdNow = Date.now() / 86_400_000 + 2440587.5;
+const presentChunks = de440.chunks
+  .filter((c) => c.startJd <= jdNow + 0.02 * de440.spanDays)
+  .filter((c) => jdNow - 0.02 * de440.spanDays < c.endJd)
+  .map((c) => `/data/de440/${c.file}`);
 
 // The other specs block the worker (playwright.config.ts).
 test.use({
@@ -51,7 +64,12 @@ test('installable; after the first visit it works offline', async ({ page, conte
       '/textures/earth-1024.jpg',
       '/textures/saturn-1024.jpg',
       '/textures/saturn-rings-2048.png',
+      '/data/de440/manifest.json',
     ]),
+  );
+  // DE440: the present decade, and no other, at install.
+  expect([...new Set(stored.filter((p) => /^\/data\/de440\/de440-\d+\.bin$/.test(p!)))]).toEqual(
+    presentChunks,
   );
   // The interface's own fonts.
   expect(
@@ -126,6 +144,19 @@ test('installable; after the first visit it works offline', async ({ page, conte
   // The Today report, from the events worker the service worker kept.
   await page.keyboard.press('t');
   await expect(page.getByTestId('today-planet-saturn')).toBeVisible({ timeout: 60_000 });
+  // Today's Moon from DE440: the present decade's chunk came with the install.
+  await page.evaluate(() => {
+    const a = window.__orrery!;
+    a.jumpTo(a.clock.instant.plusSeconds((Date.now() - a.clock.instant.toUnixMs()) / 1000));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const a = window.__orrery!;
+        return a.world.ephemeris.sourceOf('moon', a.clock.instant.tdb).provider;
+      }),
+    )
+    .toBe('de440');
   // The one failed load is the test's own, of a file never kept.
   expectNoProblems({ problems: app.problems.filter((p) => !p.includes('/not-kept-')) });
 });

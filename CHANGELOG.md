@@ -5,7 +5,29 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added — M4 Ship quality (in progress)
+### Added — M5 Precision tier
+
+- **JPL's own positions.** From 1890 to 2101 the Sun, Mercury, Venus, Earth, the Moon and
+  the Mars to Pluto systems are placed by JPL's DE440, the ephemeris spacecraft are
+  navigated with: its records, evaluated in the browser, agree with jplephem reading the
+  same file to 1.2 mm, and with JPL Horizons to 3.5 m for the Moon. The app fetches the
+  records for the decade on screen as the clock reaches it (0.7 MB, once; the present
+  decade is kept for offline use at install). Until they arrive, outside those years, and
+  offline in a decade not seen before, astronomy-engine stands in (seen from Earth, up to
+  21.5″ off, for Saturn; in June 1997, 10 km for the Moon and 6″ for Jupiter); the
+  information panel names the source and its tier.
+- **The data refreshes itself.** On the 3rd of each month a workflow fetches every raw
+  input again from its primary source (IERS's Earth orientation and leap seconds, JPL,
+  the minor planets' elements), rebuilds what derives from it and, when anything changed,
+  runs the checks and opens a pull request with the diff.
+
+### Fixed — found building the precision tier
+
+- **A rebuild of the data on another day rewrote every generated file**, though only
+  their dates had changed. A rebuilt file now keeps its date unless its content changed,
+  so a refresh with nothing new changes nothing.
+
+### Added — M4 Ship quality
 
 - **Install it; it works offline.** A web manifest with icons (any and maskable) and a
   service worker: after the first visit the code, the data (the city list and the belts

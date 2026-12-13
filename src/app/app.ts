@@ -14,6 +14,7 @@ import { add, norm, scale as scaleVec, sub, type Vec3 } from '@/core/math/vec3';
 import { decimalYear, Instant } from '@/core/time';
 import { AU_KM } from '@/core/units/constants';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
+import { createDe440Provider } from '@/ephemeris/providers/de440';
 import { ApparentPlaces } from '@/sim/apparent';
 import { CameraController, type CameraPose } from '@/sim/camera';
 import { inFullAccuracyRange, SimClock, formatRate } from '@/sim/clock';
@@ -54,6 +55,7 @@ import {
   sig,
 } from '@/ui/format';
 import { ownPlace, persistPlace, placeForView } from './place';
+import { PrecisionLoader } from './precision';
 import { persistTab, TodayService } from './today';
 import { Telemetry } from './telemetry';
 
@@ -70,6 +72,7 @@ export interface StartOptions extends EngineOptions {
 const TELEMETRY_PERIOD = 0.1;
 /** Display names for ephemeris providers (tiers: see ADR-0003). */
 const PROVIDER_NAMES: Record<string, string> = {
+  de440: 'JPL DE440',
   'astronomy-engine': 'astronomy-engine',
   kepler: 'Two-body Kepler',
   tass17: 'TASS 1.7',
@@ -81,7 +84,7 @@ const PROVIDER_NAMES: Record<string, string> = {
 };
 /** Accuracy tiers (ADR-0003), as shown under the provider name. */
 const TIER_NAMES: Record<string, string> = {
-  P: 'Tier P · JPL DE440',
+  P: 'Tier P · numerical integration',
   B: 'Tier B · analytic theory',
   M: 'Tier M · analytic moon theory',
   K: 'Tier K · two-body orbit',
@@ -101,6 +104,8 @@ export class OrreryApp {
   readonly store: AppStore;
   readonly clock: SimClock;
   readonly world: World;
+  /** DE440 chunks as the clock needs them: the precision tier (app/precision.ts). */
+  readonly precision: PrecisionLoader;
   readonly scale: ScaleModel;
   /** The sky view's apparent places, written over the displayed positions each frame. */
   readonly apparent: ApparentPlaces;
@@ -158,11 +163,14 @@ export class OrreryApp {
   /** Start from `initial`, a link's view (sim/viewState.ts); what it leaves out has defaults. */
   constructor(initial: ViewState = {}) {
     this.catalog = getCatalog();
-    const ephemeris = createEphemeris(this.catalog);
+    const de440 = createDe440Provider();
+    const ephemeris = createEphemeris(this.catalog, { precision: [de440] });
     this.world = new World(this.catalog, ephemeris);
+    this.precision = new PrecisionLoader(de440, () => ephemeris.invalidate());
     this.clock = new SimClock(initial.instant ? { start: initial.instant } : {});
     if (initial.rate !== undefined && initial.rate !== 1) this.clock.setRate(initial.rate);
     if (initial.paused) this.clock.pause();
+    this.precision.need(this.clock.instant.tdb, this.clock.rate);
     this.world.update(this.clock.instant);
     const focus = initial.focus && this.canFocus(initial.focus) ? initial.focus : 'earth';
     this.store = createAppStore({
@@ -247,6 +255,8 @@ export class OrreryApp {
     this.viewport = viewport;
     this.labelLayer = labelLayer;
     this.opts = opts;
+    // The chunk for the clock's time loads while the renderer comes up.
+    void this.precision.start(opts.baseUrl);
     if (opts.resolution === undefined || opts.resolution === 'auto') {
       this.dynres = new DynamicResolution();
       // A tab coming back starts afresh: its first frames are not a measure of anything.
@@ -743,6 +753,7 @@ export class OrreryApp {
       this.store.setState({ resolution: this.dynres.scale });
     }
     const instant = this.clock.tick(dt);
+    this.precision.need(instant.tdb, this.clock.rate);
     this.world.update(instant);
     // Animate the true ↔ readable blend (log-space, smootherstep over 1.2 s).
     if (this.scaleT < 1) {

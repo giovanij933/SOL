@@ -41,14 +41,14 @@ const BUDGETS: readonly Budget[] = [
     files: assets(/^index-.*\.js$/),
     limitKiB: 500,
     gzip: true,
-    why: '467 KiB on 2026-12-13; three.js is about two thirds of it',
+    why: '471 KiB on 2026-12-13; three.js is about two thirds of it',
   },
   {
     name: 'Styles',
     files: assets(/^index-.*\.css$/),
     limitKiB: 8,
     gzip: true,
-    why: '5.5 KiB on 2026-12-13',
+    why: '5.8 KiB on 2026-12-13',
   },
   {
     name: 'Orbit worker',
@@ -69,7 +69,7 @@ const BUDGETS: readonly Budget[] = [
     files: precached,
     limitKiB: 11 * 1024,
     gzip: false,
-    why: '9.7 MiB on 2026-12-13: what a first visit fetches in the background',
+    why: '10.5 MiB on 2026-12-13, 0.7 of it DE440 for the present decade: what a first visit fetches in the background',
   },
 ];
 

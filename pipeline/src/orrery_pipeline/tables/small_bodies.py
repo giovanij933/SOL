@@ -35,6 +35,7 @@ from jplephem.spk import SPK
 
 from .. import horizons
 from ..paths import RAW_DIR, SRC_DIR
+from ..stable import write_text
 
 AU_KM = 149_597_870.7
 DAY_S = 86_400.0
@@ -343,9 +344,8 @@ def main() -> None:
         "elements": elements,
     }
     path: Path = SRC_DIR / "catalog/data/generated/elements.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n")
-    print(f"wrote {path} ({len(elements)} bodies)")
+    changed = write_text(path, json.dumps(out, indent=2, ensure_ascii=False) + "\n")
+    print(f"{'wrote' if changed else 'unchanged'} {path} ({len(elements)} bodies)")
 
 
 if __name__ == "__main__":

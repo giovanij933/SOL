@@ -107,7 +107,14 @@ export interface DebugApp {
     get(id: string): DebugBody;
     /** Every body, by world index. */
     bodies: DebugBody[];
+    /** The composite ephemeris (ephemeris/composite.ts); times are TDB Julian dates. */
+    ephemeris: {
+      baryState(body: string, tdb: { jd1: number; jd2: number }): Float64Array;
+      sourceOf(body: string, tdb: { jd1: number; jd2: number }): { provider: string; tier: string };
+    };
   };
+  /** DE440 chunks as the clock needs them (app/precision.ts). */
+  precision: { settled: boolean; heldChunks(): number[] };
   scale: { displayPos: Float64Array; radiusScale: Float64Array };
   scene: {
     /** Per-body apparent magnitude from the camera (sim/photometry.ts), by world index. */
@@ -165,6 +172,8 @@ export interface DebugApp {
     /** The simulated instant; `tt` is a two-part Julian date. */
     instant: {
       tt: { jd1: number; jd2: number };
+      /** The instant in TDB, which the ephemerides take. */
+      tdb: { jd1: number; jd2: number };
       toIsoUtc(): string;
       toUnixMs(): number;
       plusSeconds(s: number): unknown;
@@ -229,8 +238,12 @@ export async function openApp(page: Page, query: string, minFrames = 3): Promise
   const sep = query.includes('?') ? '&' : '?';
   await page.goto(`/${query}${sep}debug=1`);
   await waitFrames(page, minFrames, 90_000);
-  // The sky tables change the air's light when they land: let them land first.
+  // The sky tables change the air's light when they land, and a DE440 chunk every body's
+  // place (by up to a few arcseconds): let them land first.
   await page.waitForFunction(() => window.__orrery?.scene?.skyTablesSettled === true, undefined, {
+    timeout: 30_000,
+  });
+  await page.waitForFunction(() => window.__orrery?.precision.settled === true, undefined, {
     timeout: 30_000,
   });
   return { problems };

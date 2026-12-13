@@ -4,12 +4,12 @@
  * Checked against independent computations: where the eye stands, from Earth's rotation as
  * the world reports it (geodetic latitude, longitude and height on the IAU ellipsoid the app
  * draws); where the Sun and Saturn appear, from astronomy-engine (topocentric, with light
- * time, aberration and refraction in the mode JPL Horizons uses); how the air lifts and
- * flattens the low Sun, from astronomy-engine's airless place and our refraction formula,
- * against the pixels. The frame's own math is checked to 0.1″ in src/sim/sky.test.ts, the
- * apparent places to 1″ in src/sim/apparent.test.ts and against Horizons in
- * tests/accuracy/topocentric.test.ts; here it is the whole app: URL, clock, world, view,
- * projection, shaders, readout and controls.
+ * time, aberration and refraction in the mode JPL Horizons uses), Saturn moved to DE440's
+ * place; how the air lifts and flattens the low Sun, from astronomy-engine's airless place
+ * and our refraction formula, against the pixels. The frame's own math is checked to 0.1″
+ * in src/sim/sky.test.ts, the apparent places to 1″ in src/sim/apparent.test.ts and against
+ * Horizons in tests/accuracy/topocentric.test.ts; here it is the whole app: URL, clock,
+ * world, view, projection, shaders, readout and controls.
  *
  * The constellation figures, the alt-az grid, the compass points and the constellations'
  * names are checked the same way: the figures against the stars as astronomy-engine sees
@@ -18,14 +18,16 @@
  * For the guessed Paris (48.853° N, 2.349° E) at 12:00 UTC on 11 December 2026,
  * astronomy-engine puts the Sun 18.035° up at azimuth 183.905° without air (18.084° with
  * it); at 19:00 UTC, Saturn 41.955° up at 179.425° (41.974° with the air), with the Moon,
- * Venus, Mars and Jupiter below the horizon.
+ * Venus, Mars and Jupiter below the horizon. The app places the planets from DE440, which
+ * puts Saturn 10.5″ from astronomy-engine's Saturn then; the Sun, 0.4″.
  */
 
 import { readFileSync } from 'node:fs';
 import * as Astronomy from 'astronomy-engine';
 import { expect, test, type Page } from '@playwright/test';
 import { refractionRad } from '@/core/frames/apparent';
-import { AU_KM } from '@/core/units/constants';
+import { AU_KM, C_KM_S } from '@/core/units/constants';
+import { createDe440Provider, parseDe440Chunk } from '@/ephemeris/providers/de440';
 import { darkExposure, SUN_CENTRE_LUMINANCE } from '@/sim/exposure';
 import {
   clearScreen,
@@ -77,6 +79,69 @@ function expected(body: Astronomy.Body, iso: string, air = true) {
   const eq = Astronomy.Equator(body, time, observer, true, true);
   const h = Astronomy.Horizon(time, observer, eq.ra, eq.dec, air ? 'jplhor' : undefined);
   return { azDeg: h.azimuth, altDeg: h.altitude, distAu: eq.dist };
+}
+
+const DE440 = new URL('../../public/data/de440/', import.meta.url);
+
+/**
+ * Where a planet appears, placed as the app places it: from DE440 (M5), which is up to 21.5″
+ * from astronomy-engine's planets (Saturn). astronomy-engine's apparent place, turned by
+ * the angle from its direction to the planet to DE440's, both from Earth's centre with
+ * light time: over that angle aberration and refraction change by under 0.01″, so they
+ * apply as astronomy-engine computes them. DE440 is read here in Node, from the chunk the
+ * app fetches; the result is independent of the app's own code.
+ */
+function expectedFromDe440(body: Astronomy.Body, id: string, iso: string) {
+  const observer = new Astronomy.Observer(PARIS.latDeg, PARIS.lonDeg, 1.7);
+  const time = Astronomy.MakeTime(new Date(iso));
+  // As TDB: the two scales differ by 1.7 ms at most, in which no planet moves by 0.001″.
+  const jd = 2451545 + time.tt;
+  const { chunks } = JSON.parse(readFileSync(new URL('manifest.json', DE440), 'utf8')) as {
+    chunks: { file: string; startJd: number; endJd: number }[];
+  };
+  const chunk = chunks.find((c) => c.startJd <= jd && jd < c.endJd)!;
+  const bytes = readFileSync(new URL(chunk.file, DE440));
+  const de = createDe440Provider();
+  de.add(
+    parseDe440Chunk(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)),
+  );
+  const s = new Float64Array(6);
+  const from = (ids: string[], days: number): number[] => {
+    const sum = [0, 0, 0];
+    for (const i of ids) {
+      de.state(i, { jd1: 2451545, jd2: time.tt - days }, s);
+      for (let k = 0; k < 3; k++) sum[k]! += s[k]!;
+    }
+    return sum;
+  };
+  // The planet when the light left it, from Earth's centre now.
+  const earth = from(['earth', 'emb'], 0);
+  let geo = [0, 0, 0];
+  for (let i = 0, days = 0; i < 4; i++, days = Math.hypot(...geo) / C_KM_S / 86400) {
+    geo = from([id], days).map((v, k) => v - earth[k]!);
+  }
+  const unit = (v: { x: number; y: number; z: number } | number[]): number[] => {
+    const [x, y, z] = Array.isArray(v) ? v : [v.x, v.y, v.z];
+    const n = Math.hypot(x!, y!, z!);
+    return [x! / n, y! / n, z! / n];
+  };
+  const [d, a, t] = [
+    unit(geo),
+    unit(Astronomy.GeoVector(body, time, false)),
+    unit(Astronomy.Equator(body, time, observer, false, true).vec),
+  ];
+  const turned = new Astronomy.Vector(
+    t[0]! + d[0]! - a[0]!,
+    t[1]! + d[1]! - a[1]!,
+    t[2]! + d[2]! - a[2]!,
+    time,
+  );
+  const ofDate = Astronomy.EquatorFromVector(
+    Astronomy.RotateVector(Astronomy.Rotation_EQJ_EQD(time), turned),
+  );
+  const h = Astronomy.Horizon(time, observer, ofDate.ra, ofDate.dec, 'jplhor');
+  const turnArcsec = (Math.hypot(d[0]! - a[0]!, d[1]! - a[1]!, d[2]! - a[2]!) / DEG) * 3600;
+  return { azDeg: h.azimuth, altDeg: h.altitude, turnArcsec };
 }
 
 /** Geodetic latitude, longitude (degrees) and height (km) of an Earth-fixed point. */
@@ -214,9 +279,15 @@ test('turns to a body chosen from the ground; only what is up is labelled', asyn
   await expect(page.getByTestId('today-planet-saturn')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('today-planet-saturn').click();
   await expect.poll(async () => (await where(page)).focus).toBe('saturn');
-  const saturn = expected(Astronomy.Body.Saturn, (await where(page)).at);
-  // To 7″: the view aims at where Saturn appears, lifted 1.1′ by the air; astronomy-engine
-  // agrees to 1″ (src/sim/apparent.test.ts).
+  // The app places Saturn from DE440; astronomy-engine's own is 10.5″ away this evening.
+  const saturn = expectedFromDe440(
+    Astronomy.Body.Saturn,
+    'saturn-barycentre',
+    (await where(page)).at,
+  );
+  expect(saturn.turnArcsec).toBeCloseTo(10.5, 0);
+  // To 7″: the view aims at where Saturn appears, lifted 1.1′ by the air; astronomy-engine's
+  // light time, aberration and refraction agree with the app's to 1″ (src/sim/apparent.test.ts).
   await expect
     .poll(async () => {
       const { look } = await where(page);

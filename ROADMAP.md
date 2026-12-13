@@ -68,7 +68,8 @@ PROGRESS.md); what is left below is backlog.
 
 ## M4 Ship quality
 
-Exit: installable PWA that works offline; Lighthouse PWA checks; accessibility review.
+Exit: installable PWA that works offline; Lighthouse PWA checks; accessibility review:
+met 2026-12-13 (PROGRESS.md). Real devices remain.
 
 - PWA: service worker with precache, offline data, install prompt: done (PROGRESS.md).
   Lighthouse dropped its PWA category in version 12; the checks it ran are Chrome's
@@ -78,7 +79,7 @@ Exit: installable PWA that works offline; Lighthouse PWA checks; accessibility r
 - Dynamic resolution and size budgets checked on CI: done (PROGRESS.md). Quality tiers
   (fewer belt dots and stars, no MSAA, cheaper air) wait for measurements on real phones:
   which costs matter there is not known yet. A first-frame budget (under 2 s on a
-  mid-range phone) needs a phone to measure on; the main bundle (467 KiB gzipped, two
+  mid-range phone) needs a phone to measure on; the main bundle (471 KiB gzipped, two
   thirds three.js) could load its panels and the sky view's layers on demand.
 - Phone layout: done (PROGRESS.md). On a phone the toolbar keeps search, views and the
   camera modes, in two rows; the rest is behind More.
@@ -92,19 +93,23 @@ Exit: installable PWA that works offline; Lighthouse PWA checks; accessibility r
 
 ## M5 Precision tier
 
-Exit: P-tier tests within 1 m of DE440.
+Exit: P-tier tests within 1 m of DE440: met 2026-12-13 (PROGRESS.md).
 
-- Pipeline: DE440 → Chebyshev chunks per body and decade; browser evaluator; lazy loading
-  and caching; tightened tolerances.
-- n-body-integrated chunks for named small bodies, replacing two-body drift.
-- Scheduled data-refresh Action: `scripts/fetch-assets --force --regenerate` from primary
-  sources, tests, and a pull request with the diff.
+- DE440 in the app: done (PROGRESS.md). The pipeline cuts DE440's own Chebyshev records
+  into ten-year chunks (1890–2101, 0.7 MB each); the app fetches the decade on screen and
+  keeps the present one for offline use. Positions are within 1.2 mm of jplephem reading
+  the same file, and of JPL Horizons (DE441) within 0.1 m for Mercury, Venus and Earth and
+  3.5 m for the Moon; tolerances to match (`tests/accuracy/tolerances.ts`).
+- Scheduled data refresh: done (`.github/workflows/refresh-data.yml`, monthly). Not yet
+  run: its first run on GitHub will show whether every primary source answers there.
+- n-body-integrated orbits for named small bodies: cut from M5 (see Cuts).
 
 ## Known issues
 
 - **Two-body orbits drift**: asteroid and comet positions are good to about 1′ within a
   year of their elements' epoch and degrade to degrees over decades (planetary
-  perturbations). M5 fixes this for named bodies; the refresh Action keeps epochs current.
+  perturbations). The monthly refresh refetches their elements, which keeps the epochs
+  recent where the source updates them; chunks of JPL's own solutions would fix it (Cuts).
 - **Belt dots are two-body from 2013 elements** (ADR-0012). A main-belt dot is degrees off
   a decade or more from 2013. The Trojans do not librate, so their swarms' centres drift up
   to 12.6° from L4 and L5 by 1900. The catalogue holds the 623,669 orbits known in 2013;
@@ -198,6 +203,14 @@ Titan and the giants (see Cuts).
 
 ## Cuts
 
+- **n-body orbits for named small bodies** (planned for M5) are moved past v1. Integrating
+  them under DE440's planets is the easy half; proving the result is the hard one. The JPL
+  small-body vectors at hand cover four large asteroids over 2020–2039, Bennu over
+  2020–2024 and Halley through 1986, not two centuries; comets need their
+  non-gravitational forces, which only JPL's own solutions carry, and the sandbox this was
+  built in could not reach Horizons for more. Re-packing JPL's own small-body solutions
+  into chunks like DE440's, fetched by the refresh workflow, would be simpler and more
+  accurate. Until then named small bodies stay two-body (Known issues).
 - **Atmospheres for Venus, Mars and Titan** (planned for M2) are moved past v1. Venus's
   and Titan's visible surfaces are their cloud and haze tops, which the albedo-calibrated
   disks already show (ADR-0010). A single-scattering shell on top would count their light
