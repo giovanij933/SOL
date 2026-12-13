@@ -11,8 +11,9 @@ on the present moment and shows where everything is, to stated and tested tolera
 > an almanac tested against the US Naval Observatory and NASA, your place and time zone, a
 > Today panel, a sky view from the ground that shows everything where you would see it,
 > through the air, with the constellations, and links to any view, views saved on your
-> device and curated moments. Next comes ship quality: offline install, phones,
-> accessibility (milestone 4). See [ROADMAP.md](ROADMAP.md).
+> device and curated moments. Ship quality (milestone 4) is under way: it installs, works
+> offline, has a layout for phones and has had an accessibility review; trials on real
+> devices come next. See [ROADMAP.md](ROADMAP.md).
 
 ## What it does today
 
@@ -198,6 +199,12 @@ data and every body's first map (about 10 MB, fetched in the background on the f
 visit); the larger maps of what you zoom in on are kept as you first see them. An open app
 looks for a new version every hour; when one is ready, a line above the time controls
 offers to reload into it, back to the same view.
+
+**Keyboard, screen readers, motion.** Every control is reachable with the keyboard, and
+dialogs give the focus back when they close. A sentence that screen readers read
+describes the scene: the body, what the camera does, the scale or, in the sky view, the
+place. With the system's "reduce motion" on, flights become cuts and the camera stops
+when let go. On a touch screen, **?** lists the gestures first.
 
 **Browsers:** current Chrome, Edge, Safari and Firefox. WebGPU is used where available,
 WebGL 2 elsewhere. Continuous testing runs on headless Chromium with software rendering;

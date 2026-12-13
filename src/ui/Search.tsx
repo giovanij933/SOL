@@ -8,6 +8,7 @@ import type { Body } from '@/catalog';
 import { actions } from '@/sim/store';
 import { useApp } from './context';
 import { Icon } from './icons';
+import { useModalFocus } from './useModalFocus';
 
 interface Hit {
   readonly body: Body;
@@ -49,6 +50,7 @@ export function rankBodies(
 
 export function Search() {
   const app = useApp();
+  const dialog = useModalFocus<HTMLDivElement>();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -73,7 +75,13 @@ export function Search() {
 
   return (
     <div className="search-backdrop" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="search glass" role="dialog" aria-modal="true" aria-label="Search bodies">
+      <div
+        ref={dialog}
+        className="search glass"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search bodies"
+      >
         <div className="search-field">
           <Icon name="search" />
           <input

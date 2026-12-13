@@ -22,6 +22,7 @@ import { actions } from '@/sim/store';
 import { useApp, useAppState } from './context';
 import { formatLatLon, group } from './format';
 import { Icon } from './icons';
+import { useModalFocus } from './useModalFocus';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -88,6 +89,7 @@ function zoneList(current: string): string[] {
 
 export function PlacePanel() {
   const app = useApp();
+  const dialog = useModalFocus<HTMLDivElement>();
   const place = useAppState((s) => s.place);
   const cities = useCities();
   const [query, setQuery] = useState('');
@@ -146,8 +148,14 @@ export function PlacePanel() {
       className="search-backdrop place-backdrop"
       onPointerDown={(e) => e.target === e.currentTarget && close()}
     >
-      <div className="place glass" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <header className="info-head">
+      <div
+        ref={dialog}
+        className="place glass"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
+        <div className="info-head">
           <div>
             <p className="micro">Observing from</p>
             <h2 id={titleId} data-testid="place-name">
@@ -159,7 +167,7 @@ export function PlacePanel() {
             <Icon name="close" />
             <span className="sr-only">Close</span>
           </button>
-        </header>
+        </div>
         <p className="place-facts mono">
           {formatLatLon(place.latDeg, place.lonDeg)}
           {place.heightM ? ` · ${group(place.heightM)} m` : ''}

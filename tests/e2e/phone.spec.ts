@@ -115,7 +115,7 @@ test.describe('phone', () => {
 
   test('the narrowest phones: everything fits', async ({ page }) => {
     const app = await openApp(page, `?gl=1&${T}`);
-    const bar = page.getByRole('group', { name: 'Time controls' });
+    const bar = page.getByRole('region', { name: 'Time controls' });
     // 375 px (a small iPhone), 360 (most Android phones), 320 (an Android phone set to a
     // large display size): the clock and the camera modes apart, the time bar whole.
     for (const width of [375, 360, 320]) {

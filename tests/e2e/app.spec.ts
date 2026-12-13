@@ -139,7 +139,7 @@ test.describe('time controls', () => {
   test('pause, faster, jump to a date, back to now', async ({ page }) => {
     test.slow();
     const app = await openApp(page, `?gl=1&${T}`);
-    const bar = page.getByRole('group', { name: 'Time controls' });
+    const bar = page.getByRole('region', { name: 'Time controls' });
     await bar.getByRole('button', { name: 'Pause' }).click();
     await expect.poll(async () => (await state(page)).clock.paused).toBe(true);
     await expect(bar.getByText('Paused')).toBeVisible();

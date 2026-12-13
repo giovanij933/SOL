@@ -13,6 +13,7 @@ import { decodeView, encodeView, formatQuery, type ViewState } from '@/sim/viewS
 import { useApp, useAppState } from './context';
 import { formatDateTime } from './format';
 import { Icon } from './icons';
+import { useModalFocus } from './useModalFocus';
 
 /** The view as a link to this page (the renderer switches and `debug` left out). */
 function shareLink(app: OrreryApp, time: boolean, place: boolean): string {
@@ -46,9 +47,9 @@ function describeView(app: OrreryApp, v: ViewState, placeName?: string): string 
 export function ViewsPanel() {
   const app = useApp();
   const titleId = useId();
-  const dialog = useRef<HTMLDivElement>(null);
+  const dialog = useModalFocus<HTMLDivElement>();
   // Focus comes into the dialog (V again or Escape closes it; Tab reaches its controls).
-  useEffect(() => dialog.current?.focus(), []);
+  useEffect(() => dialog.current?.focus(), [dialog]);
   const [saved, setSaved] = useState<SavedView[]>(loadSavedViews);
   const [kept, setKept] = useState(true);
   const close = () => actions.setPanel(app.store, 'views', false);
@@ -79,13 +80,13 @@ export function ViewsPanel() {
           close();
         }}
       >
-        <header className="info-head">
+        <div className="info-head">
           <h2 id={titleId}>Views</h2>
           <button type="button" className="icon-btn" onClick={close}>
             <Icon name="close" />
             <span className="sr-only">Close</span>
           </button>
-        </header>
+        </div>
         <ThisView onSave={(v) => update([v, ...saved])} />
         <section className="views-section" aria-labelledby={`${titleId}-saved`}>
           <h3 id={`${titleId}-saved`} className="micro">

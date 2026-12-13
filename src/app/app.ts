@@ -111,7 +111,19 @@ export class OrreryApp {
   readonly telemetry = new Telemetry();
   /** Today panel reports, built in the events worker. */
   readonly today = new TodayService();
-  readonly reducedMotion: boolean;
+  /** The system's "reduce motion", read where it matters, so that a change applies at once. */
+  private readonly motionQuery =
+    typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  get reducedMotion(): boolean {
+    return this.motionQuery?.matches ?? false;
+  }
+  /** The camera's and the sky view's inertia (s), none with "reduce motion". */
+  private inertia = 0;
+  private readonly applyMotion = (): void => {
+    const smoothing = this.reducedMotion ? 0 : this.inertia;
+    this.camera.smoothing = smoothing;
+    this.sky.smoothing = smoothing;
+  };
   engine: Engine | null = null;
   scene: SceneRenderer | null = null;
   private orbitWorker: Worker | null = null;
@@ -145,8 +157,6 @@ export class OrreryApp {
 
   /** Start from `initial`, a link's view (sim/viewState.ts); what it leaves out has defaults. */
   constructor(initial: ViewState = {}) {
-    this.reducedMotion =
-      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.catalog = getCatalog();
     const ephemeris = createEphemeris(this.catalog);
     this.world = new World(this.catalog, ephemeris);
@@ -175,10 +185,9 @@ export class OrreryApp {
     const s = target.state;
     this.scale.update([s[0]! + 1e5, s[1]!, s[2]! + 1e5]);
     this.camera = new CameraController(this.world, this.scale, target);
-    if (this.reducedMotion) {
-      this.camera.smoothing = 0;
-      this.sky.smoothing = 0;
-    }
+    this.inertia = this.camera.smoothing;
+    this.applyMotion();
+    this.motionQuery?.addEventListener('change', this.applyMotion);
     this.camera.onFlightChange = (flying) => this.store.setState({ flying });
     this.sky.place = this.store.getState().place;
     this.sky.onPathEnd = (kind) => this.skyPathEnded(kind);
@@ -337,6 +346,7 @@ export class OrreryApp {
   /** Stop the loop and release the GPU and the worker (tests, hot reload). */
   dispose(): void {
     this.resizeObserver?.disconnect();
+    this.motionQuery?.removeEventListener('change', this.applyMotion);
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.orbitWorker?.terminate();
     this.orbitWorker = null;

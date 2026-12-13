@@ -140,10 +140,14 @@ function SearchButton() {
       type="button"
       className="tool glass"
       onClick={() => actions.setPanel(app.store, 'search', true)}
+      aria-keyshortcuts="Control+K Meta+K /"
     >
       <Icon name="search" />
       <span>Search</span>
-      <kbd className="kbd">⌘K</kbd>
+      {/* Its key, said by aria-keyshortcuts: not part of the name. */}
+      <kbd className="kbd" aria-hidden="true">
+        ⌘K
+      </kbd>
     </button>
   );
 }

@@ -82,8 +82,12 @@ Exit: installable PWA that works offline; Lighthouse PWA checks; accessibility r
   thirds three.js) could load its panels and the sky view's layers on demand.
 - Phone layout: done (PROGRESS.md). On a phone the toolbar keeps search, views and the
   camera modes, in two rows; the rest is behind More.
-- Accessibility: keyboard paths through every control, screen-reader labels for the
-  canvas state, reduced motion honoured, contrast checked.
+- Accessibility review: done (PROGRESS.md). axe finds nothing (WCAG 2.2 A and AA) on a
+  wide screen, in the sky view and on a phone, and the text keeps 4.5:1 over the
+  brightest scenes, measured from the pixels. Dialogs keep the focus and give it back, a
+  sentence describes the scene, "reduce motion" applies live, and the help lists the
+  gestures on a touch screen. Not yet tried with a screen reader (VoiceOver, TalkBack,
+  NVDA): that comes with the real devices.
 - Test on real devices (iOS Safari, Android Chrome, desktop Safari and Firefox).
 
 ## M5 Precision tier

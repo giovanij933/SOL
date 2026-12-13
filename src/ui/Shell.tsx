@@ -3,9 +3,9 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { bindInput, SHORTCUTS } from '@/app/input';
+import { bindInput, GESTURES, SHORTCUTS, type Shortcut } from '@/app/input';
 import type { OrreryApp, StartOptions } from '@/app/app';
-import { actions } from '@/sim/store';
+import { actions, type CameraMode } from '@/sim/store';
 import { bootReady } from './boot';
 import { AppContext, useApp, useAppState, useTelemetryRescan } from './context';
 import { Icon } from './icons';
@@ -15,6 +15,8 @@ import { PwaNotice } from './PwaNotice';
 import { Search } from './Search';
 import { TimeBar } from './TimeBar';
 import { Toolbar } from './Toolbar';
+import { useMediaQuery } from './useMediaQuery';
+import { useModalFocus } from './useModalFocus';
 import { ViewsPanel } from './ViewsPanel';
 
 export function Shell({ app, start }: { app: OrreryApp; start: StartOptions }) {
@@ -29,7 +31,7 @@ export function Shell({ app, start }: { app: OrreryApp; start: StartOptions }) {
 
 function Viewport({ start }: { start: StartOptions }) {
   const app = useApp();
-  const viewport = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLElement>(null);
   const labels = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const v = viewport.current!;
@@ -38,9 +40,38 @@ function Viewport({ start }: { start: StartOptions }) {
     return unbind;
   }, [app, start]);
   return (
-    <div className="viewport" ref={viewport}>
+    <main className="viewport" ref={viewport}>
+      <SceneDescription />
       <div className="labels" ref={labels} />
-    </div>
+    </main>
+  );
+}
+
+const MODE_WORDS: Record<CameraMode, string> = {
+  orbit: 'the camera following it, fixed against the stars',
+  track: 'the camera keeping its sunlit side in view',
+  lock: 'the camera turning with its surface',
+  sky: '',
+};
+
+/**
+ * The drawing is a picture (the canvas is hidden from screen readers): in words, what it
+ * shows and how to move it. Changes with the body, the camera and the place, not per frame;
+ * the numbers are in the telemetry beside it.
+ */
+function SceneDescription() {
+  const app = useApp();
+  const focus = useAppState((s) => s.focus);
+  const mode = useAppState((s) => s.cameraMode);
+  const trueScale = useAppState((s) => s.scaleMode === 'true');
+  const place = useAppState((s) => s.place.name);
+  const name = app.catalog.has(focus) ? app.catalog.get(focus).name : focus;
+  return (
+    <p className="sr-only" data-testid="scene-description">
+      {mode === 'sky'
+        ? `The sky from ${place} at the simulated time. Drag or the arrow keys look around; plus and minus change the field of view.`
+        : `${name}, with ${MODE_WORDS[mode]}, ${trueScale ? 'true to scale' : 'enlarged to stay visible'}. Drag or the arrow keys turn the view round it; slash searches for another body.`}
+    </p>
   );
 }
 
@@ -159,8 +190,32 @@ function Hud() {
   );
 }
 
+function ShortcutList({ items, keys }: { items: readonly Shortcut[]; keys: boolean }) {
+  return (
+    <dl className="help-list">
+      {items.map((s) => (
+        <div key={s.keys}>
+          <dt>
+            {keys
+              ? s.keys.split(' · ').map((k) => (
+                  <kbd key={k} className="kbd">
+                    {k}
+                  </kbd>
+                ))
+              : s.keys}
+          </dt>
+          <dd>{s.action}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function Help() {
   const app = useApp();
+  const dialog = useModalFocus<HTMLDivElement>();
+  // A touch screen first (a phone or tablet): its gestures, then the keys for a keyboard.
+  const touch = useMediaQuery('(pointer: coarse)');
   return (
     <div
       className="search-backdrop"
@@ -168,8 +223,14 @@ function Help() {
         e.target === e.currentTarget && actions.setPanel(app.store, 'help', false)
       }
     >
-      <div className="help glass" role="dialog" aria-modal="true" aria-labelledby="help-title">
-        <header className="info-head">
+      <div
+        ref={dialog}
+        className="help glass"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="help-title"
+      >
+        <div className="info-head">
           <h2 id="help-title">Controls</h2>
           <button
             type="button"
@@ -180,21 +241,15 @@ function Help() {
             <Icon name="close" />
             <span className="sr-only">Close</span>
           </button>
-        </header>
-        <dl className="help-list">
-          {SHORTCUTS.map((s) => (
-            <div key={s.keys}>
-              <dt>
-                {s.keys.split(' · ').map((k) => (
-                  <kbd key={k} className="kbd">
-                    {k}
-                  </kbd>
-                ))}
-              </dt>
-              <dd>{s.action}</dd>
-            </div>
-          ))}
-        </dl>
+        </div>
+        {touch && (
+          <>
+            <h3 className="micro help-sub">Touch</h3>
+            <ShortcutList items={GESTURES} keys={false} />
+            <h3 className="micro help-sub">With a keyboard</h3>
+          </>
+        )}
+        <ShortcutList items={SHORTCUTS} keys />
         <section className="help-credits" aria-labelledby="credits-title">
           <h3 id="credits-title">Data and credits</h3>
           <p>

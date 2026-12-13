@@ -21,6 +21,28 @@ versions follow [Semantic Versioning](https://semver.org/).
   units, info and help are behind More. Escape or a tap elsewhere closes it. On the
   narrowest phones the time controls show a calendar in place of the date, which the
   clock shows above.
+- **Accessible.** An automated check (axe, WCAG 2.2 A and AA) finds nothing on a wide
+  screen, in the sky view or on a phone, and every line of text keeps a contrast of 4.5:1
+  over the brightest scenes (the Moon filling the view, Earth's limb behind the clock).
+  - Keyboard: search, help, views and the place keep the focus inside while open, and
+    give it back to what opened them when closed.
+  - Screen readers: a sentence describes the scene (the body, what the camera does,
+    whether it is true to scale; in the sky view, the place). The page is divided into
+    landmarks: the clock, the toolbar, the view, the panel and the time controls. The
+    search button announces its shortcuts.
+  - Motion: turning on the system's "reduce motion" applies at once, without a reload.
+    Flights become cuts, and the camera stops when let go.
+  - Touch: on a touch screen the help lists the gestures first.
+
+### Fixed — found in the accessibility review
+
+- **In Chrome and Firefox the panels had lost their blur and most of their shade.** The
+  build kept only Safari's prefixed form of the rule. Over a bright Moon, the text on the
+  panels was harder to read than intended.
+- **Dim text fell below a readable contrast.** The faintest grey was too dark even on the
+  panels' own colour (4.48:1, where 4.5:1 is the least WCAG AA allows). Over a bright limb
+  the clock's and the readout's secondary lines, the place button and the renderer's badge
+  fell below it too.
 
 ### Fixed — found laying it out for phones
 

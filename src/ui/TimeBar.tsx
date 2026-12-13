@@ -43,7 +43,7 @@ export function TimeBar() {
   };
 
   return (
-    <div className="timebar glass" role="group" aria-label="Time controls" data-chrome>
+    <section className="timebar glass" aria-label="Time controls" data-chrome>
       <button
         type="button"
         className={`tb-btn${reversed ? ' is-warn' : ''}`}
@@ -134,6 +134,6 @@ export function TimeBar() {
         <span className="live-dot" aria-hidden="true" />
         Now
       </button>
-    </div>
+    </section>
   );
 }

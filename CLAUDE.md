@@ -189,3 +189,14 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   points are drawn only in the sky view. Names and compass points keep clear of the
   interface's panels (`[data-chrome]`, measured twice a second): a test that checks where
   they go takes the panels out of the layout (`tests/e2e/sky.spec.ts`).
+- Write a prefixed CSS property before its standard form (`-webkit-backdrop-filter`, then
+  `backdrop-filter`). Written the other way round, Lightning CSS (Vite's minifier) kept
+  only the prefixed one in the build, which Chrome and Firefox ignore: the panels lost
+  their blur and shade there, and nothing failed.
+- A new dialog takes its ref from `useModalFocus()` (`ui/useModalFocus.ts`: Tab stays
+  inside, the focus goes back on closing) and a `div.info-head` title bar. A `<header>`
+  outside a landmark is a second banner to screen readers. axe checks the app's states in
+  `tests/e2e/a11y.spec.ts` (CI). Text over the scene must keep 4.5:1, and axe cannot judge
+  it over a canvas: `tests/e2e/contrast.spec.ts` (local, it reads pixels) measures it
+  over the Moon and Earth's limb. Dim text drawn over the scene without a panel uses
+  `--ink-2`; `--ink-3` is for panels.

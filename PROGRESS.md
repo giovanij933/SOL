@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality in progress (installable and offline, dynamic resolution, size budgets, the phone layout) · next: an accessibility review
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · next: M5 Precision tier
 
 ### M1 exit criteria
 
@@ -23,7 +23,7 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-13)
 
-- Vitest: 598 tests in 55 files (unit + accuracy + optics twins).
+- Vitest: 607 tests in 56 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 72 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
 - Playwright: 78 tests (66 on WebGL 2, 12 on WebGPU); CI runs 40 of them
@@ -752,7 +752,9 @@ shareable URLs remain.
     shows a black sky without a corona: that moment is a view from space until both exist
     (ROADMAP, M2 backlog).
 
-## M4 Ship quality — in progress
+## M4 Ship quality — exit criteria met 2026-12-13
+
+Quality tiers and trials on real devices wait for devices (Next, below).
 
 ### Done
 
@@ -823,13 +825,60 @@ shareable URLs remain.
     screen readers (the labels were `display: none`, now hidden from sight only); the
     toolbar's empty space, where its rows wrap, caught presses meant for the scene.
 
+- **Accessibility review (2026-12-13).**
+  - axe (`@axe-core/playwright` 4.14: WCAG 2.2 A and AA, and axe's best practices) finds
+    nothing in Earth's info, Today, search, help, views, the place, no panel, the sky view
+    (the air and ground hidden: axe reads the page, not the picture) and a 390 × 844 phone
+    with More open (`tests/e2e/a11y.spec.ts`, 7 tests, 1.7 minutes, in the CI list). It
+    found two problems: the time controls lay outside every landmark, and each dialog's
+    `<header>` counted as a second banner. The landmarks are now the clock (banner), the
+    toolbar (navigation), the view (main), the panel (complementary), and the readout and
+    the time controls (regions).
+  - Contrast: over a canvas behind translucent panels axe can only say "undecided", so
+    `tests/e2e/contrast.spec.ts` (local: it reads pixels) measures it. It draws the page
+    again with all text transparent. For each run of text it takes the brightest pixel in
+    the run's box, the brightest 2 % aside (a star, an edge), and checks the run's colour
+    against it. A line half scrolled out of its panel is left out: its box holds what lies
+    past the panel's edge. It covers the Moon filling the view and Earth's limb behind the
+    clock at 1280 × 720, and the Moon on a phone with More open (2 tests, 1.8 minutes).
+    None is below 4.5:1.
+    - Lowest per view: over the Moon, the renderer's badge at 4.89:1 (of 73 runs); over
+      Earth's limb, the readout's "rel. Sun" at 5.38:1 (of 75); over the Moon on the
+      phone, "Views" at 6.25:1 (of 49).
+    - Before the fixes, the faintest ink (#6f7a86) was 4.48:1 on the panels' own colour.
+      Over a bright limb the clock's and the readout's secondary lines, the place button
+      and the renderer's badge also fell below 4.5:1.
+    - Now the faintest ink is #8a96a2 (6.5:1 on the panels' colour) and the panels are
+      darker (0.82 opaque, the info panel 0.88). Text over the scene without a panel uses
+      the second ink. The place button and the badge sit on dark pills.
+  - Found measuring it: in Chrome and Firefox the production build's panels had no blur
+    and no shade. Given `backdrop-filter` then `-webkit-backdrop-filter`, Lightning CSS
+    (Vite 8's minifier) kept only the prefixed one, which those browsers ignore. With the
+    prefixed form first, the built CSS has both. Checked in this Chromium: a
+    `brightness(0.5)` backdrop over white reads 128.
+  - Keyboard: search, help, views and the place keep Tab inside while open and give the
+    focus back to what opened them (`ui/useModalFocus.ts`). Checked by hand on all four;
+    the spec covers help and search. The search button announces its shortcuts
+    (`aria-keyshortcuts`).
+  - Screen readers: the canvas is hidden from them. A sentence in the view
+    (`SceneDescription` in Shell.tsx) gives the body, what the camera does and the scale,
+    or in the sky view the place. The spec checks it as the body, the mode and the scale
+    change.
+  - Motion: `app.reducedMotion` reads the system setting when it is used, and a change
+    sets the camera's and the sky view's inertia at once. Tested with the setting turned
+    off (a flight to Mars) and on again (a cut to Jupiter).
+  - Touch: with a coarse pointer the help lists the gestures (drag, pinch, two fingers up
+    or down, tap) before the keys.
+  - Not done: a real screen reader (VoiceOver, TalkBack, NVDA), which needs the devices.
+
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. An accessibility review (axe, keyboard paths, the canvas's label, reduced motion;
-   help that lists gestures on a touch screen).
-2. Real devices.
+1. M5 Precision tier: DE440 in Chebyshev chunks, loaded on demand, with tests within 1 m.
+2. Real devices (iOS Safari, Android Chrome, desktop Safari and Firefox), with a screen
+   reader on each; then quality tiers, from what the phones measure. These wait for the
+   devices.
 
 ## Environment notes
 

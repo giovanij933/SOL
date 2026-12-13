@@ -41,6 +41,14 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: 'Esc', action: 'Close panels, stop a flight' },
 ];
 
+/** The same on a touch screen: listed first in the help there. */
+export const GESTURES: readonly Shortcut[] = [
+  { keys: 'Drag', action: 'Orbit the focused body; in the sky view, look around' },
+  { keys: 'Pinch', action: 'Zoom; in the sky view, the field of view' },
+  { keys: 'Two fingers up or down', action: 'Tilt towards the horizon' },
+  { keys: 'Tap a body or label', action: 'Fly to it' },
+];
+
 const ORBIT_RAD_PER_PX = 0.0045;
 const KEY_ORBIT_RAD = (4 * Math.PI) / 180;
 /** Sky view: an arrow key turns the view by this share of the field. */

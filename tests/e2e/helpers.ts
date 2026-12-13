@@ -81,8 +81,11 @@ export interface DebugApp {
     frameSunlit(phaseDeg?: number, elDeg?: number): void;
     /** Rows = the camera mode's frame axes in ICRF (body-fixed in lock mode, if known). */
     modeFrame(b: unknown): number[];
+    /** Inertia (s): 0 with "reduce motion". */
+    smoothing: number;
   };
   setCameraMode(mode: 'orbit' | 'track' | 'lock' | 'sky'): void;
+  setScaleMode(mode: 'true' | 'readable'): void;
   /** In the sky view: arriving, on the ground or leaving. */
   inSky: boolean;
   /** The sky view (sim/sky.ts). */
