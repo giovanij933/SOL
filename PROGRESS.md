@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, and the night sky's own light (moonlight, airglow) done; exit tests pass) · next: WebGPU map sampling fix, then shareable URLs
+## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, and the night sky's own light (moonlight, airglow) done; exit tests pass) · next: shareable URLs
 
 ### M1 exit criteria
 
@@ -23,18 +23,20 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-13)
 
-- Vitest: 559 tests in 51 files (unit + accuracy + optics twins).
+- Vitest: 562 tests in 52 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 72 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 67 tests (57 on WebGL 2, 10 on WebGPU). The whole suite last ran on
-  2026-12-13, 19.7 minutes on 2 workers: 66 passed; the Moon-from-the-ground exposure test
-  expected a full-Moon night to be exposed like a dark one, which the Moon's light in the
-  air now changes (12× shorter); it now checks that the exposure is the same with the Moon
-  drawn and without, as its dusk part did, and passes on its own. The two 1 m-above-Earth
-  precision tests take about 3
-  minutes each on the software renderer, the Moon-from-the-ground exposure test about
-  4 (it settles the exposure seven times). The place spec's 6 tests take 1.8 minutes, the Today spec's 4 about a minute, the
-  sky spec's 6 1.9 minutes.
+- Playwright: 71 tests (59 on WebGL 2, 12 on WebGPU). The whole suite last ran on
+  2026-12-13 (19.7 minutes on 2 workers, before the sampling spec's 4 tests were added):
+  66 of 67 passed. The one failure, the Moon-from-the-ground exposure test, expected a
+  full-Moon night to be exposed like a dark one, which the Moon's light in the air now
+  changes (12× shorter); it now checks that the exposure is the same with the Moon drawn
+  and without, as its dusk part did, and passes on its own. The sampling spec passes on
+  both back-ends (21 s).
+- Slow tests: the two 1 m-above-Earth precision tests take about 3 minutes each on the
+  software renderer, the Moon-from-the-ground exposure test about 4 (it settles the
+  exposure seven times). The place spec's 6 tests take 1.8 minutes, the Today spec's 4
+  about a minute, the sky spec's 6 1.9 minutes.
 
 ## Done
 
@@ -668,18 +670,37 @@ shareable URLs remain.
     pale blue sky with an aureole about the Moon, only the brighter stars, moonlit ground,
     exposed 17 times shorter (5.1 × 10⁵ against 8.7 × 10⁶). From orbit the night limb
     carries the green band and, fainter, the red one above it.
-  - Found on the way: on WebGPU, magnified maps are point-sampled (Earth from 400 km is
-    blocky; WebGL 2 is smooth). A texture node built on a 1 × 1 placeholder keeps the
-    placeholder's sampler when the map arrives. Fixed next.
+  - Found on the way: on WebGPU, magnified maps were point-sampled (Earth from 400 km was
+    blocky; WebGL 2 was smooth). Fixed in the next entry.
   - Still: no zodiacal light, Milky Way or integrated starlight; provisional airglow
     values; the Moon's branch costs a table read per step at night (ROADMAP).
+
+- **WebGPU map sampling fixed** (`render/textures.ts`: `mapSampling`, `mapPlaceholder`).
+  Each material starts on a 1 × 1 placeholder until its map loads; on WebGPU the map kept
+  the placeholder's sampler (three.js's default for data textures: nearest), so every map
+  was point-sampled when magnified, without blended mipmaps or anisotropic filtering.
+  Confirmed by experiment: giving the body material's placeholders linear filters smoothed
+  the land but not the clouds, whose placeholder is the atmosphere material's. Every
+  placeholder (surface, night lights, water, clouds, ring strips) now comes from one helper
+  with the maps' own sampler settings.
+  - `tests/e2e/sampling.spec.ts` serves a 64 × 32 checkerboard as Mercury's map and views
+    it from 1500 km (a square spans about 120 px): the largest step between neighbouring
+    pixels was 153 levels on WebGPU before the fix and is 3 on both back-ends now (the
+    same range, 28–168). A second test checks that a body without a map (Ceres, drawn with
+    the white placeholder for good) is lit, not black: the placeholders now ask for
+    mipmaps, and on WebGL 2 a texture that lacks the mipmaps its filter asks for samples
+    black (a 1 × 1 texture needs none). Mean sRGB 145, 143, 138 on both. CI runs the
+    WebGL 2 half (`test:e2e:ci`).
+  - Unit tests (3): the shared settings, the placeholders' equality with a loaded map's,
+    the placeholder's colour.
+  - Reviewed: Earth from 400 km over the Mediterranean on WebGPU, before (texels as squares, land and
+    clouds) and after (smooth, as on WebGL 2).
 
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. WebGPU: maps swapped in after a placeholder are point-sampled (found above).
-2. Shareable URLs for the full view state, favourites, curated moments.
+1. Shareable URLs for the full view state, favourites, curated moments.
 
 ## Environment notes
 

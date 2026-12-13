@@ -34,7 +34,7 @@
  * is multiplied by the frame's exposure (hdr.ts); alpha is the edge coverage.
  */
 
-import { BackSide, Color, DataTexture, Matrix3, type Texture, Vector3 } from 'three';
+import { BackSide, Color, type DataTexture, Matrix3, type Texture, Vector3 } from 'three';
 import { MeshBasicNodeMaterial } from 'three/webgpu';
 import type { Node } from 'three/webgpu';
 import {
@@ -82,6 +82,7 @@ import { equirectUv, sampleEquirect } from './equirect';
 import { expose } from './hdr';
 import { muClamp, ringTau } from './ringOptics';
 import type { SkyOptics } from './skyOptics';
+import { mapPlaceholder } from './textures';
 
 type V3 = Node<'vec3'>;
 
@@ -214,21 +215,15 @@ export interface BodyMaterialOptions {
   readonly optics?: SkyOptics;
 }
 
-const WHITE = /* @__PURE__ */ (() => {
-  const t = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-  t.needsUpdate = true;
-  return t;
-})();
+const WHITE = /* @__PURE__ */ mapPlaceholder([255, 255, 255, 255]);
 
 /**
  * An empty map: a ring strip that casts no shadow, a night with no lights, no water, no
  * clouds, until the real one loads. Each slot needs its own: texture nodes made from the same
  * texture share one binding, so setting one slot's map would set them all.
  */
-function clear(): DataTexture {
-  const t = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
-  t.needsUpdate = true;
-  return t;
+function clear(strip = false): DataTexture {
+  return mapPlaceholder([0, 0, 0, 0], strip);
 }
 
 /** Sun glint (I/F) off water facets (twin: `glint` in core/optics/ocean.ts). */
@@ -276,7 +271,7 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
     cloudAlbedo: uniform(0.7),
   };
   const mapNode = texture(opts.map ?? WHITE);
-  const empty = { ring: clear(), night: clear(), ocean: clear(), cloud: clear() };
+  const empty = { ring: clear(true), night: clear(), ocean: clear(), cloud: clear() };
   const ringMapNode = texture(empty.ring);
   const nightMapNode = texture(empty.night);
   const oceanMaskNode = texture(empty.ocean);

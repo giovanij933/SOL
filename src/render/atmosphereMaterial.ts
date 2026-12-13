@@ -46,7 +46,6 @@ import {
   AddEquation,
   BackSide,
   CustomBlending,
-  DataTexture,
   MaxEquation,
   Matrix3,
   OneFactor,
@@ -96,6 +95,7 @@ import { AMBIENT_IRRADIANCE, type DepthMode } from './bodyMaterial';
 import { createEclipseUniforms, type EclipseUniforms, sunLeft } from './eclipseOptics';
 import { equirectUv, sampleEquirect } from './equirect';
 import { expose } from './hdr';
+import { mapPlaceholder } from './textures';
 
 type F = Node<'float'>;
 type V3 = Node<'vec3'>;
@@ -141,11 +141,7 @@ export interface AtmosphereMaterials {
 }
 
 /** No clouds, until the map loads. */
-const CLEAR = /* @__PURE__ */ (() => {
-  const t = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
-  t.needsUpdate = true;
-  return t;
-})();
+const CLEAR = /* @__PURE__ */ mapPlaceholder([0, 0, 0, 0]);
 
 /** Near root of a ray against an ellipsoid from outside, stable form (as the body shader). */
 function nearRoot(cUnit: V3, cConst: F, dUnit: V3) {

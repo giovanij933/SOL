@@ -11,12 +11,45 @@
  */
 
 import {
+  DataTexture,
+  LinearFilter,
   LinearMipmapLinearFilter,
   NoColorSpace,
   SRGBColorSpace,
   TextureLoader,
   type Texture,
 } from 'three';
+
+/** Anisotropic filtering of the body maps (radial strips excepted). */
+export const MAP_ANISOTROPY = 8;
+
+/**
+ * How every body map is sampled: trilinear and anisotropic, except a radial strip (one texel
+ * tall), whose anisotropy would take the mip level from that zero-length axis and never blur
+ * along the strip (moiré on the rings).
+ */
+export function mapSampling<T extends Texture>(t: T, strip = false): T {
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.anisotropy = strip ? 1 : MAP_ANISOTROPY;
+  return t;
+}
+
+/**
+ * A 1 × 1 map of one colour (RGBA, 0–255) for a material to start with, until the real map
+ * replaces it, sampled as the maps are. It must be: on WebGPU a texture node kept the sampler
+ * of the texture it was built with when another replaced it (three.js 0.187), so a
+ * placeholder with three.js's default nearest filtering left every map drawn after it
+ * point-sampled, blocky wherever it was magnified.
+ */
+export function mapPlaceholder(
+  rgba: readonly [number, number, number, number],
+  strip = false,
+): DataTexture {
+  const t = mapSampling(new DataTexture(new Uint8Array(rgba), 1, 1), strip);
+  t.needsUpdate = true;
+  return t;
+}
 
 interface ManifestFile {
   readonly file: string;
@@ -63,10 +96,7 @@ export class TextureStore {
   private readonly slots = new Map<string, Slot>();
   private disposed = false;
 
-  constructor(
-    private readonly baseUrl: string,
-    private readonly maxAnisotropy = 8,
-  ) {}
+  constructor(private readonly baseUrl: string) {}
 
   async init(): Promise<void> {
     try {
@@ -135,10 +165,7 @@ export class TextureStore {
           return;
         }
         t.colorSpace = slot.data ? NoColorSpace : SRGBColorSpace;
-        // A radial strip is one texel tall: anisotropic filtering would take its mip level
-        // from that zero-length axis and never blur along the strip (moiré on the rings).
-        t.anisotropy = slot.strip ? 1 : this.maxAnisotropy;
-        t.minFilter = LinearMipmapLinearFilter;
+        mapSampling(t, slot.strip);
         t.generateMipmaps = true;
         const old = slot.current;
         slot.current = t;

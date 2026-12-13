@@ -135,6 +135,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   its ringing leaves a few per cent of "water" on land near coasts and rivers (2/255 at
   Paris), which the glint, bright at grazing angles, turned into a sun path. The mask now
   reads land below 4 %.
+- **On WebGPU, planet and moon maps were blocky up close.** Each material starts on a
+  one-pixel placeholder until its map loads, and on WebGPU the map kept the placeholder's
+  sampling, which was nearest-texel: magnified, every map showed its texels as squares
+  (Earth from 400 km), and none had its mipmaps blended or its anisotropic filtering. The
+  placeholders now sample as the maps do; a test magnifies a checkerboard on both
+  back-ends (the largest step between neighbouring pixels was 153 levels on WebGPU).
 
 ### Fixed — found building the almanac engine
 

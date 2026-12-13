@@ -151,6 +151,11 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   and `overlayAlpha('keep')`): metered, a comet's few bright core pixels would set the
   exposure and the stars and tails would vanish. Light from many small sources that must
   not move the exposure follows the same pattern.
+- On WebGPU a texture node keeps the sampler of the texture it was built with when its
+  `.value` is replaced (three.js 0.187): a placeholder with three.js's default nearest
+  filtering left every map that replaced it point-sampled. Placeholders for body maps come
+  from `mapPlaceholder` (render/textures.ts), which shares the maps' sampler settings;
+  `tests/e2e/sampling.spec.ts` magnifies a checkerboard on both back-ends.
 - A three.js node material compiled on a geometry that lacks an attribute it reads logs
   "Vertex attribute … not found" and draws nothing, even once the attribute arrives. A layer
   whose data loads later starts with empty attributes (`render/skyLines.ts`).

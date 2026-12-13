@@ -18,7 +18,6 @@ import {
   AddEquation,
   BackSide,
   CustomBlending,
-  DataTexture,
   Matrix3,
   OneFactor,
   OneMinusSrcAlphaFactor,
@@ -60,6 +59,7 @@ import {
   ringTau,
   transmittedFactor,
 } from './ringOptics';
+import { mapPlaceholder } from './textures';
 
 export interface RingMaterialUniforms {
   /** view → body-fixed rotation. */
@@ -89,11 +89,7 @@ export interface RingMaterial {
   setMap(map: Texture | null): void;
 }
 
-const CLEAR = /* @__PURE__ */ (() => {
-  const t = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1);
-  t.needsUpdate = true;
-  return t;
-})();
+const CLEAR = /* @__PURE__ */ mapPlaceholder([0, 0, 0, 0], true);
 
 export function createRingMaterial(opts: {
   readonly depth: DepthMode;
