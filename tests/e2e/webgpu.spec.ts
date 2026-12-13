@@ -39,6 +39,10 @@ test('@webgpu boots on WebGPU and draws Earth', async ({ page }) => {
 });
 
 test('@webgpu 1 m above Earth: the horizon holds still', async ({ page }) => {
+  // The sky fills the view and is ray-marched per pixel: on WebGPU under SwiftShader this
+  // takes about three minutes, the default budget, so it gets the slow one (as in
+  // precision.spec.ts).
+  test.slow();
   const app = await openApp(page, '?t=2026-12-05T13:00:00Z', 2);
   await clearScreen(page);
   await standOnSurface(page, 'earth');
