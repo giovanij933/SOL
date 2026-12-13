@@ -53,6 +53,19 @@ const paths: Record<string, ReactElement> = {
   ),
   layers: <path d="m12 4.5 8 4-8 4-8-4zM4 12.5l8 4 8-4M4 16.5l8 4 8-4" />,
   bookmark: <path d="M7 4.5h10v15l-5-3.6-5 3.6z" />,
+  calendar: (
+    <g>
+      <rect x="4.5" y="6" width="15" height="13.5" rx="2" />
+      <path d="M4.5 10.5h15M8.5 4v4M15.5 4v4" />
+    </g>
+  ),
+  more: (
+    <g fill="currentColor" stroke="none">
+      <circle cx="6" cy="12" r="1.6" />
+      <circle cx="12" cy="12" r="1.6" />
+      <circle cx="18" cy="12" r="1.6" />
+    </g>
+  ),
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: number }) {

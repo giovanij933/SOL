@@ -340,6 +340,8 @@ button {
 
 .toolbar {
   position: fixed;
+  /* Above the info sheet its More menu can reach; dialogs (.search-backdrop) above both. */
+  z-index: 1;
   top: calc(14px + var(--safe-top));
   right: calc(14px + var(--safe-right));
   display: flex;
@@ -348,6 +350,12 @@ button {
   align-items: center;
   gap: 8px;
   max-width: calc(100vw - 280px);
+  /* Its rows are as wide as the longest: between the controls, a press reaches the scene. */
+  pointer-events: none;
+}
+
+.toolbar > * {
+  pointer-events: auto;
 }
 
 .tool {
@@ -413,6 +421,31 @@ button {
   font-size: 10.5px;
   color: var(--ink-3);
   padding: 0 4px;
+}
+
+/* The More menu (narrow windows): scale, layers, units, info and help, below the toolbar. */
+.more {
+  position: fixed;
+  top: calc(var(--toolbar-bottom, 64px) + 8px);
+  right: calc(8px + var(--safe-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: calc(100vw - 16px - var(--safe-left) - var(--safe-right));
+  padding: 10px;
+  border-radius: 20px;
+  background: rgb(10 13 18 / 0.94);
+  animation: rise 160ms var(--ease);
+}
+
+.more[hidden] {
+  display: none;
+}
+
+.more-row {
+  display: flex;
+  gap: 8px;
 }
 
 /* ---------------------------------------------------------------- HUD (bottom-left) */
@@ -549,6 +582,10 @@ button {
 
 .tb-date:hover {
   background: rgb(255 255 255 / 0.06);
+}
+
+.tb-date > .icon {
+  display: none;
 }
 
 .tb-time {
@@ -713,6 +750,7 @@ button {
 
 .search-backdrop {
   position: fixed;
+  z-index: 2;
   inset: 0;
   background: rgb(0 0 0 / 0.5);
   display: grid;
@@ -1091,16 +1129,43 @@ button {
   .clock-time {
     font-size: 22px;
   }
+  /* Clear of the toolbar's second row, however long the place's name. */
+  .clock-place {
+    margin-top: 8px;
+  }
   .clock-local,
   .renderer-badge,
-  .toolbar .tool span:not(.sr-only),
   .toolbar .tool .kbd {
     display: none;
+  }
+  /* Icons only, their names kept for screen readers. */
+  .toolbar .tool span:not(.sr-only) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .toolbar .tool {
     width: 34px;
     padding: 0;
     justify-content: center;
+  }
+  /* In the More menu there is room for the names. */
+  .more .tool {
+    width: auto;
+    padding: 0 14px;
+  }
+  .more .tool span:not(.sr-only) {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+  .more .renderer-badge {
+    display: block;
   }
   .place-backdrop {
     padding-top: calc(8px + var(--safe-top));
@@ -1160,6 +1225,42 @@ button {
   .tb-play {
     width: 36px;
     height: 36px;
+  }
+}
+
+/*
+ * The narrowest phones (375 px and less; 320 with a large display size): the time bar
+ * shows a calendar in place of the date, which the clock shows above, and everything
+ * tightens a little, so that the bar keeps "Now" in view and the camera modes clear
+ * the clock.
+ */
+@media (max-width: 380px) {
+  .clock-time {
+    font-size: 20px;
+  }
+  .toolbar {
+    gap: 6px;
+  }
+  .toolbar .seg button {
+    padding: 0 6px;
+  }
+  .tb-btn:not(.tb-play) {
+    width: 28px;
+  }
+  .tb-text,
+  .tb-date {
+    padding: 0 8px;
+  }
+  .tb-date > .icon {
+    display: block;
+  }
+  .tb-date-row {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

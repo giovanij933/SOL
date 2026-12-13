@@ -115,6 +115,8 @@ export function TimeBar() {
         </form>
       ) : (
         <button type="button" className="tb-date mono" onClick={openEditor} title="Jump to a date">
+          {/* In place of the date on the narrowest phones, where the clock shows it. */}
+          <Icon name="calendar" />
           <span className="tb-date-row">
             <span data-tm="utc-date" />
             <span className="tb-time" data-tm="utc-time" />

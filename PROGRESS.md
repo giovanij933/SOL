@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality in progress (installable and offline, dynamic resolution, size budgets) · next: the phone layout
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality in progress (installable and offline, dynamic resolution, size budgets, the phone layout) · next: an accessibility review
 
 ### M1 exit criteria
 
@@ -802,14 +802,34 @@ shareable URLs remain.
     events worker 47 (55), what the service worker keeps 9.7 MiB (11).
   - Quality tiers are not built: which costs matter on a phone (belt dots, MSAA, the air)
     needs measuring on phones first (ROADMAP).
+- **The phone layout (2026-12-13).** `ui/Toolbar.tsx` (out of Shell.tsx): 760 px wide or
+  less (`ui/useMediaQuery.ts`), the toolbar keeps search, views, More and the camera
+  modes, two rows beside the clock where it took four. More opens the scale, the layers,
+  units, info, help and the renderer's badge: a disclosure (`aria-expanded`), which Escape
+  closes, giving the focus back, and a press elsewhere closes, going on to what was
+  pressed. At 380 px or less the time bar shows a calendar in place of the date (the
+  clock shows it; the button keeps the date as its name), the clock is 20 px and the
+  controls are a little tighter.
+  - Verified: `tests/e2e/phone.spec.ts` (3 tests, 1.2 minutes, in the CI list). At 390 ×
+    844 with touch: two rows; More opens, a layer toggled in it stays open, Escape closes
+    it with the focus back on More, a tap on Views closes it and opens Views. At 375, 360
+    and 320 px: no toolbar control over the clock's text (measured as text: a line's box
+    is as wide as the longest), a press between the toolbar's controls reaches the scene,
+    every time-bar control inside the bar and "Now" wholly in view; the calendar opens the
+    jump to a date. At 1280: no More. Screenshots at 320, 360, 375 and 390 px, 740 × 360
+    (landscape), 761 and 1280 reviewed.
+  - Found on the way: at 360 px (most Android phones) the time bar ran 14 px past its end,
+    at 320 px 54, cutting "Now" off; on phones the toolbar's icon buttons had no names for
+    screen readers (the labels were `display: none`, now hidden from sight only); the
+    toolbar's empty space, where its rows wrap, caught presses meant for the scene.
 
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. The phone layout: the toolbar's four rows into a menu.
-2. An accessibility review (axe, keyboard paths, the canvas's label, reduced motion).
-3. Real devices.
+1. An accessibility review (axe, keyboard paths, the canvas's label, reduced motion;
+   help that lists gestures on a touch screen).
+2. Real devices.
 
 ## Environment notes
 

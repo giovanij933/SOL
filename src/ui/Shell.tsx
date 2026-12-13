@@ -2,10 +2,10 @@
  * Application shell: the 3D viewport (owned by the renderer, not React) and the overlays.
  */
 
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { bindInput, SHORTCUTS } from '@/app/input';
 import type { OrreryApp, StartOptions } from '@/app/app';
-import { actions, type CameraMode } from '@/sim/store';
+import { actions } from '@/sim/store';
 import { bootReady } from './boot';
 import { AppContext, useApp, useAppState, useTelemetryRescan } from './context';
 import { Icon } from './icons';
@@ -14,6 +14,7 @@ import { PlacePanel } from './PlacePanel';
 import { PwaNotice } from './PwaNotice';
 import { Search } from './Search';
 import { TimeBar } from './TimeBar';
+import { Toolbar } from './Toolbar';
 import { ViewsPanel } from './ViewsPanel';
 
 export function Shell({ app, start }: { app: OrreryApp; start: StartOptions }) {
@@ -102,225 +103,6 @@ function Clock() {
       </button>
       <p className="clock-warn" data-tm="accuracy" role="status" />
     </header>
-  );
-}
-
-const MODES: { id: CameraMode; label: string; hint: string }[] = [
-  {
-    id: 'orbit',
-    label: 'Orbit',
-    hint: 'Camera follows the body; view fixed against the stars (1)',
-  },
-  { id: 'track', label: 'Track', hint: 'Keeps the Sun-facing side steady as the body orbits (2)' },
-  { id: 'lock', label: 'Lock', hint: 'Turns with the surface, like hovering over one spot (3)' },
-  { id: 'sky', label: 'Sky', hint: 'Stand at your place and look at the sky (G)' },
-];
-
-function Toolbar() {
-  const app = useApp();
-  const mode = useAppState((s) => s.cameraMode);
-  const scaleMode = useAppState((s) => s.scaleMode);
-  const settings = useAppState((s) => s.settings);
-  const renderer = useAppState((s) => s.renderer);
-  const resolution = useAppState((s) => s.resolution);
-  const infoOpen = useAppState((s) => s.panels.info);
-  const navRef = useRef<HTMLElement>(null);
-  // The toolbar wraps to more rows on narrower windows: publish where it ends, so the info
-  // panel starts below it instead of covering the second row.
-  useLayoutEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-    const root = document.documentElement;
-    const publish = () =>
-      root.style.setProperty(
-        '--toolbar-bottom',
-        `${Math.ceil(nav.getBoundingClientRect().bottom)}px`,
-      );
-    const ro = new ResizeObserver(publish);
-    ro.observe(nav);
-    publish();
-    return () => {
-      ro.disconnect();
-      root.style.removeProperty('--toolbar-bottom');
-    };
-  }, []);
-  return (
-    <nav className="toolbar" aria-label="View" data-chrome ref={navRef}>
-      <button
-        type="button"
-        className="tool glass"
-        onClick={() => actions.setPanel(app.store, 'search', true)}
-      >
-        <Icon name="search" />
-        <span>Search</span>
-        <kbd className="kbd">⌘K</kbd>
-      </button>
-      <div className="seg glass" role="radiogroup" aria-label="Scale">
-        {(['true', 'readable'] as const).map((s) => (
-          <button
-            key={s}
-            type="button"
-            role="radio"
-            aria-checked={scaleMode === s}
-            className={scaleMode === s ? 'is-on' : undefined}
-            disabled={mode === 'sky'}
-            onClick={() => app.setScaleMode(s)}
-            title={
-              mode === 'sky'
-                ? 'The sky view is always true to scale'
-                : s === 'true'
-                  ? 'Real sizes and distances (S)'
-                  : 'Bodies enlarged so they stay visible (S)'
-            }
-          >
-            {s === 'true' ? 'True scale' : 'Readable'}
-          </button>
-        ))}
-      </div>
-      <div className="seg glass" role="radiogroup" aria-label="Camera mode">
-        {MODES.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            role="radio"
-            aria-checked={mode === m.id}
-            className={mode === m.id ? 'is-on' : undefined}
-            onClick={() => app.setCameraMode(m.id)}
-            title={m.hint}
-          >
-            {m.label}
-          </button>
-        ))}
-      </div>
-      {/* Only the layers the view draws: orbits and belts in space, the figures and the grid
-          from the ground. Disabled buttons would cost a phone's toolbar a row. */}
-      <div className="seg glass" role="group" aria-label="Layers">
-        <button
-          type="button"
-          aria-pressed={settings.showLabels}
-          className={settings.showLabels ? 'is-on' : undefined}
-          onClick={() => actions.updateSettings(app.store, { showLabels: !settings.showLabels })}
-          title="Labels (L)"
-        >
-          Labels
-        </button>
-        {mode === 'sky' ? (
-          <>
-            <button
-              type="button"
-              aria-pressed={settings.showConstellations}
-              className={settings.showConstellations ? 'is-on' : undefined}
-              onClick={() =>
-                actions.updateSettings(app.store, {
-                  showConstellations: !settings.showConstellations,
-                })
-              }
-              title="Constellations (C)"
-            >
-              Constellations
-            </button>
-            <button
-              type="button"
-              aria-pressed={settings.showGrid}
-              className={settings.showGrid ? 'is-on' : undefined}
-              onClick={() => actions.updateSettings(app.store, { showGrid: !settings.showGrid })}
-              title="Altitude and azimuth grid (Z)"
-            >
-              Grid
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              aria-pressed={settings.showOrbits}
-              className={settings.showOrbits ? 'is-on' : undefined}
-              onClick={() =>
-                actions.updateSettings(app.store, { showOrbits: !settings.showOrbits })
-              }
-              title="Orbits (O)"
-            >
-              Orbits
-            </button>
-            <button
-              type="button"
-              aria-pressed={settings.showBelts}
-              className={settings.showBelts ? 'is-on' : undefined}
-              onClick={() => actions.updateSettings(app.store, { showBelts: !settings.showBelts })}
-              title="Asteroid and Kuiper belts (B)"
-            >
-              Belts
-            </button>
-          </>
-        )}
-      </div>
-      <div className="seg glass" role="group" aria-label="Units">
-        <button
-          type="button"
-          onClick={() =>
-            actions.updateSettings(app.store, {
-              unitSystem: settings.unitSystem === 'metric' ? 'imperial' : 'metric',
-            })
-          }
-          title="Metric / imperial"
-        >
-          {settings.unitSystem === 'metric' ? 'km' : 'mi'}
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            actions.updateSettings(app.store, {
-              distanceUnit:
-                settings.distanceUnit === 'auto'
-                  ? 'au'
-                  : settings.distanceUnit === 'au'
-                    ? 'km'
-                    : 'auto',
-            })
-          }
-          title="Distance unit: auto / AU / km"
-        >
-          {settings.distanceUnit === 'auto' ? 'Auto' : settings.distanceUnit === 'au' ? 'AU' : 'km'}
-        </button>
-      </div>
-      {!infoOpen && (
-        <button
-          type="button"
-          className="tool glass"
-          onClick={() => actions.setPanel(app.store, 'info', true)}
-        >
-          <Icon name="info" />
-          <span>Info</span>
-        </button>
-      )}
-      <button
-        type="button"
-        className="tool glass"
-        onClick={() => actions.togglePanel(app.store, 'views')}
-        title="Share this view, saved views and moments (V)"
-      >
-        <Icon name="bookmark" />
-        <span>Views</span>
-      </button>
-      <button
-        type="button"
-        className="tool glass icon-only"
-        onClick={() => actions.togglePanel(app.store, 'help')}
-      >
-        <Icon name="help" />
-        <span className="sr-only">Keyboard shortcuts</span>
-      </button>
-      {renderer && (
-        <span
-          className="renderer-badge mono"
-          title="Rendering backend, depth strategy, and the share of the screen's pixels drawn"
-        >
-          {renderer.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} ·{' '}
-          {renderer.depth === 'reversed-z' ? 'reversed-Z' : 'log depth'}
-          {resolution < 1 && ` · ${Math.round(resolution * 100)} % resolution`}
-        </span>
-      )}
-    </nav>
   );
 }
 

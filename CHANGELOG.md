@@ -16,6 +16,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 - **Fewer pixels when frames are slow.** The resolution follows the frame rate: it steps
   down below 25 frames a second (to half the pixels each way at most) and back up above
   fifty. `res=0.5` in the address fixes it; the share drawn shows beside the renderer.
+- **A layout for phones.** Held upright, a phone's toolbar keeps search, views and the
+  camera modes, in two rows beside the clock instead of four; the scale, the layers, the
+  units, info and help are behind More. Escape or a tap elsewhere closes it. On the
+  narrowest phones the time controls show a calendar in place of the date, which the
+  clock shows above.
+
+### Fixed — found laying it out for phones
+
+- **On most Android phones (360 px wide) the time controls ran past the screen's edge** and
+  cut "Now" off; at 320 px (a phone set to a large display size), by 54 px.
+- **On phones the toolbar's icon buttons had lost their names for screen readers**: the
+  rule that hid their labels from sight hid them from everything.
+- **A press between the toolbar's buttons did not reach the scene**: where the toolbar
+  wraps, a drag that started beside a short row did nothing.
 
 ### Fixed — found making it work offline
 

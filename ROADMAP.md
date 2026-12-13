@@ -80,8 +80,8 @@ Exit: installable PWA that works offline; Lighthouse PWA checks; accessibility r
   which costs matter there is not known yet. A first-frame budget (under 2 s on a
   mid-range phone) needs a phone to measure on; the main bundle (467 KiB gzipped, two
   thirds three.js) could load its panels and the sky view's layers on demand.
-- Phone layout: the toolbar wraps to four rows beside the clock below 400 px; collapse it
-  into a menu.
+- Phone layout: done (PROGRESS.md). On a phone the toolbar keeps search, views and the
+  camera modes, in two rows; the rest is behind More.
 - Accessibility: keyboard paths through every control, screen-reader labels for the
   canvas state, reduced motion honoured, contrast checked.
 - Test on real devices (iOS Safari, Android Chrome, desktop Safari and Firefox).
