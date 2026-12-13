@@ -68,6 +68,8 @@ export interface AppState {
   };
   readonly infoTab: InfoTab;
   readonly renderer: RendererInfo | null;
+  /** The fraction of the device pixel ratio drawn (dynamic resolution; 1 = full). */
+  readonly resolution: number;
   /** A camera transition is running. */
   readonly flying: boolean;
   /** Fatal start-up problem shown instead of the scene. */
@@ -99,6 +101,7 @@ export function createAppStore(initial: Partial<AppState> = {}): AppStore {
     infoTab: 'body',
     pwa: { offlineReady: false, updateReady: false },
     renderer: null,
+    resolution: 1,
     flying: false,
     fatal: null,
     ...initial,

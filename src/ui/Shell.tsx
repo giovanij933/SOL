@@ -122,6 +122,7 @@ function Toolbar() {
   const scaleMode = useAppState((s) => s.scaleMode);
   const settings = useAppState((s) => s.settings);
   const renderer = useAppState((s) => s.renderer);
+  const resolution = useAppState((s) => s.resolution);
   const infoOpen = useAppState((s) => s.panels.info);
   const navRef = useRef<HTMLElement>(null);
   // The toolbar wraps to more rows on narrower windows: publish where it ends, so the info
@@ -310,9 +311,13 @@ function Toolbar() {
         <span className="sr-only">Keyboard shortcuts</span>
       </button>
       {renderer && (
-        <span className="renderer-badge mono" title="Rendering backend and depth strategy">
+        <span
+          className="renderer-badge mono"
+          title="Rendering backend, depth strategy, and the share of the screen's pixels drawn"
+        >
           {renderer.backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} ·{' '}
           {renderer.depth === 'reversed-z' ? 'reversed-Z' : 'log depth'}
+          {resolution < 1 && ` · ${Math.round(resolution * 100)} % resolution`}
         </span>
       )}
     </nav>

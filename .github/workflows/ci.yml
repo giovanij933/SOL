@@ -1,5 +1,6 @@
 # Every push and pull request: the same checks as `pnpm check`, the pipeline's own checks,
-# the Playwright suite (WebGL 2 and WebGPU, both on SwiftShader), and a production build.
+# the functional Playwright tests (WebGL 2 on SwiftShader; the rendering suite runs
+# locally, see the e2e job), and a production build within its size budgets.
 # Pushes to the default branch (and manual runs on it) then deploy the build to GitHub
 # Pages, once the web checks pass. The deploy does not wait for the Playwright suite, which
 # takes a quarter of an hour on SwiftShader; its result still shows on the run. Pages must
@@ -41,6 +42,8 @@ jobs:
       - name: Unit and accuracy tests
         run: pnpm test
       - run: pnpm build
+      - name: Size budgets (scripts/check-budgets.ts)
+        run: pnpm budgets
 
   pipeline:
     name: Data pipeline (ruff, mypy, pytest)

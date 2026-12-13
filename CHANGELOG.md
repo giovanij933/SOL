@@ -13,6 +13,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   as they are first seen. A link opens offline too. A new version installs in the
   background (an open app looks hourly); a line above the time controls offers to reload
   into it, back to the same view.
+- **Fewer pixels when frames are slow.** The resolution follows the frame rate: it steps
+  down below 25 frames a second (to half the pixels each way at most) and back up above
+  fifty. `res=0.5` in the address fixes it; the share drawn shows beside the renderer.
 
 ### Fixed — found making it work offline
 

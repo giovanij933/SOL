@@ -23,14 +23,49 @@ test('boots on WebGL 2 at the requested time, focused on Earth, without errors',
   await expect(
     page.getByRole('complementary').getByRole('heading', { name: 'Earth' }),
   ).toBeVisible();
-  await expect(page.getByText('WebGL 2 · reversed-Z')).toBeVisible();
+  await expect(page.getByText('WebGL 2 · reversed-Z', { exact: true })).toBeVisible();
   await waitFrames(page, 5);
+  // Full resolution, as every test but the dynamic resolution's own (debug=1).
+  expect(s.resolution).toBe(1);
+  expect(
+    await page
+      .locator('canvas')
+      .first()
+      .evaluate((c: HTMLCanvasElement) => c.width),
+  ).toBe(1280);
   expectNoProblems(app);
 });
 
 test('falls back to logarithmic depth on request', async ({ page }) => {
   const app = await openApp(page, `?gl=1&${T}&depth=log`);
   expect((await state(page)).renderer).toEqual({ backend: 'webgl2', depth: 'logarithmic' });
+  expectNoProblems(app);
+});
+
+test('draws fewer pixels while frames are slow', async ({ page }) => {
+  // The software renderer draws this window at about 2 frames/s here (0.6 on CI), far
+  // below the 25 at which the resolution steps down: it goes down to half the pixels each
+  // way. Every other test draws at full resolution (debug=1 without res=auto).
+  const app = await openApp(page, `?gl=1&${T}&res=auto`);
+  await expect.poll(async () => (await state(page)).resolution, { timeout: 120_000 }).toBe(0.5);
+  const canvas = page.locator('canvas').first();
+  await expect
+    .poll(() => canvas.evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth))
+    .toBeCloseTo(0.5, 2);
+  await expect(page.getByText('WebGL 2 · reversed-Z · 50 % resolution')).toBeVisible();
+  expectNoProblems(app);
+});
+
+test('a fixed resolution holds', async ({ page }) => {
+  const app = await openApp(page, `?gl=1&${T}&res=0.8`);
+  await waitFrames(page, 12);
+  expect((await state(page)).resolution).toBe(0.8);
+  const canvas = page.locator('canvas').first();
+  expect(await canvas.evaluate((c: HTMLCanvasElement) => c.width / c.clientWidth)).toBeCloseTo(
+    0.8,
+    2,
+  );
+  await expect(page.getByText('WebGL 2 · reversed-Z · 80 % resolution')).toBeVisible();
   expectNoProblems(app);
 });
 

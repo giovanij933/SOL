@@ -182,6 +182,7 @@ engine or a published catalogue (3I/ATLAS's orbit is still provisional).
 | `at=lat,lon[,height]` · `tz=Europe/Rome`                | A place (degrees, metres) and its time zone                                          |
 | `show=…` · `hide=…`                                     | Layers changed from the defaults: orbits, labels, stars, belts, constellations, grid |
 | `gl=1` · `depth=log`                                    | Force WebGL 2 · force logarithmic depth                                              |
+| `res=0.5` · `res=auto`                                  | Draw that share of the screen's pixels · follow the frame rate (the default)         |
 
 A parameter that does not read is ignored (the console says which); the rest still apply.
 

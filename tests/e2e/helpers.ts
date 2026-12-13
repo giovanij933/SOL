@@ -39,6 +39,7 @@ export interface DebugApp {
     getState(): {
       focus: string;
       renderer: { backend: 'webgpu' | 'webgl2'; depth: 'reversed-z' | 'logarithmic' } | null;
+      resolution: number;
       fatal: string | null;
       flying: boolean;
       clock: { rate: number; paused: boolean; live: boolean };

@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality in progress (installable and offline done) · next: quality tiers
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality in progress (installable and offline, dynamic resolution, size budgets) · next: the phone layout
 
 ### M1 exit criteria
 
@@ -785,15 +785,31 @@ shareable URLs remain.
     does not name the file, so the e2e helpers now add its URL; the notice's live region
     now stays in the page (screen readers can miss a region that arrives with its text).
   - An open app looks for a new version hourly. Not yet tried on a real phone.
+- **Dynamic resolution and size budgets (2026-12-13).**
+  - `render/dynamicResolution.ts`: the share of the device's pixels drawn follows the frame
+    rate (ARCHITECTURE.md, "Rendering"): levels 1, 0.8, 0.64 and 0.5 each way, down below
+    25 frames/s and up above 50, judged on the median of each second's frames, not in the
+    first two seconds after a start or a tab's return. 9 unit tests, among them: a smooth
+    60 or a steady 30 frames/s moves nothing; a frame whose cost is all in its pixels
+    settles at the level that makes it fast enough, without going back and forth; one
+    frame in three taking 200 ms moves nothing; a slow start (shaders compiling) moves
+    nothing; 2.9 s frames (the sky view on a software renderer) reach the floor.
+  - `res=0.5` fixes the resolution; `debug=1` (every e2e test) implies `res=1`, so no
+    pixel comparison moves. The badge beside the help button shows the share drawn when
+    it is below full.
+  - `scripts/check-budgets.ts` (`pnpm budgets`, run by CI after its build): the main
+    bundle 467 KiB gzipped (budget 500), styles 5.5 (8), the orbit worker 98 (110), the
+    events worker 47 (55), what the service worker keeps 9.7 MiB (11).
+  - Quality tiers are not built: which costs matter on a phone (belt dots, MSAA, the air)
+    needs measuring on phones first (ROADMAP).
 
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Quality tiers and dynamic resolution; a bundle-size budget checked on CI.
-2. The phone layout: the toolbar's four rows into a menu.
-3. An accessibility review (axe, keyboard paths, the canvas's label, reduced motion).
-4. Real devices.
+1. The phone layout: the toolbar's four rows into a menu.
+2. An accessibility review (axe, keyboard paths, the canvas's label, reduced motion).
+3. Real devices.
 
 ## Environment notes
 

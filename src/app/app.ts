@@ -40,6 +40,7 @@ import {
 } from '@/sim/store';
 import { applyLayers, layersOf, type PlaceLabel, type ViewState } from '@/sim/viewState';
 import { World } from '@/sim/world';
+import { DynamicResolution } from '@/render/dynamicResolution';
 import { Engine, type EngineOptions } from '@/render/engine';
 import { SceneRenderer, type SkyContext } from '@/render/scene';
 import {
@@ -58,6 +59,11 @@ import { Telemetry } from './telemetry';
 
 export interface StartOptions extends EngineOptions {
   readonly baseUrl: string;
+  /**
+   * The fraction of the device pixel ratio to draw at (URL `res`): fixed, or 'auto' to
+   * follow the frame rate (render/dynamicResolution.ts). Default 'auto'.
+   */
+  readonly resolution?: number | 'auto';
 }
 
 /** Telemetry refresh period (s): numbers change ~10× a second, not every frame. */
@@ -111,6 +117,8 @@ export class OrreryApp {
   private orbitWorker: Worker | null = null;
 
   private lastTime = 0;
+  /** Follows the frame rate, unless the resolution is fixed (StartOptions.resolution). */
+  private dynres: DynamicResolution | null = null;
   private telemetryClock = 0;
   private chromeClock = 0;
   private scaleFrom = 1;
@@ -230,6 +238,11 @@ export class OrreryApp {
     this.viewport = viewport;
     this.labelLayer = labelLayer;
     this.opts = opts;
+    if (opts.resolution === undefined || opts.resolution === 'auto') {
+      this.dynres = new DynamicResolution();
+      // A tab coming back starts afresh: its first frames are not a measure of anything.
+      document.addEventListener('visibilitychange', this.onVisibility);
+    }
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(viewport);
     this.startOrbitWorker();
@@ -244,13 +257,14 @@ export class OrreryApp {
       const engine = await Engine.create(this.viewport!, { ...opts, forceWebGL });
       this.engine = engine;
       this.engineStartedAt = performance.now();
+      engine.resolutionScale = this.resolutionScale();
       engine.onLost = (detail) => void this.recover(engine, detail);
       // The device may already have gone before the handler was attached.
       if (engine.lost) {
         void this.recover(engine, 'lost during start-up');
         return;
       }
-      this.store.setState({ renderer: engine.info });
+      this.store.setState({ renderer: engine.info, resolution: engine.resolutionScale });
       const scene = await SceneRenderer.create({
         engine,
         world: this.world,
@@ -270,6 +284,7 @@ export class OrreryApp {
       void scene.loadStars(decimalYear(this.clock.instant.tt));
       void scene.loadSkyTables();
       this.lastTime = performance.now();
+      this.dynres?.reset();
       engine.setAnimationLoop((t) => this.frame(t));
     } catch (e) {
       console.error(e);
@@ -322,6 +337,7 @@ export class OrreryApp {
   /** Stop the loop and release the GPU and the worker (tests, hot reload). */
   dispose(): void {
     this.resizeObserver?.disconnect();
+    document.removeEventListener('visibilitychange', this.onVisibility);
     this.orbitWorker?.terminate();
     this.orbitWorker = null;
     this.sampler.setBackend(null);
@@ -697,9 +713,25 @@ export class OrreryApp {
     this.sky.setViewport(r.width, r.height);
   }
 
+  /** The fraction of the device pixel ratio to draw at now. */
+  private resolutionScale(): number {
+    const fixed = this.opts?.resolution;
+    return typeof fixed === 'number' ? fixed : (this.dynres?.scale ?? 1);
+  }
+
+  private readonly onVisibility = (): void => {
+    if (!document.hidden) this.dynres?.reset();
+  };
+
   private frame(now: number): void {
-    const dt = Math.min(Math.max((now - this.lastTime) / 1000, 0), 0.25);
+    const intervalMs = now - this.lastTime;
+    const dt = Math.min(Math.max(intervalMs / 1000, 0), 0.25);
     this.lastTime = now;
+    if (this.dynres?.frame(intervalMs) && this.engine) {
+      this.engine.resolutionScale = this.dynres.scale;
+      this.resize();
+      this.store.setState({ resolution: this.dynres.scale });
+    }
     const instant = this.clock.tick(dt);
     this.world.update(instant);
     // Animate the true ↔ readable blend (log-space, smootherstep over 1.2 s).

@@ -75,8 +75,11 @@ Exit: installable PWA that works offline; Lighthouse PWA checks; accessibility r
   installability checks, which `tests/e2e/offline.spec.ts` asserts. Install is offered by
   the browser's own controls; an Install item of the app's own (`beforeinstallprompt`,
   Chromium only) can join the phone menu.
-- Quality tiers and dynamic resolution; performance budgets checked in CI (first frame on
-  a mid-range phone under 2 s; the main bundle, 465 KB gzipped with the sky view, split by route).
+- Dynamic resolution and size budgets checked on CI: done (PROGRESS.md). Quality tiers
+  (fewer belt dots and stars, no MSAA, cheaper air) wait for measurements on real phones:
+  which costs matter there is not known yet. A first-frame budget (under 2 s on a
+  mid-range phone) needs a phone to measure on; the main bundle (467 KiB gzipped, two
+  thirds three.js) could load its panels and the sky view's layers on demand.
 - Phone layout: the toolbar wraps to four rows beside the clock below 400 px; collapse it
   into a menu.
 - Accessibility: keyboard paths through every control, screen-reader labels for the

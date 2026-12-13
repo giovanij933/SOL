@@ -114,6 +114,10 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   package.json. A test that reads pixels must not depend on how far the automatic
   exposure has adapted: hold it, wait with `settleExposure()`, or switch off what it
   lights (the glare).
+- The resolution follows the frame rate (`render/dynamicResolution.ts`), except with
+  `debug=1`, which every e2e test uses: there it is full unless the URL says `res=auto` or
+  a number. On the software renderer an automatic resolution would drop to half within
+  seconds and move every pixel a test measures.
 - e2e tests that measure pixels hide the interface (`hideInterface`): the bars' translucent
   panels blur what lies beneath them. `clearScreen` hides the belts unless asked: from afar
   their dots crowd any body being measured.

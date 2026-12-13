@@ -5,7 +5,10 @@
  * place, layers) and is kept up to date as the view changes (app/urlSync.ts). The service
  * worker keeps the app for offline use (app/pwa.ts). Besides:
  *   gl=1 force WebGL 2 · depth=log force logarithmic depth
- *   debug=1 expose window.__orrery for automated tests
+ *   res=auto|0.25…1 the fraction of the device's pixels drawn: 'auto' (the default) follows
+ *     the frame rate (render/dynamicResolution.ts); a number fixes it
+ *   debug=1 expose window.__orrery for automated tests, and draw at full resolution unless
+ *     res says otherwise: pixel comparisons need a resolution that holds still
  */
 
 import '@fontsource-variable/ibm-plex-sans';
@@ -31,6 +34,7 @@ const start: StartOptions = {
   baseUrl: import.meta.env.BASE_URL,
   forceWebGL: params.get('gl') === '1',
   forceLogDepth: params.get('depth') === 'log',
+  resolution: resolutionOption(params),
 };
 syncUrl(app);
 registerPwa(app.store);
@@ -44,3 +48,13 @@ createRoot(document.getElementById('root')!, { onUncaughtError: bootFailed }).re
     <Shell app={app} start={start} />
   </StrictMode>,
 );
+
+function resolutionOption(p: URLSearchParams): number | 'auto' {
+  const res = p.get('res');
+  if (res === null) return p.get('debug') === '1' ? 1 : 'auto';
+  if (res === 'auto') return 'auto';
+  const n = Number(res);
+  if (Number.isFinite(n) && n >= 0.25 && n <= 1) return n;
+  console.warn(`Ignoring res=${res}: expected auto or a number from 0.25 to 1`);
+  return 'auto';
+}
