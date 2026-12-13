@@ -109,7 +109,8 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   switches in the sandbox, to reproduce CI exactly.
 - GitHub's free runners draw the app about five times slower than the build sandbox, and
   their WebGPU device is lost at start-up: CI runs only `pnpm test:e2e:ci` (functional
-  tests, WebGL 2, one worker). Run the whole suite (`pnpm test:e2e`) locally before
+  tests, WebGL 2, one worker, split in two shards that run side by side; a runner can be
+  1.6 times slower than the last). Run the whole suite (`pnpm test:e2e`) locally before
   pushing a rendering change, and add any new functional spec to the CI list in
   package.json. A test that reads pixels must not depend on how far the automatic
   exposure has adapted: hold it, wait with `settleExposure()`, or switch off what it

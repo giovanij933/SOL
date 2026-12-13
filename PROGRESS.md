@@ -840,3 +840,8 @@ Order of work (see ROADMAP.md for the full list):
   lies 45 px from the Sun, and before the exposure had adapted, the glare there was
   brighter than half of Earth's peak and moved its measured centre 3.4 px; the placement
   test now switches the glare off.
+- Runners vary too. On 2026-12-13 the functional list (then 40 tests), which had taken 18
+  minutes, ran 1.6 times slower throughout on another runner and was stopped at the job's
+  30 minutes, its slowest test (the time controls, 2.4 minutes before) past its own
+  three. CI now runs the list in two shards side by side (40 minutes each), and that
+  test runs in an 800 × 500 window with the slow budget.

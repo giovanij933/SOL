@@ -67,11 +67,16 @@ jobs:
     # GitHub's runners have no GPU and two cores: SwiftShader draws the app there about five
     # times slower than on the machine the suite was built on (0.6 frames/s at 1280 × 800),
     # and its WebGPU device is lost at start-up ("A valid external Instance reference no
-    # longer exists"). CI runs the functional tests on WebGL 2 with one browser at a time;
-    # the rendering suite (`pnpm test:e2e`, both backends) runs locally. See PROGRESS.md.
-    name: End-to-end (start-up, controls, labels, placement, sky view; WebGL 2 on SwiftShader)
+    # longer exists"). CI runs the functional tests on WebGL 2 with one browser at a time,
+    # in two shards side by side (one took 18 to over 30 minutes, as runners vary); the
+    # rendering suite (`pnpm test:e2e`, both backends) runs locally. See PROGRESS.md.
+    name: End-to-end ${{ matrix.shard }}/2 (functional tests; WebGL 2 on SwiftShader)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -83,13 +88,13 @@ jobs:
       - name: Install Chromium and its system libraries
         run: pnpm exec playwright install --with-deps chromium
       - name: Playwright
-        run: pnpm test:e2e:ci
+        run: pnpm test:e2e:ci --shard=${{ matrix.shard }}/2
       - name: Keep the report and screenshots
         # Also when the job times out: that is when the report is wanted most.
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/

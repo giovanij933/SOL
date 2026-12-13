@@ -130,33 +130,41 @@ test('clicking a label flies there', async ({ page }) => {
   await expect.poll(async () => (await state(page)).focus).toBe('jupiter');
 });
 
-test('time controls: pause, faster, jump to a date, back to now', async ({ page }) => {
-  const app = await openApp(page, `?gl=1&${T}`);
-  const bar = page.getByRole('group', { name: 'Time controls' });
-  await bar.getByRole('button', { name: 'Pause' }).click();
-  await expect.poll(async () => (await state(page)).clock.paused).toBe(true);
-  await expect(bar.getByText('Paused')).toBeVisible();
-  await bar.getByRole('button', { name: 'Play' }).click();
-  await bar.getByRole('button', { name: 'Faster' }).click();
-  await expect.poll(async () => (await state(page)).clock.rate).toBeGreaterThan(1);
+test.describe('time controls', () => {
+  // A series of clicks and keys, each delivered in step with the frames: in a smaller window
+  // they come quicker. GitHub's runners took 2.4 minutes over it at 1280 × 800, and more
+  // than the default 3 on a slower one.
+  test.use({ viewport: { width: 800, height: 500 } });
 
-  // The button's name is the date it shows (label in name); its title says what it does.
-  await bar.getByTitle('Jump to a date').click();
-  const input = bar.getByLabel('Jump to date and time (UTC)');
-  await input.fill('2024-04-08 18:17:00');
-  await input.press('Enter');
-  await expect(page.locator('.clock-date')).toHaveText('2024-04-08');
-  expect((await state(page)).clock.live).toBe(false);
+  test('pause, faster, jump to a date, back to now', async ({ page }) => {
+    test.slow();
+    const app = await openApp(page, `?gl=1&${T}`);
+    const bar = page.getByRole('group', { name: 'Time controls' });
+    await bar.getByRole('button', { name: 'Pause' }).click();
+    await expect.poll(async () => (await state(page)).clock.paused).toBe(true);
+    await expect(bar.getByText('Paused')).toBeVisible();
+    await bar.getByRole('button', { name: 'Play' }).click();
+    await bar.getByRole('button', { name: 'Faster' }).click();
+    await expect.poll(async () => (await state(page)).clock.rate).toBeGreaterThan(1);
 
-  await bar.getByTitle('Jump to a date').click();
-  await bar.getByLabel('Jump to date and time (UTC)').fill('1492-10-12 00:00:00');
-  await bar.getByLabel('Jump to date and time (UTC)').press('Enter');
-  await expect(bar.getByRole('alert')).toHaveText('Choose a date between 1600 and 2400.');
-  await bar.getByLabel('Jump to date and time (UTC)').press('Escape');
+    // The button's name is the date it shows (label in name); its title says what it does.
+    await bar.getByTitle('Jump to a date').click();
+    const input = bar.getByLabel('Jump to date and time (UTC)');
+    await input.fill('2024-04-08 18:17:00');
+    await input.press('Enter');
+    await expect(page.locator('.clock-date')).toHaveText('2024-04-08');
+    expect((await state(page)).clock.live).toBe(false);
 
-  await bar.getByRole('button', { name: 'Now' }).click();
-  await expect.poll(async () => (await state(page)).clock.live).toBe(true);
-  expectNoProblems(app);
+    await bar.getByTitle('Jump to a date').click();
+    await bar.getByLabel('Jump to date and time (UTC)').fill('1492-10-12 00:00:00');
+    await bar.getByLabel('Jump to date and time (UTC)').press('Enter');
+    await expect(bar.getByRole('alert')).toHaveText('Choose a date between 1600 and 2400.');
+    await bar.getByLabel('Jump to date and time (UTC)').press('Escape');
+
+    await bar.getByRole('button', { name: 'Now' }).click();
+    await expect.poll(async () => (await state(page)).clock.live).toBe(true);
+    expectNoProblems(app);
+  });
 });
 
 test('keyboard: camera modes, scale, help', async ({ page }) => {
