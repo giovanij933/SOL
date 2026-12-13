@@ -1,8 +1,9 @@
 /**
  * SceneRenderer: owns the render layers and runs one frame from the simulation's state.
  *
- * Order per frame: eclipse shadows (sim/shadows.ts) → exposure (postprocess.ts) → body
- * points (photometry, disk sizes) → bodies, rings and atmospheres (ray-traced) → orbits →
+ * Order per frame: eclipse shadows (sim/shadows.ts) → exposure (postprocess.ts) →
+ * moonlight (render/moonlight.ts: where it can show at that exposure) → body points
+ * (photometry, disk sizes) → bodies, rings and atmospheres (ray-traced) → orbits →
  * belts → comets' comae and tails → labels (DOM) → camera matrices → the Sun's place for
  * the meter → draw.
  * Everything positional is camera-relative.
@@ -32,6 +33,7 @@ import { CometLayer } from './comets';
 import type { Engine } from './engine';
 import { cameraQuaternion, ICRF_TO_RENDER, icrfToRender, toRender } from './frame';
 import { LabelLayer } from './labels';
+import { MoonlightPlan } from './moonlight';
 import { OrbitLayer } from './orbits';
 import { RingLayer } from './rings';
 import { SkyLineLayer } from './skyLines';
@@ -111,6 +113,8 @@ export class SceneRenderer {
   readonly glare: GlareLayer;
   /** Which bodies' shadows fall on which, this frame (sim/shadows.ts). */
   readonly shadows: ShadowPlan;
+  /** The light of each atmosphere's brightest moon, this frame, where it can show. */
+  readonly moonlight: MoonlightPlan;
   /** The sky view's refraction and aberration, shared by the shaders. */
   readonly optics = new SkyOptics();
   /** The sky view's constellation figures (sim/constellations.ts) and their names. */
@@ -135,6 +139,7 @@ export class SceneRenderer {
     this.textures = textures;
     this.shadows = new ShadowPlan(d.world);
     this.airs = new Airs(d.world);
+    this.moonlight = new MoonlightPlan(d.world, this.shadows, this.airs.ids());
     this.bodies = new BodyLayer(
       d.world,
       d.scale,
@@ -143,6 +148,7 @@ export class SceneRenderer {
       this.shadows,
       this.optics,
       this.airs,
+      this.moonlight,
     );
     this.rings = new RingLayer(d.world, d.scale, depth, textures, this.optics);
     this.atmospheres = new AtmosphereLayer(
@@ -152,6 +158,7 @@ export class SceneRenderer {
       textures,
       this.shadows,
       this.airs,
+      this.moonlight,
     );
     this.points = new BodyPointLayer(d.world, d.scale, depth, this.shadows);
     this.orbits = new OrbitLayer(d.sampler, d.scale);
@@ -311,7 +318,10 @@ export class SceneRenderer {
     this.shadows.update();
     // Then the exposure: it decides how faint the point sources are drawn.
     const eDark = darkExposure(pose.fovY, this.cssHeight);
-    const shift = pointMagnitudeShift(engine.hdr.beginFrame(eDark), eDark);
+    const exposure = engine.hdr.beginFrame(eDark);
+    const shift = pointMagnitudeShift(exposure, eDark);
+    // Moonlight, where it can show at this exposure (the shaders skip it elsewhere).
+    this.moonlight.update(exposure);
     this.stars.magnitudeShift = shift;
     this.points.update(pose, this.cssHeight, shift);
     const sun = world.has('sun') ? world.get('sun') : null;

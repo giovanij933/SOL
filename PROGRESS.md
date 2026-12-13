@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering and Earth's sky with ozone and multiple scattering done; exit tests pass) · next: the night sky's own light, then shareable URLs
+## Status: M3 Daily use in progress (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, and the night sky's own light (moonlight, airglow) done; exit tests pass) · next: WebGPU map sampling fix, then shareable URLs
 
 ### M1 exit criteria
 
@@ -21,17 +21,19 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Reviewed screenshots of every hero view | Earth, the Moon, Saturn, Jupiter, the Sun, the overview, Hale–Bopp, Halley and NEOWISE, the ground at 1 m (day, Sun 5° up, civil twilight), on a 1440 × 900 and a 390 × 844 screen, from a production build. What the review found is fixed and tested (below: flights that stopped short, labels over limbs and behind systems, comets' framing and magnification, legibility). Re-checked 2026-12-11 after the fixes: a flight from Saturn ends 36,689 km from Earth with its disk 0.400 of the view height, and Halley opens 29 km from its nucleus, also 0.400, both drawn true to size. |
 
-### Test counts (2026-12-12)
+### Test counts (2026-12-13)
 
-- Vitest: 521 tests in 45 files (unit + accuracy + optics twins).
+- Vitest: 559 tests in 51 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 72 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 64 tests (55 on WebGL 2, 9 on WebGPU). The whole suite last ran on
-  2026-12-12, 17.5 minutes on 2 workers: 63 passed; the glare test's limb colour assertion
-  predated ozone (green, not blue, is now dimmed most), was corrected, and the glare spec
-  passes on its own (3 tests). The two 1 m-above-Earth precision tests take about 3
+- Playwright: 67 tests (57 on WebGL 2, 10 on WebGPU). The whole suite last ran on
+  2026-12-13, 19.7 minutes on 2 workers: 66 passed; the Moon-from-the-ground exposure test
+  expected a full-Moon night to be exposed like a dark one, which the Moon's light in the
+  air now changes (12× shorter); it now checks that the exposure is the same with the Moon
+  drawn and without, as its dusk part did, and passes on its own. The two 1 m-above-Earth
+  precision tests take about 3
   minutes each on the software renderer, the Moon-from-the-ground exposure test about
-  1.5. The place spec's 6 tests take 1.8 minutes, the Today spec's 4 about a minute, the
+  4 (it settles the exposure seven times). The place spec's 6 tests take 1.8 minutes, the Today spec's 4 about a minute, the
   sky spec's 6 1.9 minutes.
 
 ## Done
@@ -301,8 +303,9 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | The 2024-04-08 eclipse path           | Same file: the point of greatest eclipse 4.1 km from NASA's, the path 200.6 km wide (NASA 198), totality 271.7 s on the central line (NASA 268), each difference explained by the radii NASA uses (tolerances.ts).                     |
 
 Place and time zones, the Today panel, the sky view's camera, apparent places,
-constellations, grid, compass points, the night's metering and Earth's sky (ozone, multiple
-scattering) are done; the night sky's own light and shareable URLs remain.
+constellations, grid, compass points, the night's metering, Earth's sky (ozone, multiple
+scattering) and the night sky's own light (moonlight in the air, airglow) are done;
+shareable URLs remain.
 
 ### Done
 
@@ -624,12 +627,58 @@ scattering) are done; the night sky's own light and shareable URLs remain.
   state its source; against DE440 its times are truncated to the minute and one is a minute
   late. It now seeds the DE440 twilight times only. The 2018 opposition list (geometric
   positions, source unclear) is dropped.
+- **The night sky's own light** (a second light in `core/optics/atmosphere.ts`,
+  `core/optics/airglow.ts`, `core/optics/colour.ts`; `sim/moonlight.ts`,
+  `sim/airglowSpec.ts`; shader halves `render/moonlight.ts`, `render/airglowOptics.ts`;
+  ADR-0009 amended).
+  - Moonlight: a second light in the sky's integration, single and multiple scattering
+    from the Moon's direction at each point (up to 1° of parallax across Earth), times
+    its light relative to the Sun's per channel: Allen's phase law (full Moon 2.5 × 10⁻⁶
+    of sunlight) and colour (B − V 0.92 against the Sun's 0.653), dimmed in eclipses. It
+    lights the ground, the clouds and the sea (its own glint) too. Switched off by day,
+    where it cannot show (`MoonlightPlan`); on at night whatever the phase.
+  - The phase law is now the Moon's catalogue magnitude model (`phase-polynomial`): the
+    info panel showed a Lambert sphere, 1.4 magnitudes too bright at quarter; now within
+    0.02 of astronomy-engine's.
+  - Airglow: catalogue lines in two shells above the scattering air (85–100 km: O I
+    557.7 nm 250 R, Na D 50 R, a continuum of 3 R/nm over 400–700 nm; 200–300 km: O I
+    630.0 and 636.4 nm, 60 and 20 R), marked provisional: the papers could not be reached
+    from the build sandbox. Colours through the CIE colour-matching functions (Wyman et
+    al. 2013's fit) into sunlight-balanced linear sRGB.
+  - Accuracy: the moonlit sky against Krisciunas & Schaefer's (1991) model within 0.39 mag
+    over 60 directions (0.25 on average, the twin fainter; their counting all extinction as
+    scattering explains 0.21). The airglow at the zenith from sea level: 22.57 V
+    mag/arcsec² against about 22.5 (a dark site's sky less its zodiacal light and
+    starlight; provisional); 21.81 at 75° from the zenith, 25.41 at 89°, extinguished.
+  - Shaders against the twin (`tests/e2e/night.spec.ts`): the moonlit sky from 20 km
+    within 0.62 levels (101,704 pixels); the airglow over the night limb from 400 km
+    within 0.90 on WebGL 2 and 1.00 on WebGPU (76,614 pixels, 25,823 bright). Pixels
+    within 2 px of a shell's edge are left out: there the glow rises from nothing as the
+    square root of the depth, so the 0–0.02 px by which the shader's rays and the twin's
+    differ (measured across five columns) moved one such pixel by 58 levels. The first
+    WebGPU run also caught the moonlight switching on between the test's probes as the
+    exposure changed: the twin now traces the frame's final state.
+  - Unit tests: colour (11), airglow (5), the airglow's catalogue entry (4), moonlight (7),
+    the near second light (6 in `atmosphere.test.ts`); accuracy: moonlight (3), airglow
+    (2).
+  - Reviewed in screenshots from Paris. 9 December, new Moon: the sky is dark olive, the
+    colour of the airglow in photographs of a dark site, brightening to an orange band
+    5–10° up and darkening at the horizon, under some 40 air masses (mean sRGB 24, 27, 12
+    high up; 45, 35, 7 in the band; 6, 1, 0 at the horizon). 23 December, full Moon: a
+    pale blue sky with an aureole about the Moon, only the brighter stars, moonlit ground,
+    exposed 17 times shorter (5.1 × 10⁵ against 8.7 × 10⁶). From orbit the night limb
+    carries the green band and, fainter, the red one above it.
+  - Found on the way: on WebGPU, magnified maps are point-sampled (Earth from 400 km is
+    blocky; WebGL 2 is smooth). A texture node built on a 1 × 1 placeholder keeps the
+    placeholder's sampler when the map arrives. Fixed next.
+  - Still: no zodiacal light, Milky Way or integrated starlight; provisional airglow
+    values; the Moon's branch costs a table read per step at night (ROADMAP).
 
 ### Next
 
 Order of work (see ROADMAP.md for the full list):
 
-1. Sky mode, the rest: the night sky's own light (airglow, moonlight in the air).
+1. WebGPU: maps swapped in after a placeholder are point-sampled (found above).
 2. Shareable URLs for the full view state, favourites, curated moments.
 
 ## Environment notes

@@ -1,7 +1,7 @@
 # ADR-0009: Atmospheres: per-pixel single scattering, tested against a twin
 
-- Status: Accepted · Date: 2026-12-06 · Amended 2026-12-12 (ozone and multiple scattering,
-  below)
+- Status: Accepted · Date: 2026-12-06 · Amended 2026-12-12 (ozone and multiple scattering)
+  and 2026-12-13 (the night sky's own light: moonlight and airglow), below
 
 ## Context
 
@@ -124,3 +124,75 @@ horizon keeps its per-pixel geometry. It can be built offline, like the star cat
 - A table of the diffuse light's angular moments (l ≤ 2, which is exact for molecules)
   from an exact solution in a spherical atmosphere would remove most of the remaining
   error (ROADMAP).
+
+## Amendment (2026-12-13): the night sky's own light, moonlight and airglow
+
+### Context
+
+At night the air scattered nothing: it held only sunlight, so a full-Moon night was exposed
+like a moonless one and showed as many stars, and a moonless sky had none of the faint glow
+of the upper atmosphere, which is about half of a dark site's sky in V. From orbit the night
+side's limb lacked its thin green band.
+
+### Decision
+
+- **Moonlight** is a second light in the same integration: the scattering of sunlight
+  arriving from the Moon's direction, single and multiple (the same table: it holds
+  ratios to the light's irradiance), times the Moon's irradiance relative to the Sun's per
+  channel (`SecondLight` in core/optics/atmosphere.ts). The sky's response is linear in
+  its light, so this is exact for a light of the Moon's colour.
+  - Brightness: the Moon's phase law, V = −12.73 + 0.026·|α| + 4·10⁻⁹·α⁴ at its mean distance
+    (Allen, via Krisciunas & Schaefer 1991), now the catalogue's `phase-polynomial`
+    magnitude model, which the info panel uses too (it showed a Lambert sphere, 1.4
+    magnitudes too bright at quarter). Colour: sunlight reddened by the Moon's B − V (0.92
+    against the Sun's 0.653). In a lunar eclipse it is dimmed by the share of sunlight
+    reaching the Moon's centre (sim/shadows.ts).
+  - Direction: taken from each point, as the twin does (`position`): the Moon is near, and
+    its direction changes by up to 1° across Earth.
+  - It lights the ground, the clouds and the sea (its own glint) through the air, past the
+    clouds' shadows.
+  - Where it could not show at the frame's exposure (by day) the CPU switches it off
+    (render/moonlight.ts) and the shaders skip it: their cost is then unchanged. At night
+    it stays on whatever the phase: the phase law leaves even a new Moon 10⁻⁹ of the Sun's
+    light, which a moonless night's exposure could show where the Moon is up. Only a
+    totally eclipsed Moon goes out (the shadows leave it dark).
+  - Checked against Krisciunas & Schaefer's (1991) empirical model of the moonlit sky
+    (tests/accuracy/moonlight.test.ts): within 0.39 mag over 60 directions, 0.25 on
+    average, the twin fainter. Most of it is explained: K&S count all extinction as
+    scattering (0.21 mag), and their fit holds Mauna Kea's clean air.
+- **Airglow** is catalogue data (`render.atmosphere.airglow`): shells of uniform emission
+  between two heights above the scattering air, with their lines and continua in rayleighs
+  at the zenith (Leinert et al. 1998; provisional: see below). The light's colour comes
+  from its spectrum through the CIE 1931 functions (Wyman et al.'s 2013 fit) into the
+  renderer's sunlight-balanced RGB, clipped to the gamut with its luminance kept
+  (core/optics/colour.ts). Along a ray: the emission per km times the path in each shell.
+  The shells lie above the air, so their near parts are added as they are, their far parts
+  dimmed by the air's transmittance and the clouds and hidden behind the ground; the van
+  Rhijn brightening towards the horizon and the band over the limb follow from the
+  geometry. Rays that pass above the air but through a shell are drawn too.
+  - Checked against a dark site's sky budget (tests/accuracy/airglow.test.ts): 22.57 V
+    mag/arcsec² at the zenith from sea level against about 22.5. That reference, like the
+    catalogue's values, could not be checked against the papers where this was written
+    (no access to them): both are marked provisional, and the test's tolerance (0.6 mag)
+    is the glow's own night-to-night range, which catches slips of units, not tenths.
+- **Validation**: the end-to-end test holds the shaders to the twin, the moonlit sky from
+  20 km up (WebGL 2) and the airglow over the night limb from 400 km (WebGL 2 and WebGPU),
+  each within 2 of 255 levels (tests/e2e/night.spec.ts). Measured: 0.62 levels over
+  101,704 pixels of moonlit sky; 0.90 (WebGL 2) and 1.00 (WebGPU) over 76,614 pixels of
+  the limb, 25,823 of them bright. Pixels within 2 px of a shell's silhouette are left
+  out: there the glow rises from nothing as the square root of the depth below the edge,
+  so the 0.02 px by which the shader's rays and the twin's differ moves such a pixel by
+  tens of levels (58 at worst, with the edges measured 0 to 0.02 px apart).
+
+### Consequences
+
+- A full-Moon night is exposed about ten times shorter than a moonless one, so the fainter
+  stars drop out, as they do for the eye and the camera.
+- Cost, at night: a second table read and transmittance per step of the sky's
+  integration, and one more at the ground, the clouds and the water; the airglow: four
+  ray–ellipsoid tests per pixel of the air's proxy box, which grows to hold the shells
+  (300 km).
+- Not modelled: zodiacal light and the integrated light of stars and galaxies (the rest of
+  a dark sky's light); the airglow's near-infrared bands, its waves, and its changes with
+  the solar cycle, the season and the night; its light scattered by the air below it; the
+  Moon's opposition surge and the eclipsed Moon's copper glow; earthshine on the Moon.

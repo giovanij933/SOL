@@ -27,7 +27,9 @@
  * cloud deck (1 − albedo·coverage where the ray to the Sun leaves the deck) and by other
  * bodies' shadows (eclipseOptics.ts, the part of the Sun's disk they hide). Water adds a
  * Cook–Torrance sun glint (core/optics/ocean.ts); the night side adds city lights faded in
- * across the terminator. The air between the surface and the camera, and the clouds
+ * across the terminator. A body with an atmosphere is lit by its moon as well, where that
+ * light can show (render/moonlight.ts): through the air, past the clouds' shadows, with its
+ * own glint on the water. The air between the surface and the camera, and the clouds
  * themselves, are drawn on top by the atmosphere passes (atmosphereMaterial.ts). The result
  * is multiplied by the frame's exposure (hdr.ts); alpha is the edge coverage.
  */
@@ -46,6 +48,7 @@ import {
   float,
   Fn,
   fwidth,
+  If,
   length,
   max,
   min,
@@ -70,6 +73,8 @@ import { LIMB_DARKENING } from '@/sim/exposure';
 import {
   type AtmosphereUniforms,
   createAtmosphereUniforms,
+  moonDirAt,
+  moonTransmittance,
   sunTransmittance,
 } from './atmosphereOptics';
 import { createEclipseUniforms, type EclipseUniforms, sunLeft } from './eclipseOptics';
@@ -351,12 +356,14 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
         const R = length(pBody);
         direct = direct.mul(sunTransmittance(atm.nodes, R, ndl, R));
       }
-      if (opts.clouds) {
-        // Clouds' shadows: the deck's coverage where the ray to the Sun leaves it. A covered
-        // fraction c passes 1 − A of the light it intercepts, diffusely (as the deck is lit in
-        // atmosphereMaterial.ts), so sunlight is scaled by 1 − A·c.
+      /**
+       * Clouds' shadows: the deck's coverage where the ray towards the light (direction l)
+       * leaves it. A covered fraction c passes 1 − A of the light it intercepts, diffusely
+       * (as the deck is lit in atmosphereMaterial.ts), so the light is scaled by 1 − A·c.
+       */
+      const cloudShadow = (l: V3) => {
         const pc = pBody.mul(u.invCloudRadii);
-        const sc = u.sunDir.mul(u.invCloudRadii);
+        const sc = l.mul(u.invCloudRadii);
         const qa = dot(sc, sc);
         const qb = dot(pc, sc);
         const qc = dot(pc, pc).sub(1);
@@ -364,18 +371,41 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
           .negate()
           .add(sqrt(max(qb.mul(qb).sub(qa.mul(qc)), 0)))
           .div(qa);
-        const cover = sampleEquirect(cloudMapNode, equirectUv(pBody.add(u.sunDir.mul(tOut)))).r;
-        direct = direct.mul(float(1).sub(u.cloudAlbedo.mul(cover)));
-      }
+        const cover = sampleEquirect(cloudMapNode, equirectUv(pBody.add(l.mul(tOut)))).r;
+        return float(1).sub(u.cloudAlbedo.mul(cover));
+      };
+      if (opts.clouds) direct = direct.mul(cloudShadow(u.sunDir));
       // Other bodies' shadows: the part of the Sun's disk they leave.
       direct = direct.mul(sunLeft(eclipse, pBody));
       rgb = albedo.mul(direct.mul(max(ndl, 0)).add(u.ambient));
-      if (opts.ocean) {
-        const water = max(sampleEquirect(oceanMaskNode, uv).r.sub(WATER_MASK_FLOOR), 0).div(
-          1 - WATER_MASK_FLOOR,
-        );
+      const water = opts.ocean
+        ? max(sampleEquirect(oceanMaskNode, uv).r.sub(WATER_MASK_FLOOR), 0).div(
+            1 - WATER_MASK_FLOOR,
+          )
+        : null;
+      if (water) {
         const sheen = glint(nBody, dBody.negate(), u.sunDir, u.oceanSlopeVariance);
         rgb = rgb.add(direct.mul(sheen.mul(water)));
+      }
+      if (opts.atmosphere) {
+        // Moonlight, where it can show: the Moon seen from this point, through the air above
+        // it (μ from the surface normal, as for the Sun) and past the clouds' shadows.
+        const a = atm.nodes;
+        const moonlit = vec3(0).toVar();
+        If(a.moonOn.greaterThan(0), () => {
+          const md = moonDirAt(a, pBody);
+          const ndm = dot(nBody, md);
+          const R = length(pBody);
+          let through: V3 = moonTransmittance(a, R, ndm, R).mul(a.moonWeight).mul(u.light);
+          if (opts.clouds) through = through.mul(cloudShadow(md));
+          moonlit.assign(albedo.mul(through.mul(max(ndm, 0))));
+          if (water) {
+            // The Moon's own path of light on the water.
+            const sheen = glint(nBody, dBody.negate(), md, u.oceanSlopeVariance);
+            moonlit.addAssign(through.mul(sheen.mul(water)));
+          }
+        });
+        rgb = rgb.add(moonlit);
       }
       if (opts.night) {
         // City lights fade in as the Sun sets: none with it 3° up (n·l = 0.05), full once

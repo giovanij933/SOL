@@ -106,7 +106,87 @@
             "source": "bruneton-2017",
             "provisional": true,
             "note": "One value for all ground; real surfaces range from about 0.06 (open ocean) to 0.9 (fresh snow)"
-          }
+          },
+          "airglow": [
+            {
+              "name": "Mesopause layers",
+              "bottomKm": {
+                "value": 85,
+                "source": "leinert-1998",
+                "provisional": true,
+                "note": "One shell for the emissions near the mesopause: the oxygen green line peaks near 97 km, sodium near 92 km, the continuum near 90 km, each some 10 km thick"
+              },
+              "topKm": { "value": 100, "source": "leinert-1998", "provisional": true },
+              "lines": [
+                {
+                  "name": "O I 557.7 nm",
+                  "wavelengthNm": 557.7,
+                  "zenithRayleigh": {
+                    "value": 250,
+                    "source": "leinert-1998",
+                    "provisional": true,
+                    "note": "Typical; 100–400 R from night to night, higher at solar maximum"
+                  }
+                },
+                {
+                  "name": "Na I D",
+                  "wavelengthNm": 589.3,
+                  "zenithRayleigh": {
+                    "value": 50,
+                    "source": "leinert-1998",
+                    "provisional": true,
+                    "note": "Mid-latitudes: about 30 R in summer to over 100 R in winter"
+                  }
+                }
+              ],
+              "continua": [
+                {
+                  "name": "Pseudo-continuum (NO + O → NO₂)",
+                  "fromNm": 400,
+                  "toNm": 700,
+                  "zenithRayleighPerNm": {
+                    "value": 3,
+                    "source": "leinert-1998",
+                    "provisional": true,
+                    "note": "0.3 R/Å, taken flat; measured values in the visible are 0.2–0.6 R/Å, rising towards the red"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Oxygen red lines",
+              "bottomKm": {
+                "value": 200,
+                "source": "leinert-1998",
+                "provisional": true,
+                "note": "The F-region layer, 150–300 km, moving with the ionosphere"
+              },
+              "topKm": { "value": 300, "source": "leinert-1998", "provisional": true },
+              "lines": [
+                {
+                  "name": "O I 630.0 nm",
+                  "wavelengthNm": 630.0,
+                  "zenithRayleigh": {
+                    "value": 60,
+                    "source": "leinert-1998",
+                    "provisional": true,
+                    "note": "Typical at mid-latitudes; tens to hundreds of rayleighs"
+                  }
+                },
+                {
+                  "name": "O I 636.4 nm",
+                  "wavelengthNm": 636.4,
+                  "zenithRayleigh": {
+                    "value": 20,
+                    "source": "leinert-1998",
+                    "provisional": true,
+                    "note": "One third of the 630.0 nm line, the ratio of the two transitions' probabilities"
+                  }
+                }
+              ],
+              "continua": []
+            }
+          ]
         }
       },
       "summary": "The only world known to harbour life; liquid water covers 71% of its surface."
@@ -167,7 +247,21 @@
         "source": "wgccre2009",
         "note": "Mean Earth/polar axis system, ~150 m accuracy; WGCCRE 2015 recommends ephemeris libration angles for higher accuracy."
       },
-      "magnitude": { "model": "planet" },
+      "magnitude": {
+        "model": "phase-polynomial",
+        "V0": -12.73,
+        "distanceKm": 384400,
+        "b": 0.026,
+        "c": 4e-9,
+        "bMinusV": {
+          "value": 0.92,
+          "source": "allen-2000",
+          "provisional": true,
+          "note": "The full Moon's colour index; the Sun's is 0.653 (Ramírez et al. 2012), so moonlight is redder than sunlight"
+        },
+        "source": "krisciunas-schaefer-1991",
+        "note": "Allen's phase law as Krisciunas & Schaefer (1991) eq. 9 give it, at the Moon's mean distance; it leaves out the opposition surge within a few degrees of full Moon"
+      },
       "render": { "color": "#c9c5bd", "albedo": 0.12, "material": "rocky", "texture": "moon" },
       "summary": "Tidally locked; its libration lets us see 59% of its surface over time."
     }

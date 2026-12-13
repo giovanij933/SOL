@@ -399,6 +399,36 @@ export const TOL = {
     /** Mean of the same. Measured 4.5 % (single scattering alone: 31 %). */
     radianceMeanRel: 0.05,
   },
+  moonlight: {
+    /**
+     * The drawn moonlit sky (V mag/arcsec²) vs Krisciunas & Schaefer (1991) as published,
+     * given the catalogue air's V extinction (0.204 mag per air mass), 60 directions 15–135°
+     * from the Moon, the Moon 20–75° and the eye 0–60° from the zenith. K&S is an empirical
+     * fit to Mauna Kea's sky, good to 8–23 % against its own data (0.09–0.22 mag); its f(ρ)
+     * holds that site's thin, clean air. Two differences are expected and measured: K&S
+     * counts all extinction as scattering, where a sixth of the catalogue's is absorption
+     * (ozone, aerosols' ϖ = 0.9), which alone makes K&S 0.21 mag brighter; given only the
+     * scattering share, the mean difference falls from 0.22 to 0.10 mag. And the sea-level
+     * aerosol's forward peak makes the sky 20° from the Moon 0.1–0.2 mag brighter than K&S's
+     * (0.25 mag with the scattering share). The rest is within the method's 15 % (sky).
+     * Measured −0.18 to +0.39 mag (Moon 20° from the zenith, eye 40°, 52° from the Moon).
+     */
+    vsKrisciunasSchaeferMag: 0.45,
+    /** Mean |difference| of the same. Measured 0.25 mag (bias +0.22: the twin fainter). */
+    vsKrisciunasSchaeferMeanMag: 0.3,
+  },
+
+  airglow: {
+    /**
+     * The drawn airglow at the zenith from sea level (V mag/arcsec²) vs the 22.5 a dark
+     * site's sky leaves for it (tests/accuracy/airglow.test.ts; the reference is
+     * provisional). The airglow itself varies by a factor of two from night to night and
+     * by more over the solar cycle (±0.4 mag about a typical night, before the cycle's
+     * 0.5 mag): a tighter bound would test the choice of night, not the model. Slips of
+     * units move it by 2.5 mag or more. Measured +0.07 mag (22.57 mag/arcsec²).
+     */
+    vsDarkSkyBudgetMag: 0.6,
+  },
 } as const;
 
 export { ARCSEC_RAD, MAS_RAD };

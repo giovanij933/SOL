@@ -40,3 +40,6 @@ export const SOLAR_ILLUMINANCE_LUX = 128_000;
 
 /** Apparent visual magnitude of the Sun at 1 AU (Willmer 2018: V = −26.76). */
 export const SUN_APPARENT_MAG_V = -26.76;
+
+/** The Sun's B − V colour index (Ramírez et al. 2012: 0.653 ± 0.003). */
+export const SUN_B_MINUS_V = 0.653;

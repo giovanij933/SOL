@@ -460,6 +460,27 @@ test.describe('from the ground, the Moon', () => {
   }
 
   /**
+   * The exposure the same view settles to with the Moon not drawn: its mesh drawn but
+   * writing nothing (it is shown afresh every frame), the point sprites hidden. Its light in
+   * the air stays: that comes from where it is (render/moonlight.ts). Both are restored.
+   */
+  async function withoutTheMoon(page: Page) {
+    const show = (on: boolean) =>
+      page.evaluate((on) => {
+        const a = window.__orrery!;
+        const group = a.scene!.bodies.group as unknown as {
+          getObjectByName(name: string): { material: { colorWrite: boolean } };
+        };
+        group.getObjectByName('moon').material.colorWrite = on;
+        a.scene!.points.batch.mesh.visible = on;
+      }, on);
+    await show(false);
+    const s = await settleExposure(page, 4, 300_000);
+    await show(true);
+    return s;
+  }
+
+  /**
    * The meter's mask (the scene target's alpha, render/hdr.ts) in a rectangle of the view
    * (CSS px from the top left), read back as drawn.
    */
@@ -519,29 +540,33 @@ test.describe('from the ground, the Moon', () => {
     await hideInterface(page);
     await page.evaluate(() => window.__orrery!.clock.pause());
 
-    // In a 70° view the full Moon is a few pixels across: the night is exposed for the
-    // stars. (Its point sprite once leaked into the meter at its antialiased edge, the
-    // exposure fell 445× and the stars went out.)
+    // In a 70° view the full Moon is a few pixels across: the night is exposed for its sky,
+    // which the Moon's light makes brighter than a moonless one, so the exposure is shorter
+    // than the dark sky's, and the same without the Moon drawn. (Its point sprite once leaked
+    // into the meter at its antialiased edge: the exposure fell 445× and the stars went out.)
     const wide = await look(page, moon, 70);
+    const wideBare = await withoutTheMoon(page);
     test.info().annotations.push({
       type: 'full Moon, 70°',
-      description: `exposure ${wide.exposure.toPrecision(3)} (dark sky ${wide.eDark.toPrecision(3)}), Moon's disk ${wide.diskCoverage.toExponential(2)} of the frame`,
+      description: `exposure ${wide.exposure.toPrecision(3)}, ${wideBare.exposure.toPrecision(3)} without the Moon drawn (dark sky ${wide.eDark.toPrecision(3)}), Moon's disk ${wide.diskCoverage.toExponential(2)} of the frame`,
     });
-    expect(wide.exposure / wide.eDark, 'the night rests at the dark-sky exposure').toBeGreaterThan(
-      0.97,
+    expect(wide.exposure / wide.eDark, 'the moonlit sky is metered').toBeLessThan(0.5);
+    expect(Math.abs(Math.log(wide.exposure / wideBare.exposure)), 'the Moon is not').toBeLessThan(
+      0.02,
     );
     expect(wide.diskCoverage).toBeGreaterThan(0);
     expect(wide.diskCoverage).toBeLessThan(COVERAGE_MIN);
     // At 30° it is drawn as a disk, 9 px across (its sprite gone): metered with the sky it
     // would be the night's bright part; apart, the night stays as it is.
     const disk = await look(page, moon, 30);
+    const diskBare = await withoutTheMoon(page);
     test.info().annotations.push({
       type: 'full Moon, 30°',
-      description: `exposure ${disk.exposure.toPrecision(3)} (dark sky ${disk.eDark.toPrecision(3)}), Moon's disk ${disk.diskCoverage.toExponential(2)} of the frame, its key ${disk.diskKey.toPrecision(3)}`,
+      description: `exposure ${disk.exposure.toPrecision(3)}, ${diskBare.exposure.toPrecision(3)} without the Moon drawn (dark sky ${disk.eDark.toPrecision(3)}), Moon's disk ${disk.diskCoverage.toExponential(2)} of the frame, its key ${disk.diskKey.toPrecision(3)}`,
     });
     expect(disk.diskCoverage).toBeLessThan(COVERAGE_MIN);
     expect(disk.diskKey, 'the Moon is drawn as a disk').toBeGreaterThan(1e-3);
-    expect(disk.exposure / disk.eDark).toBeGreaterThan(0.97);
+    expect(Math.abs(Math.log(disk.exposure / diskBare.exposure))).toBeLessThan(0.02);
 
     // Lines drawn over the air leave the meter's mask non-physical wherever they touch a
     // pixel, their multisampled edges included: −1024 where covered, −768 to −255 where
@@ -576,18 +601,20 @@ test.describe('from the ground, the Moon', () => {
     expect(median).toBeLessThan(220);
 
     // A waning Moon rising, 0.8° up, at the bottom of a 70° view (the view that showed five
-    // stars before the Moon's disk was metered apart: the exposure was 445× too low).
+    // stars before the Moon's disk was metered apart: the exposure was 445× too low). Its
+    // light, through the air near the horizon, barely lights the sky yet.
     const LATE = '2026-12-29T23:24:00Z';
     await page.evaluate((iso) => {
       const a = window.__orrery!;
       a.jumpTo(a.clock.instant.plusSeconds((Date.parse(iso) - a.clock.instant.toUnixMs()) / 1000));
     }, LATE);
     const rising = await look(page, { azDeg: 75, altDeg: 20 }, 70);
+    const risingBare = await withoutTheMoon(page);
     test.info().annotations.push({
       type: 'rising Moon, 70°',
-      description: `exposure ${rising.exposure.toPrecision(3)} (dark sky ${rising.eDark.toPrecision(3)})`,
+      description: `exposure ${rising.exposure.toPrecision(3)}, ${risingBare.exposure.toPrecision(3)} without the Moon drawn (dark sky ${rising.eDark.toPrecision(3)})`,
     });
-    expect(rising.exposure / rising.eDark).toBeGreaterThan(0.97);
+    expect(Math.abs(Math.log(rising.exposure / risingBare.exposure))).toBeLessThan(0.02);
 
     // Dusk, the Sun 8° down: a Moon 42° up, two-thirds lit, in a 30° view (a disk 9 px
     // across; wider, it is still mostly its point sprite, which the meter never sees; at 25°
@@ -601,14 +628,7 @@ test.describe('from the ground, the Moon', () => {
     }, DUSK);
     const duskMoon = moonSeen(DUSK);
     const withMoon = await look(page, duskMoon, 30);
-    await page.evaluate(() => {
-      // Its mesh is shown afresh every frame: it is drawn, but writes nothing.
-      const group = window.__orrery!.scene!.bodies.group as unknown as {
-        getObjectByName(name: string): { material: { colorWrite: boolean } };
-      };
-      group.getObjectByName('moon').material.colorWrite = false;
-    });
-    const without = await settleExposure(page, 4, 300_000);
+    const without = await withoutTheMoon(page);
     test.info().annotations.push({
       type: 'dusk',
       description: `exposure ${withMoon.exposure.toPrecision(4)} with the Moon, ${without.exposure.toPrecision(4)} without (dark sky ${withMoon.eDark.toPrecision(3)}); sky's key ${withMoon.key.toPrecision(3)}, Moon's ${withMoon.diskKey.toPrecision(3)}`,

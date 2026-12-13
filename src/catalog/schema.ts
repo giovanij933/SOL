@@ -125,6 +125,22 @@ export const MagnitudeSpec = z.discriminatedUnion('model', [
     provisional: z.boolean().optional(),
     note: z.string().optional(),
   }),
+  /**
+   * A polynomial phase law, the Moon's (Allen; Krisciunas & Schaefer 1991, eq. 9):
+   * m = V0 + 5·log₁₀((r / 1 au)·(Δ / distanceKm)) + b·α + c·α⁴, α the phase angle in degrees.
+   */
+  z.object({
+    model: z.literal('phase-polynomial'),
+    V0: z.number(),
+    distanceKm: z.number().positive(),
+    b: z.number(),
+    c: z.number(),
+    /** B − V colour index: the colour of the light the body reflects (moonlight). */
+    bMinusV: Quantity.optional(),
+    source: z.string().min(1),
+    provisional: z.boolean().optional(),
+    note: z.string().optional(),
+  }),
   /** Comet total magnitude m = M1 + 5 log Δ + K1 log r. */
   z.object({
     model: z.literal('comet'),
@@ -195,6 +211,36 @@ export const AtmosphereSpec = z.object({
    * sky (multiple scattering only: the ground itself is drawn from its maps).
    */
   groundAlbedo: Quantity.optional(),
+  /**
+   * Airglow (core/optics/airglow.ts): shells of uniform emission between two heights above
+   * the top of the scattering air, each with its emission lines and continua as seen at the
+   * zenith from below the shell, in rayleighs (10¹⁰ photons m⁻² s⁻¹ of column).
+   */
+  airglow: z
+    .array(
+      z.object({
+        name: z.string(),
+        bottomKm: Quantity,
+        topKm: Quantity,
+        lines: z.array(
+          z.object({
+            name: z.string(),
+            wavelengthNm: z.number().positive(),
+            zenithRayleigh: Quantity,
+          }),
+        ),
+        continua: z.array(
+          z.object({
+            name: z.string(),
+            fromNm: z.number().positive(),
+            toNm: z.number().positive(),
+            /** Rayleighs per nm, flat between fromNm and toNm. */
+            zenithRayleighPerNm: Quantity,
+          }),
+        ),
+      }),
+    )
+    .optional(),
 });
 export type AtmosphereSpec = z.infer<typeof AtmosphereSpec>;
 

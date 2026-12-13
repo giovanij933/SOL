@@ -14,6 +14,7 @@ import {
   exp,
   float,
   floor,
+  If,
   int,
   ivec2,
   length,
@@ -21,6 +22,7 @@ import {
   max,
   min,
   mix,
+  normalize,
   select,
   sign,
   smoothstep,
@@ -69,6 +71,16 @@ export interface AtmosphereUniforms {
   /** The sky table (`skyTableTexture`), and its width and height in samples. */
   readonly table: { value: DataTexture };
   readonly tableSize: { value: Vector2 };
+  /**
+   * The second light (the planet's brightest moon, render/moonlight.ts): its position
+   * relative to the planet's centre (body frame, displayed km: true km × S, so directions
+   * from displayed points are true), angular radius, irradiance per channel relative to the
+   * Sun's, and 1 to draw its light, 0 to skip it (where it could not show).
+   */
+  readonly moonPos: { value: Vector3 };
+  readonly moonAngularRadius: { value: number };
+  readonly moonWeight: { value: Vector3 };
+  readonly moonOn: { value: number };
 }
 
 /** Uniform nodes, for building shaders. */
@@ -89,6 +101,10 @@ export interface AtmosphereNodes {
   readonly top: F;
   readonly table: TextureNode;
   readonly tableSize: V2;
+  readonly moonPos: V3;
+  readonly moonAngularRadius: F;
+  readonly moonWeight: V3;
+  readonly moonOn: F;
 }
 
 /** Until an atmosphere's table loads: zeros, which add no light and no ozone air mass. */
@@ -137,6 +153,10 @@ export function createAtmosphereUniforms(): {
     top: uniform(80),
     table: texture(NO_TABLE),
     tableSize: uniform(new Vector2(2, 2)),
+    moonPos: uniform(new Vector3(0, 0, 4e5)),
+    moonAngularRadius: uniform(0.0045),
+    moonWeight: uniform(new Vector3()),
+    moonOn: uniform(0),
   };
   return {
     uniforms: n as unknown as AtmosphereUniforms,
@@ -211,13 +231,23 @@ export function sunVisibility(r: F, mu: F, R: F, theta: F): F {
   return smoothstep(w.negate(), w, x);
 }
 
-/** Sunlight reaching radius r for a given ozone air mass (twin: inside `sunTransmittance`). */
-function sunThrough(n: AtmosphereNodes, r: F, mu: F, R: F, ozoneAirMass: F): V3 {
+/**
+ * Sunlight (or a disk of the given angular radius: the Moon's) reaching radius r for a given
+ * ozone air mass (twin: inside `sunTransmittance`).
+ */
+function sunThrough(
+  n: AtmosphereNodes,
+  r: F,
+  mu: F,
+  R: F,
+  ozoneAirMass: F,
+  angularRadius: F = n.sunAngularRadius,
+): V3 {
   const tau = n.betaR
     .mul(slantColumn(r, mu, R, n.hR))
     .add(n.betaMe.mul(slantColumn(r, mu, R, n.hM)))
     .add(n.tauO.mul(ozoneAirMass));
-  return exp(tau.negate()).mul(sunVisibility(r, mu, R, n.sunAngularRadius));
+  return exp(tau.negate()).mul(sunVisibility(r, mu, R, angularRadius));
 }
 
 /**
@@ -226,6 +256,16 @@ function sunThrough(n: AtmosphereNodes, r: F, mu: F, R: F, ozoneAirMass: F): V3 
  */
 export function sunTransmittance(n: AtmosphereNodes, r: F, mu: F, R: F): V3 {
   return sunThrough(n, r, mu, R, skyTable(n, r.sub(R), mu).w);
+}
+
+/** The Moon's light reaching radius r at cos zenith μ (twin: `lightTransmittance`). */
+export function moonTransmittance(n: AtmosphereNodes, r: F, mu: F, R: F): V3 {
+  return sunThrough(n, r, mu, R, skyTable(n, r.sub(R), mu).w, n.moonAngularRadius);
+}
+
+/** Unit vector from p (body frame, displayed km) towards the Moon (twin: `secondLightDir`). */
+export function moonDirAt(n: AtmosphereNodes, p: V3): V3 {
+  return normalize(n.moonPos.sub(p));
 }
 
 /**
@@ -330,6 +370,8 @@ export interface ScatterNodes {
  * `shadow`, if given, scales the light of each step's midpoint (other bodies' shadows,
  * eclipseOptics.ts), the multiply scattered light with the sunlight: under the Moon's
  * shadow the air is lit only from beyond it. The twin has none, which equals a shadow of 1.
+ * Where `moonOn` is set, the Moon's light is added in the same steps, single and multiple,
+ * seen from each midpoint (twin: `integrateSegment` with a `SecondLight` at `position`).
  */
 export function integrateAtmosphere(
   n: AtmosphereNodes,
@@ -389,7 +431,21 @@ export function integrateAtmosphere(
       const scatter = n.betaR.mul(colR.mul(pR)).add(n.betaMs.mul(colM.mul(pM)));
       const multiple = n.betaR.mul(colR).add(n.betaMs.mul(colM)).mul(tab.xyz);
       const lit = scatter.mul(sun).add(multiple);
-      L.addAssign(T.mul(shadow ? lit.mul(shadow(pm)) : lit).mul(withinSegment(tau)));
+      const within = withinSegment(tau);
+      L.addAssign(T.mul(shadow ? lit.mul(shadow(pm)) : lit).mul(within));
+      // The Moon, likewise, from its direction at the midpoint; skipped where it cannot show.
+      If(n.moonOn.greaterThan(0), () => {
+        const md = moonDirAt(n, pm);
+        const c2 = dot(d, md);
+        const mu2 = dot(pm, md).div(rm);
+        const tab2 = skyTable(n, max(rm.sub(Rm), 0), mu2);
+        const lit2 = sunThrough(n, max(rm, Rm), mu2, Rm, tab2.w, n.moonAngularRadius);
+        const scatter2 = n.betaR
+          .mul(colR.mul(rayleighPhase(c2)))
+          .add(n.betaMs.mul(colM.mul(miePhase(n.g, c2))));
+        const multiple2 = n.betaR.mul(colR).add(n.betaMs.mul(colM)).mul(tab2.xyz);
+        L.addAssign(T.mul(n.moonWeight.mul(scatter2.mul(lit2).add(multiple2))).mul(within));
+      });
     }
     T.mulAssign(exp(tau.negate()));
   };

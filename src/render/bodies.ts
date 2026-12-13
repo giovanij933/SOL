@@ -24,6 +24,7 @@ import {
 } from './bodyMaterial';
 import { setEclipse } from './eclipseOptics';
 import { bodyToRenderQuaternion, icrfToRender, viewToBody } from './frame';
+import { type MoonlightPlan, setMoonlight } from './moonlight';
 import type { SkyOptics } from './skyOptics';
 import { sunFromBody, sunlightOn } from './sunlight';
 import type { TextureStore } from './textures';
@@ -88,6 +89,7 @@ export class BodyLayer {
     private readonly shadows: ShadowPlan,
     optics: SkyOptics,
     airs: Airs,
+    private readonly moonlight: MoonlightPlan,
   ) {
     this.group.name = 'bodies';
     const box = new BoxGeometry(2, 2, 2);
@@ -267,6 +269,7 @@ export class BodyLayer {
       if (item.atmosphere) {
         setAtmosphere(u.atmosphere, item.atmosphere.at(S));
         if (sunRadius >= 0) u.atmosphere.sunAngularRadius.value = sunRadius;
+        setMoonlight(u.atmosphere, this.moonlight.of(rt), R, S);
       }
       if (item.cloudAltitudeKm !== null) {
         const h = item.cloudAltitudeKm * S;

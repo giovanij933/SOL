@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Vec3 } from '@/core/math/vec3';
+import { dot as dot3, type Vec3 } from '@/core/math/vec3';
 import {
   atmosphereSegment,
   erfcxApprox,
   integrateSegment,
+  lightTransmittance,
   makeAtmosphere,
   miePhase,
   opticalDepthToSpace,
@@ -14,6 +15,7 @@ import {
   rayleighPhase,
   sampleSkyTable,
   scaleAtmosphere,
+  secondLightDir,
   segmentNodes,
   segmentNodeU,
   skyTableAt,
@@ -24,6 +26,7 @@ import {
   sunVisibility,
   withSkyTable,
   type Atmosphere,
+  type SecondLight,
   type AtmosphereInputs,
   type SkyTable,
 } from './atmosphere';
@@ -630,6 +633,163 @@ describe('sky table', () => {
       const ref = sky(atm, h, view, sunEl);
       expect(maxRelErr(got.inScatter, ref.inScatter)).toBeLessThan(1e-6);
       expect(maxRelErr(got.transmittance, ref.transmittance)).toBeLessThan(1e-6);
+    }
+  });
+});
+
+describe('a second light (the Moon)', () => {
+  const atm = withSkyTable(EARTH_O3, smoothTable());
+  const moon: SecondLight = {
+    dir: dir(35, 120),
+    angularRadius: 0.0045,
+    weight: [3e-6, 2.4e-6, 1.9e-6],
+  };
+  const o: Vec3 = [0, 0, R + 0.002];
+
+  it('adds its own scattering, as the Sun’s would be from its direction, times its weight', () => {
+    for (const sunEl of [-30, -8, 20]) {
+      for (const view of [dir(10, 100), dir(60, 300), dir(2, 120), dir(85, 0)]) {
+        const seg = atmosphereSegment(o, view, SPHERE, atm.topKm)!;
+        const sun = dir(sunEl, 0);
+        const both = integrateSegment(
+          atm,
+          SPHERE,
+          sun,
+          SUN_RADIUS,
+          o,
+          view,
+          seg.t0,
+          seg.t1,
+          STEPS,
+          [],
+          moon,
+        );
+        const alone = integrateSegment(atm, SPHERE, sun, SUN_RADIUS, o, view, seg.t0, seg.t1);
+        const asSun = integrateSegment(
+          atm,
+          SPHERE,
+          moon.dir,
+          moon.angularRadius,
+          o,
+          view,
+          seg.t0,
+          seg.t1,
+        );
+        for (let k = 0; k < 3; k++) {
+          const want = alone.inScatter[k]! + moon.weight[k]! * asSun.inScatter[k]!;
+          expect(both.inScatter[k]! / want, `sun ${sunEl}°, channel ${k}`).toBeCloseTo(1, 10);
+          expect(both.transmittance[k]).toBe(alone.transmittance[k]);
+        }
+      }
+    }
+  });
+
+  it('reaches the split points too', () => {
+    const view = dir(-1.5, 120);
+    const seg = atmosphereSegment(o, view, SPHERE, atm.topKm)!;
+    const ts = (seg.t0 + seg.t1) / 3;
+    const sun = dir(-25, 0);
+    const both = integrateSegment(
+      atm,
+      SPHERE,
+      sun,
+      SUN_RADIUS,
+      o,
+      view,
+      seg.t0,
+      seg.t1,
+      STEPS,
+      [ts],
+      moon,
+    );
+    const asSun = integrateSegment(
+      atm,
+      SPHERE,
+      moon.dir,
+      moon.angularRadius,
+      o,
+      view,
+      seg.t0,
+      seg.t1,
+      STEPS,
+      [ts],
+    );
+    const alone = integrateSegment(atm, SPHERE, sun, SUN_RADIUS, o, view, seg.t0, seg.t1, STEPS, [
+      ts,
+    ]);
+    for (let k = 0; k < 3; k++) {
+      const want =
+        alone.splits[0]!.inScatter[k]! + moon.weight[k]! * asSun.splits[0]!.inScatter[k]!;
+      expect(both.splits[0]!.inScatter[k]! / want).toBeCloseTo(1, 10);
+    }
+  });
+
+  it('is hidden below the horizon as the Sun is: only the table’s light remains', () => {
+    const view = dir(30, 0);
+    const seg = atmosphereSegment(o, view, SPHERE, atm.topKm)!;
+    const sun = dir(-40, 0);
+    const at = (el: number) =>
+      integrateSegment(atm, SPHERE, sun, SUN_RADIUS, o, view, seg.t0, seg.t1, STEPS, [], {
+        ...moon,
+        dir: dir(el, 180),
+      }).inScatter[2];
+    const night = integrateSegment(atm, SPHERE, sun, SUN_RADIUS, o, view, seg.t0, seg.t1)
+      .inScatter[2];
+    expect(at(10)).toBeGreaterThan(night);
+    // Well below the horizon only the multiply scattered light of the table remains, as for the Sun.
+    const asSunBelow = integrateSegment(atm, SPHERE, dir(-20, 180), 0.0045, o, view, seg.t0, seg.t1)
+      .inScatter[2];
+    expect((at(-20) - night) / (moon.weight[2] * asSunBelow)).toBeCloseTo(1, 8);
+  });
+
+  it('seen from each point when it is near: as the distant light from far away', () => {
+    const view = dir(40, 60);
+    const seg = atmosphereSegment(o, view, SPHERE, atm.topKm)!;
+    const sun = dir(-30, 0);
+    const run = (light: SecondLight) =>
+      integrateSegment(atm, SPHERE, sun, SUN_RADIUS, o, view, seg.t0, seg.t1, STEPS, [], light)
+        .inScatter;
+    const far = run({
+      ...moon,
+      position: [moon.dir[0] * 1e9, moon.dir[1] * 1e9, moon.dir[2] * 1e9],
+    });
+    const distant = run(moon);
+    for (let k = 0; k < 3; k++) expect(far[k]! / distant[k]!).toBeCloseTo(1, 5);
+  });
+
+  it('at the Moon’s distance, lights the air from where each point sees it', () => {
+    // The Moon 384 400 km from the centre, 35° up as seen from the centre: from the
+    // observer it stands 0.8° lower, and the sky's light follows that, not the centre's view.
+    const p: Vec3 = [moon.dir[0] * 384_400, moon.dir[1] * 384_400, moon.dir[2] * 384_400];
+    const near: SecondLight = { ...moon, position: p };
+    const fromObserver = secondLightDir(near, o);
+    const drop = Math.asin(dot3(moon.dir, [0, 0, 1])) - Math.asin(fromObserver[2]);
+    expect(drop * (180 / Math.PI)).toBeGreaterThan(0.7);
+    expect(drop * (180 / Math.PI)).toBeLessThan(0.9);
+    // Low towards the Moon's azimuth, where its height matters most.
+    const view = dir(3, 120);
+    const seg = atmosphereSegment(o, view, SPHERE, atm.topKm)!;
+    const sun = dir(-30, 0);
+    const night = integrateSegment(atm, SPHERE, sun, SUN_RADIUS, o, view, seg.t0, seg.t1)
+      .inScatter[1];
+    // The Moon's share of the sky's light along the ray (the Sun's twilight taken away).
+    const share = (light: SecondLight) =>
+      integrateSegment(atm, SPHERE, sun, SUN_RADIUS, o, view, seg.t0, seg.t1, STEPS, [], light)
+        .inScatter[1] - night;
+    const local = share({ ...moon, dir: fromObserver });
+    const central = share(moon);
+    // Over the hundred kilometres of air most of the light comes from, the Moon's direction
+    // turns by 0.015°: the sky is lit as the observer sees the Moon, within 0.1 %, and
+    // differs from the centre's view by percents.
+    expect(share(near) / local).toBeCloseTo(1, 3);
+    expect(Math.abs(share(near) / central - 1)).toBeGreaterThan(0.01);
+  });
+
+  it('crosses the air like sunlight: lightTransmittance is sunTransmittance for any disk', () => {
+    for (const mu of [0.9, 0.2, 0, -0.01]) {
+      const a = lightTransmittance(atm, R + 1, mu, R, SUN_RADIUS);
+      const b = sunTransmittance(atm, R + 1, mu, R, SUN_RADIUS);
+      expect(a).toEqual(b);
     }
   });
 });

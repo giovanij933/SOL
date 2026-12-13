@@ -127,5 +127,17 @@
   },
   "cox-munk-1954": {
     "title": "Cox & Munk (1954), Measurement of the roughness of the sea surface from photographs of the Sun’s glitter, J. Opt. Soc. Am. 44:838"
+  },
+  "leinert-1998": {
+    "title": "Leinert et al. (1998), The 1997 reference of diffuse night sky brightness, Astron. Astrophys. Suppl. 127:1 (§8, airglow: typical zenith intensities and emission heights)",
+    "url": "https://doi.org/10.1051/aas:1998105"
+  },
+  "krisciunas-schaefer-1991": {
+    "title": "Krisciunas & Schaefer (1991), A model of the brightness of moonlight, Publ. Astron. Soc. Pac. 103:1033 (eq. 9, the Moon's V magnitude by phase angle, after Allen)",
+    "url": "https://doi.org/10.1086/132921"
+  },
+  "allen-2000": {
+    "title": "Cox (ed.) (2000), Allen's Astrophysical Quantities, 4th edition, Springer (the Moon's colour indices)",
+    "url": "https://doi.org/10.1007/978-1-4612-1186-0"
   }
 }

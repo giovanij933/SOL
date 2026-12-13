@@ -53,8 +53,17 @@ versions follow [Semantic Versioning](https://semver.org/).
     once, up to half of the sky's light near the horizon. Checked against an exact
     solution of every order of scattering: within 15 % (4.5 % on average) for the Sun
     20–90° up, where the sky had been up to 53 % too dark.
-  - Not yet: no airglow or moonlight in the air, so a moonlit night shows as many stars as
-    a moonless one.
+  - The night sky has its own light. The Moon lights the air: under a full Moon the sky
+    is blue and bright around the Moon, and the night is exposed about ten times shorter
+    than a moonless one, so only the brighter stars show. Its light follows the Moon's
+    phase and dims in a lunar eclipse; it lights the ground, the clouds and the sea (the
+    Moon's path on the water) too. Checked against Krisciunas & Schaefer's model of the
+    moonlit sky: within 0.4 magnitude, 0.25 on average.
+  - Airglow, the light the upper atmosphere gives off at night: a green layer at 85–100 km
+    and a red one at 200–300 km, from their emission lines. From the ground it is the
+    faint glow of a moonless sky, brighter towards the horizon (22.6 magnitudes per
+    square arcsecond at the zenith, where a dark site's sky leaves about 22.5 for it);
+    from orbit, a thin green band along the night side's limb.
 
 - **Today, where you are** (the Today tab of the right-hand panel, or T). For the place
   and the simulated day:
@@ -119,6 +128,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   physical.
 - **With reduced motion, the scale switch did nothing on screen:** the blend was skipped
   and the old scale stayed. It now switches at once.
+- **The Moon's magnitude was a Lambert sphere's,** 1.4 magnitudes too bright at quarter, in
+  the info panel and for its point of light. It now follows the Moon's phase law (Allen's,
+  as Krisciunas & Schaefer use it), within 0.02 of astronomy-engine's.
 - **A path of sunlight crossed dry land at grazing angles.** The water mask is a JPEG, and
   its ringing leaves a few per cent of "water" on land near coasts and rivers (2/255 at
   Paris), which the glint, bright at grazing angles, turned into a sun path. The mask now

@@ -119,6 +119,14 @@ export interface DebugApp {
     atmospheres: { group: { visible: boolean } };
     /** Each body's atmosphere (render/atmosphere.ts `Airs`) and whether its table is in. */
     airs: { get(id: string): { atmosphere: { table: unknown } } | null };
+    /** The moonlight the shaders use this frame (render/moonlight.ts), null where off. */
+    moonlight: {
+      of(rt: DebugBody): {
+        offsetIcrf: [number, number, number];
+        angularRadius: number;
+        weight: [number, number, number];
+      } | null;
+    };
     skyTablesSettled: boolean;
     /** The sky view's constellation figures and alt-az grid (render/skyLines.ts). */
     figures: DebugSkyLines;

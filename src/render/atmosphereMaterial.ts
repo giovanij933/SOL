@@ -29,6 +29,17 @@
  * pixel's centre ray misses the ground, the ground's share is that ray split at its tangent
  * point; if it hits, the sky's share is estimated as the ground ray's path doubled
  * (transmittance T², in-scatter L·(1 + T)), the symmetric continuation past the tangent.
+ *
+ * Moonlight. Where the planet has a moon bright enough to show (render/moonlight.ts), the
+ * integration adds its light (atmosphereOptics.ts) and the clouds are lit by it too.
+ *
+ * Airglow (materials created with `airglowLayers`; airglowOptics.ts, twin core/optics/
+ * airglow.ts). The glowing shells lie above the scattering air, so their light is added in
+ * the second pass: the near parts as they are, the far parts dimmed by the air's
+ * transmittance and the clouds, and hidden behind the ground (in the sky's share of a limb
+ * pixel only). Rays that pass above the air but through a shell (the glowing band over the
+ * limb seen from orbit) are drawn too, with no transmittance to apply; both passes then
+ * carry the depth of the ray's entry into the outermost shell.
  */
 
 import {
@@ -54,6 +65,7 @@ import {
   float,
   Fn,
   fwidth,
+  If,
   length,
   max,
   min,
@@ -70,11 +82,14 @@ import {
   viewZToReversedPerspectiveDepth,
 } from 'three/tsl';
 import type { Node } from 'three/webgpu';
+import { type AirglowLayerUniforms, airglowAlongRay, createAirglowUniforms } from './airglowOptics';
 import {
   type AtmosphereUniforms,
   createAtmosphereUniforms,
   integrateAtmosphere,
   localRadius,
+  moonDirAt,
+  moonTransmittance,
   sunTransmittance,
 } from './atmosphereOptics';
 import { AMBIENT_IRRADIANCE, type DepthMode } from './bodyMaterial';
@@ -111,6 +126,8 @@ export interface AtmosphereMaterialUniforms {
   readonly atmosphere: AtmosphereUniforms;
   /** Other bodies whose shadows may fall on the air and the clouds (eclipseOptics.ts). */
   readonly eclipse: EclipseUniforms;
+  /** The airglow's shells (materials created with `airglowLayers`). */
+  readonly airglow: readonly AirglowLayerUniforms[];
 }
 
 export interface AtmosphereMaterials {
@@ -146,9 +163,12 @@ export function createAtmosphereMaterials(opts: {
   readonly depth: DepthMode;
   /** The atmosphere holds a cloud deck. */
   readonly clouds?: boolean;
+  /** How many airglow shells it has (none by default). */
+  readonly airglowLayers?: number;
 }): AtmosphereMaterials {
   const atm = createAtmosphereUniforms();
   const n = atm.nodes;
+  const airglow = createAirglowUniforms(opts.airglowLayers ?? 0);
   const eclipse = createEclipseUniforms();
   const shade = (p: V3) => sunLeft(eclipse, p);
   const u = {
@@ -199,6 +219,12 @@ export function createAtmosphereMaterials(opts: {
   const tEnd = select(hitsGround, min(tFar, g.t), tFar);
   const tTangent = clamp(dot(o, d).negate(), t0, tEnd);
   const valid = discT.greaterThan(0).and(tFar.greaterThan(0)).and(tEnd.greaterThan(t0));
+  // The airglow's shells, and whether the ray meets the air or a shell at all.
+  const glow = airglow.nodes.layers.length > 0 ? airglowAlongRay(airglow.nodes, d) : null;
+  const drawn = glow ? valid.or(glow.hit) : valid;
+  // The air's segment, empty for a ray that only crosses the shells (no air, no clouds).
+  const tA = select(valid, t0, float(0));
+  const tB = select(valid, tEnd, float(0));
 
   // The cloud deck: the first crossing in front of the camera (the near root from above the
   // deck, the far root from below it), if it comes before the end of the ray.
@@ -222,8 +248,9 @@ export function createAtmosphereMaterials(opts: {
     clamp(cl.disc.div(max(fwidth(cl.disc), float(1e-30))).add(0.5), 0, 1),
   );
 
-  // Depth of the ray's entry; from inside the atmosphere, the near plane.
-  const viewZ = min(t0.mul(dView.z), cameraNear.negate());
+  // Depth of the ray's entry into the air or the outermost shell; from inside, the near plane.
+  const tFront = glow ? min(select(valid, t0, float(1e30)), glow.entry) : t0;
+  const viewZ = min(tFront.mul(dView.z), cameraNear.negate());
   const depthNode =
     opts.depth === 'reversed-z'
       ? viewZToReversedPerspectiveDepth(viewZ, cameraNear, cameraFar)
@@ -245,9 +272,10 @@ export function createAtmosphereMaterials(opts: {
     m.blendSrcAlpha = light ? OneFactor : ZeroFactor;
     m.blendDstAlpha = OneFactor;
     m.colorNode = Fn(() => {
-      Discard(valid.not());
+      // The transmittance pass has nothing to do where the ray misses the air.
+      Discard(light ? drawn.not() : valid.not());
       const tc = clamp(tCloud, t0, tEnd);
-      const r = integrateAtmosphere(n, o, d, t0, tEnd, light, [tTangent, tc], shade);
+      const r = integrateAtmosphere(n, o, d, tA, tB, light, [tTangent, tc], shade);
       const atTangent = r.splits[0]!;
       const atCloud = r.splits[1]!;
 
@@ -277,20 +305,34 @@ export function createAtmosphereMaterials(opts: {
             shade(pc),
           );
           const lit = sun.mul(max(dot(nc, n.sunDir), 0)).add(u.ambient);
+          // And by the Moon, where it shows, through the air above the deck.
+          const moonLit = vec3(0).toVar();
+          If(n.moonOn.greaterThan(0), () => {
+            const mc = moonDirAt(n, pc);
+            const through = moonTransmittance(n, max(rc, Rc), dot(pc, mc).div(rc), Rc);
+            moonLit.assign(through.mul(n.moonWeight).mul(max(dot(nc, mc), 0)));
+          });
           // From below, a thick deck passes on what it does not reflect, diffusely.
-          C = lit.mul(select(below, float(1).sub(u.cloudAlbedo), u.cloudAlbedo));
+          C = lit.add(moonLit).mul(select(below, float(1).sub(u.cloudAlbedo), u.cloudAlbedo));
         }
       }
 
       if (!light) {
         const T = mix(Tm.mul(float(1).sub(cloudM)), Tg.mul(float(1).sub(cloudG)), coverage);
-        return vec4(T, 1);
+        return vec4(select(valid, T, vec3(1)), 1);
       }
       const Tc = atCloud.transmittance;
       const Lc = atCloud.inScatter;
       const withCloud = (L: V3, cover: F): V3 => L.add(Tc.mul(C).sub(L.sub(Lc)).mul(cover));
       const L = mix(withCloud(Lm, cloudM), withCloud(Lg, cloudG), coverage);
-      return vec4(expose(L.mul(u.light)), 1);
+      let total: V3 = select(valid, L.mul(u.light), vec3(0));
+      if (glow) {
+        // The shells' own light (not sunlight: no light factor). In the sky's share the far
+        // parts shine through the air and past the clouds; the ground hides them.
+        const sky = glow.near.add(glow.far.mul(Tm).mul(float(1).sub(cloudM)));
+        total = total.add(mix(sky, glow.near, coverage));
+      }
+      return vec4(expose(total), 1);
     })();
     m.depthNode = depthNode;
     return m;
@@ -299,7 +341,7 @@ export function createAtmosphereMaterials(opts: {
   return {
     multiply: make(false),
     add: make(true),
-    uniforms: { ...u, atmosphere: atm.uniforms, eclipse },
+    uniforms: { ...u, atmosphere: atm.uniforms, eclipse, airglow: airglow.uniforms },
     setCloudMap(map) {
       cloudMap.value = map ?? CLEAR;
     },

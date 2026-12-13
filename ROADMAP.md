@@ -52,9 +52,9 @@ Exit: USNO rise/set/phase tests within ±1 min; the 2024-04-08 eclipse path test
 - Sky mode: the camera at your place, apparent places (light time, aberration,
   refraction, with the low Sun flattened), the alt-az grid, compass points, the
   constellations and the night's metering (the Moon apart from the sky) are done
-  (PROGRESS.md), and so are the sky's colours: ozone and multiple scattering (ADR-0009).
-  Still to come: time-lapse; the night sky's own light (airglow, and moonlight in the air,
-  which should thin the stars on a moonlit night).
+  (PROGRESS.md), and so are the sky's colours (ozone and multiple scattering) and the night
+  sky's own light: moonlight in the air and on the ground, and the airglow (ADR-0009).
+  Still to come: time-lapse.
 - Location from geolocation, an offline city list, or by hand; time zones: done
   (`src/core/place/`, PROGRESS.md).
 - Shareable URLs for the full view state; favourites; curated moments (2024 eclipse,
@@ -154,14 +154,22 @@ Exit: P-tier tests within 1 m of DE440.
   1200 × 800); on phones a full-screen sky may need half resolution (M4, measured on
   devices first). From the ground it is worse: the atmosphere and the lit ground each
   fill the screen, and a frame costs about 6× a space frame there (0.35 frames/s at
-  1280 × 800 on the software renderer, against 2.2). Lookup tables for Earth's sky
-  (sky mode's next steps) should make it cheap.
+  1280 × 800 on the software renderer, against 2.2). At night the Moon's light adds a
+  second table read per step (and one at the ground, the clouds and the water), whatever
+  its phase: the phase law leaves even a new Moon some light, and nothing yet checks
+  whether the Moon is up anywhere in view. The airglow adds four ray–ellipsoid tests per
+  pixel of the air's box. A transmittance table, or the sky at half resolution, are the
+  likely remedies, once phones are measured (M4).
 - **The ground in the sky view is one flat colour**, the satellite map's pixel under the
   place (about 5 km across): no terrain, no landscape.
-- **A moonlit night from the ground shows as many stars as a moonless one.** The air
-  scatters no moonlight yet, and has no airglow: the night sky's only light is the stars'
-  (ADR-0010). The Moon itself no longer sets the night's exposure (it is metered apart),
-  and burns out white until it is some 40 px across, as in a photograph of the night sky.
+- **The night sky lacks some of its light** (ADR-0009): no zodiacal light, no Milky Way
+  and no integrated light of faint stars and galaxies, together about as bright as the
+  airglow at a dark site; no earthshine on the Moon. The airglow is one typical night's
+  (provisional values, unchecked against the papers): it does not change with the solar
+  cycle, the season or the hour, has no waves, and its light is not scattered by the air
+  below it. Moonlight has no opposition surge, and the eclipsed Moon sends no copper light.
+  The Moon burns out white until it is some 40 px across, as in a photograph of the night
+  sky (it is metered apart from the sky, ADR-0010).
 
 ## Later (out of scope for v1)
 

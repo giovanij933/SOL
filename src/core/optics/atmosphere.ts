@@ -36,6 +36,11 @@
  *   the sum energy-conserving at any step size (Hillaire 2015, "Physically based and
  *   unified volumetric rendering in Frostbite").
  *
+ * - A second light, the Moon, scatters the same way at its own direction and angular size,
+ *   weighted by its irradiance per channel relative to the Sun's (`SecondLight`): the same
+ *   phase functions, path to the light, ozone air mass and Ψ_ms, which are ratios to the
+ *   light's own irradiance. The Sun's shadows (shaders' `shadow`) do not dim it.
+ *
  * Units: radiances are I/F, π·L/E☉, the surfaces' unit (a white Lambertian surface lit
  * face-on is 1).
  *
@@ -373,6 +378,21 @@ export function sunTransmittance(
   return sunThrough(a, r, mu, R, sunAngularRadius, skyTableAt(a, r - R, mu)?.[3] ?? 0);
 }
 
+/**
+ * Light from a source of angular radius `angularRadius` at cos zenith μ reaching radius r
+ * within the atmosphere (the Moon's, for instance), through the ozone once the table is
+ * loaded: `sunTransmittance` for any source.
+ */
+export function lightTransmittance(
+  a: Atmosphere,
+  r: number,
+  mu: number,
+  R: number,
+  angularRadius: number,
+): Vec3 {
+  return sunThrough(a, r, mu, R, angularRadius, skyTableAt(a, r - R, mu)?.[3] ?? 0);
+}
+
 /** `sunTransmittance` for a given ozone air mass. */
 function sunThrough(
   a: Atmosphere,
@@ -446,6 +466,33 @@ export function rayEllipsoid(o: Vec3, d: Vec3, radii: Vec3): [number, number] | 
   return x < y ? [x, y] : [y, x];
 }
 
+/**
+ * A light other than the Sun (the Moon, seen from Earth): its unit direction (body frame),
+ * angular radius, and irradiance per channel relative to the Sun's on the same body.
+ */
+export interface SecondLight {
+  readonly dir: Vec3;
+  /**
+   * For a near light, its position relative to the planet's centre (body frame, the same km
+   * as the ray): each point then sees it in its own direction, and `dir` is not used. The
+   * Moon's direction changes by up to 1° across the Earth.
+   */
+  readonly position?: Vec3;
+  readonly angularRadius: number;
+  readonly weight: Vec3;
+}
+
+/** Unit direction from p towards a second light. */
+export function secondLightDir(light: SecondLight, p: Vec3): Vec3 {
+  const q = light.position;
+  if (!q) return light.dir;
+  const x = q[0] - p[0];
+  const y = q[1] - p[1];
+  const z = q[2] - p[2];
+  const n = Math.hypot(x, y, z);
+  return [x / n, y / n, z / n];
+}
+
 export interface ScatterResult {
   /** Light scattered towards the camera along the segment (I/F, per channel). */
   readonly inScatter: Vec3;
@@ -473,6 +520,9 @@ export interface SplitScatterResult extends ScatterResult {
  * Heights are held ≥ 0, and the Sun is seen from no lower than the ground: a ray that grazes
  * through the edge of the planet (the far part of a limb pixel) sees air at ground density
  * along that chord instead of an exponential blow-up.
+ *
+ * `moon`, if given, adds a second light's scattering, single and multiple, in the same
+ * steps (the result stays relative to the Sun's irradiance).
  */
 export function integrateSegment(
   a: Atmosphere,
@@ -485,6 +535,7 @@ export function integrateSegment(
   t1: number,
   steps = STEPS,
   splits: readonly number[] = [],
+  moon: SecondLight | null = null,
 ): SplitScatterResult {
   const inv: Vec3 = [1 / radii[0], 1 / radii[1], 1 / radii[2]];
   const hR = a.rayleigh.scaleHeightKm;
@@ -518,14 +569,30 @@ export function integrateSegment(
     const mu = (pm[0] * sunDir[0] + pm[1] * sunDir[1] + pm[2] * sunDir[2]) / m.r;
     const tab = skyTableAt(a, m.h, mu);
     const sun = sunThrough(a, Math.max(m.r, m.R), mu, m.R, sunAngularRadius, tab?.[3] ?? 0);
+    // The second light, likewise, from its direction at the midpoint.
+    const md = moon ? secondLightDir(moon, pm) : sunDir;
+    const cosMoon = d[0] * md[0] + d[1] * md[1] + d[2] * md[2];
+    const pR2 = rayleighPhase(cosMoon);
+    const pM2 = a.mie ? miePhase(a.mie.g, cosMoon) : 0;
+    const mu2 = (pm[0] * md[0] + pm[1] * md[1] + pm[2] * md[2]) / m.r;
+    const tab2 = moon ? skyTableAt(a, m.h, mu2) : null;
+    const lit2 = moon
+      ? sunThrough(a, Math.max(m.r, m.R), mu2, m.R, moon.angularRadius, tab2?.[3] ?? 0)
+      : null;
     for (let k = 0; k < 3; k++) {
       const tau = bRe[k]! * colR + bMe[k]! * colM + bO[k]! * colO;
       const scatter = bRs[k]! * colR * pR + bMs[k]! * colM * pM;
       const multiple = tab ? (bRs[k]! * colR + bMs[k]! * colM) * tab[k]! : 0;
+      let light = scatter * sun[k]! + multiple;
+      if (moon && lit2) {
+        const scatter2 = bRs[k]! * colR * pR2 + bMs[k]! * colM * pM2;
+        const multiple2 = tab2 ? (bRs[k]! * colR + bMs[k]! * colM) * tab2[k]! : 0;
+        light += moon.weight[k]! * (scatter2 * lit2[k]! + multiple2);
+      }
       // (1 − e^(−τ))/τ; τ is held ≥ 10⁻⁴, where float32 still resolves 1 − e^(−τ).
       const tc = Math.max(tau, 1e-4);
       const within = (1 - Math.exp(-tc)) / tc;
-      L[k]! += T[k]! * (scatter * sun[k]! + multiple) * within;
+      L[k]! += T[k]! * light * within;
       T[k]! *= Math.exp(-tau);
     }
   };
