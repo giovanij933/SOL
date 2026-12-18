@@ -180,6 +180,11 @@ export interface BodyMaterialUniforms {
   readonly cloudAlbedo: { value: number };
   /** Other bodies whose shadows may fall on this one (eclipseOptics.ts). */
   readonly eclipse: EclipseUniforms;
+  /** Unit vector towards the planet a moon orbits, body frame (bodies created with
+   * `planetshine`). */
+  readonly shineDir: { value: Vector3 };
+  /** The planet's light on the moon per channel, relative to full sunlight at 1 au (0: none). */
+  readonly shine: { value: Vector3 };
 }
 
 export interface BodyMaterial {
@@ -211,6 +216,8 @@ export interface BodyMaterialOptions {
   readonly ocean?: boolean;
   /** A cloud deck shadows the surface. */
   readonly clouds?: boolean;
+  /** A moon: its planet's light falls on it (sim/planetshine.ts; earthshine on the Moon). */
+  readonly planetshine?: boolean;
   /** The sky view's refraction: rays are un-refracted where `refracts` is 1. */
   readonly optics?: SkyOptics;
 }
@@ -269,6 +276,8 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
     oceanSlopeVariance: uniform(0.04),
     invCloudRadii: uniform(new Vector3(1, 1, 1)),
     cloudAlbedo: uniform(0.7),
+    shineDir: uniform(new Vector3(1, 0, 0)),
+    shine: uniform(new Vector3(0, 0, 0)),
   };
   const mapNode = texture(opts.map ?? WHITE);
   const empty = { ring: clear(true), night: clear(), ocean: clear(), cloud: clear() };
@@ -373,6 +382,10 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
       // Other bodies' shadows: the part of the Sun's disk they leave.
       direct = direct.mul(sunLeft(eclipse, pBody));
       rgb = albedo.mul(direct.mul(max(ndl, 0)).add(u.ambient));
+      if (opts.planetshine) {
+        // The planet's light, from its centre (twin: planetshineOn): earthshine on the Moon.
+        rgb = rgb.add(albedo.mul(u.shine.mul(max(dot(nBody, u.shineDir), 0))));
+      }
       const water = opts.ocean
         ? max(sampleEquirect(oceanMaskNode, uv).r.sub(WATER_MASK_FLOOR), 0).div(
             1 - WATER_MASK_FLOOR,

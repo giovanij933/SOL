@@ -126,8 +126,9 @@ export const MagnitudeSpec = z.discriminatedUnion('model', [
     note: z.string().optional(),
   }),
   /**
-   * A polynomial phase law, the Moon's (Allen; Krisciunas & Schaefer 1991, eq. 9):
-   * m = V0 + 5·log₁₀((r / 1 au)·(Δ / distanceKm)) + b·α + c·α⁴, α the phase angle in degrees.
+   * A polynomial phase law: m = V0 + 5·log₁₀((r / 1 au)·(Δ / distanceKm)) + b·α + c2·α² + c·α⁴,
+   * α the phase angle in degrees. The Moon's (Allen; Krisciunas & Schaefer 1991, eq. 9) has
+   * b and c; Earth's (Mallama & Hilton 2018) b and c2.
    */
   z.object({
     model: z.literal('phase-polynomial'),
@@ -135,6 +136,7 @@ export const MagnitudeSpec = z.discriminatedUnion('model', [
     distanceKm: z.number().positive(),
     b: z.number(),
     c: z.number(),
+    c2: z.number().optional(),
     /** B − V colour index: the colour of the light the body reflects (moonlight). */
     bMinusV: Quantity.optional(),
     source: z.string().min(1),

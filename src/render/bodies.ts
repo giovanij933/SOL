@@ -12,6 +12,7 @@ import type { CameraPose } from '@/sim/camera';
 import type { ShadowPlan } from '@/sim/shadows';
 import { SUN_CENTRE_LUMINANCE } from '@/sim/exposure';
 import { lambertAlbedo } from '@/sim/photometry';
+import { planetshineOn } from '@/sim/planetshine';
 import type { ScaleModel } from '@/sim/scale';
 import type { BodyRuntime, World } from '@/sim/world';
 import type { Airs, ScaledAtmosphere } from './atmosphere';
@@ -111,6 +112,7 @@ export class BodyLayer {
         night: !!night,
         ocean: !!ocean,
         clouds: !!clouds,
+        planetshine: !emissive && orbitsPlanet(world, rt),
         optics,
       });
       // Brightness: a Lambert sphere of the catalogue's geometric albedo, so the disk
@@ -265,6 +267,17 @@ export class BodyLayer {
       if (!item.emissive) {
         u.light.value = sunlightOn(rt, sun);
         setEclipse(u.eclipse, this.shadows, this.world, rt, S);
+        const ps = planetshineOn(this.world, rt);
+        if (ps) {
+          const [x, y, z] = ps.dirIcrf;
+          u.shineDir.value.set(
+            R[0] * x + R[1] * y + R[2] * z,
+            R[3] * x + R[4] * y + R[5] * z,
+            R[6] * x + R[7] * y + R[8] * z,
+          );
+          const l = u.light.value;
+          u.shine.value.set(ps.weight[0] * l, ps.weight[1] * l, ps.weight[2] * l);
+        } else u.shine.value.set(0, 0, 0);
       }
       if (item.atmosphere) {
         setAtmosphere(u.atmosphere, item.atmosphere.at(S));
@@ -277,4 +290,10 @@ export class BodyLayer {
       }
     }
   }
+}
+
+/** A moon of a planet (not of the Sun, not a planet itself): its planet's light reaches it. */
+function orbitsPlanet(world: World, rt: BodyRuntime): boolean {
+  const p = rt.body.parent;
+  return !!p && p !== 'sun' && world.has(p) && world.get(p).body.kind !== 'star';
 }

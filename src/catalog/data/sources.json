@@ -136,6 +136,10 @@
     "title": "Krisciunas & Schaefer (1991), A model of the brightness of moonlight, Publ. Astron. Soc. Pac. 103:1033 (eq. 9, the Moon's V magnitude by phase angle, after Allen)",
     "url": "https://doi.org/10.1086/132921"
   },
+  "mallama-hilton-2018": {
+    "title": "Mallama & Hilton (2018), Computing apparent planetary magnitudes for The Astronomical Almanac, Astronomy and Computing 25:10 (Earth: V = −3.99 − 1.060·10⁻³ α + 2.054·10⁻⁴ α² at 1 au)",
+    "url": "https://doi.org/10.1016/j.ascom.2018.08.002"
+  },
   "allen-2000": {
     "title": "Cox (ed.) (2000), Allen's Astrophysical Quantities, 4th edition, Springer (the Moon's colour indices)",
     "url": "https://doi.org/10.1007/978-1-4612-1186-0"

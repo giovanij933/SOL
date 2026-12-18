@@ -33,7 +33,16 @@
         "polarKm": 6356.7519,
         "source": "wgccre2015"
       },
-      "magnitude": { "model": "planet" },
+      "magnitude": {
+        "model": "phase-polynomial",
+        "V0": -3.99,
+        "distanceKm": 149597870.7,
+        "b": -0.00106,
+        "c2": 0.0002054,
+        "c": 0,
+        "source": "mallama-hilton-2018",
+        "note": "Earth's V magnitude by phase angle (their eq. for Earth, from earthshine measurements of Earth's reflectance), at 1 au from the Sun and the observer; the light of earthshine on the Moon (sim/planetshine.ts)"
+      },
       "render": {
         "color": "#4f8fd6",
         "albedo": 0.434,

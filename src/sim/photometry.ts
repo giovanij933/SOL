@@ -4,7 +4,8 @@
  * - Sun: m = −26.74 + 5 log₁₀(Δ / 1 au) (V-band apparent magnitude at 1 au, Willmer 2018).
  * - Asteroids and moons with H, G: IAU two-parameter system (Bowell et al. 1989).
  * - Comets: total magnitude m = M1 + 5 log₁₀ Δ + K1 log₁₀ r.
- * - The Moon: Allen's polynomial in the phase angle (`phasePolynomialMagnitude`).
+ * - The Moon and Earth: polynomials in the phase angle (`phasePolynomialMagnitude`): Allen's,
+ *   and Mallama & Hilton (2018)'s.
  * - Otherwise a Lambert sphere with the catalogue's geometric albedo p:
  *   F/F☉(1 au) = p · Φ(α) · (R/Δ)² · (1 au / r)², Φ the Lambert phase function normalised to
  *   1 at α = 0. This is the explore-mode estimate; the info panel uses the planet-specific
@@ -77,17 +78,24 @@ export function hgMagnitude(H: number, G: number, r: number, delta: number, alph
 }
 
 /**
- * A polynomial phase law (the Moon's): m = V0 + 5·log₁₀(r·Δ/Δ₀) + b·α + c·α⁴, with r in au,
- * Δ/Δ₀ the distance over the law's reference distance, and α the phase angle in degrees.
+ * A polynomial phase law (the Moon's, Earth's): m = V0 + 5·log₁₀(r·Δ/Δ₀) + b·α + c2·α² + c·α⁴,
+ * with r in au, Δ/Δ₀ the distance over the law's reference distance, and α the phase angle in
+ * degrees.
  */
 export function phasePolynomialMagnitude(
-  law: { V0: number; distanceKm: number; b: number; c: number },
+  law: { V0: number; distanceKm: number; b: number; c: number; c2?: number | undefined },
   rAu: number,
   deltaKm: number,
   alpha: number,
 ): number {
   const a = (Math.abs(alpha) * 180) / Math.PI;
-  return law.V0 + 5 * Math.log10((rAu * deltaKm) / law.distanceKm) + law.b * a + law.c * a ** 4;
+  return (
+    law.V0 +
+    5 * Math.log10((rAu * deltaKm) / law.distanceKm) +
+    law.b * a +
+    (law.c2 ?? 0) * a * a +
+    law.c * a ** 4
+  );
 }
 
 /**

@@ -476,3 +476,49 @@ export async function standOnSurface(
 export function expectNoProblems(app: OpenedApp): void {
   expect(app.problems, app.problems.join('\n')).toEqual([]);
 }
+
+/** sRGB code value (0–255) → linear. */
+export const decodeSrgb = (v: number) => {
+  const c = v / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+
+/**
+ * Serve one flat grey (sRGB 128) for every file of these textures, and a manifest that says
+ * so: the bodies become uniform Lambert spheres of their catalogue albedo, through the app's
+ * own loading and calibration. Call before opening the app.
+ */
+export async function uniformMaps(
+  page: Page,
+  keys: readonly string[],
+): Promise<{ served: number }> {
+  await page.goto('about:blank');
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 1024;
+    c.height = 512;
+    const g = c.getContext('2d')!;
+    g.fillStyle = 'rgb(128, 128, 128)';
+    g.fillRect(0, 0, c.width, c.height);
+    return c.toDataURL('image/png').split(',')[1]!;
+  });
+  const body = Buffer.from(png, 'base64');
+  const count = { served: 0 };
+  for (const key of keys) {
+    await page.route(`**/textures/${key}-*.jpg`, async (route) => {
+      count.served++;
+      await route.fulfill({ body, contentType: 'image/png' });
+    });
+  }
+  await page.route('**/textures/manifest.json', async (route) => {
+    const response = await route.fetch();
+    const manifest = (await response.json()) as {
+      textures: Record<string, { files: { meanLuminance?: number }[] }>;
+    };
+    for (const key of keys) {
+      for (const file of manifest.textures[key]!.files) file.meanLuminance = decodeSrgb(128);
+    }
+    await route.fulfill({ response, json: manifest });
+  });
+  return count;
+}
