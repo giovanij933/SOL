@@ -157,6 +157,11 @@ test('installable; after the first visit it works offline', async ({ page, conte
       }),
     )
     .toBe('de440');
-  // The one failed load is the test's own, of a file never kept.
-  expectNoProblems({ problems: app.problems.filter((p) => !p.includes('/not-kept-')) });
+  // The failed loads allowed: the test's own, of a file never kept, and maps wider than
+  // those kept at install (1024 px), which the app asks for when a body is large on screen
+  // and, offline, never had (render/textures.ts falls back to the widest it holds; the
+  // browser still logs the failed fetch). How large Earth is drawn here follows the date:
+  // readable scale sizes it by where the Moon is (ADR-0008), so on some days it wants them.
+  const neverKept = /\/not-kept-|\/textures\/[a-z-]+-(2048|4096|8192)\.jpg/;
+  expectNoProblems({ problems: app.problems.filter((p) => !neverKept.test(p)) });
 });

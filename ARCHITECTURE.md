@@ -202,7 +202,11 @@ via Stellarium, with epoch and provenance).
   glint (`core/optics/ocean.ts`); the night side adds city lights. Texture lookups share
   `equirect.ts` (seam-free mip selection); the Sun's direction and size come from
   `sunlight.ts`, from true positions whatever the display scale. Other bodies' shadows
-  scale it by the part of the Sun they leave (below).
+  scale it by the part of the Sun they leave (below). A moon's night side is also lit by
+  its planet (`sim/planetshine.ts`): the planet's apparent magnitude seen from the moon,
+  from its catalogue law (Earth's: Mallama & Hilton 2018), against the Sun's there, gives
+  the planetshine's share of sunlight, added as a Lambert term from the planet's
+  direction (earthshine).
 - **Refraction in the shaders** (`skyOptics.ts`; twin `core/optics/skyOptics.ts`): in the
   sky view a body's proxy box sits where it appears, and its shader un-refracts each view
   ray (two Newton steps on Saemundsson's formula) before meeting the body where it is, so
@@ -237,6 +241,18 @@ via Stellarium, with epoch and provenance).
   continuum, 85–100 km; the red oxygen lines, 200–300 km), crossed analytically per
   pixel. Their light in front of the air is added as it is; their light beyond it is
   dimmed by the air's transmittance and hidden by the ground and the clouds.
+- **The night sky's diffuse light** (`diffuseSky.ts`; twins `core/optics/zodiacal.ts` and
+  `core/optics/milkyWay.ts`): the zodiacal light (Leinert et al. 1998's Table 17 by
+  helioecliptic longitude and latitude, near Earth's orbit only) and the Milky Way's light
+  (`public/data/milky-way.bin`, below: the stars too faint to be drawn one by one,
+  calibrated to Pioneer 10). A box around the camera at the stars' distance, drawn first
+  among the transparent layers; each fragment takes its ray from the screen and the inverse
+  projection, un-refracted in the sky view, where the air dims it as it dims the stars. Its
+  light goes through `expose()` but stays out of the meter (`overlayBlending(m, 'keep')`):
+  in space it covers the frame. The box is not drawn where its brightest light could not
+  show at the frame's exposure. The map's textures (log₁₀ brightness, R32F; colour, RGBA)
+  are made at full size at start and filled when the file arrives, sampled bilinearly in
+  the shader (wrapping in longitude).
 - **Eclipse shadows** (`eclipseOptics.ts`; which and where in `sim/shadows.ts`; twin
   `tabulatedEllipsoidFraction` in `core/optics/shadow.ts`; ADR-0011). Once per frame the
   CPU finds, for every body, the bodies whose penumbral cone reaches it (at most four, the
@@ -452,6 +468,28 @@ v = √(h/top). Ψ_ms is radiance per unit solar irradiance (sr⁻¹); the ozone
 ozone column towards the Sun over the vertical column (below the horizon, the grazing
 value). The app uses a table only if its parameters equal the catalogue's
 (`expectedSkyTableParameters`), and `tests/accuracy/sky.test.ts` fails if they do not.
+
+### Milky Way format (`public/data/milky-way.bin`)
+
+Built by `pipeline/src/orrery_pipeline/data/milkyway.py` (method in its docstring), read by
+`src/core/optics/milkyWay.ts`. The whole file is gzip-compressed (the app inflates it with
+`DecompressionStream`); inside, little-endian:
+
+| Offset   | Type      | Field                                                      |
+| -------- | --------- | ---------------------------------------------------------- |
+| 0        | 4 bytes   | magic `ORMW`                                               |
+| 4        | u16       | version = 1                                                |
+| 6        | u16       | reserved = 0                                               |
+| 8        | u32 × 2   | brightness map width W (1024), height H (512)              |
+| 16       | f32 × 2   | log₁₀ S10☉ of code 0, log₁₀ step per code                  |
+| 24       | u32 × 2   | colour map width Wc (256), height Hc (128)                 |
+| 32       | f32 × 2   | B − V of code 0, B − V step per code (0.01)                |
+| 40       | u8[W·H]   | brightness codes, rows from b = +90°, each row from l = 0° |
+| 40 + W·H | u8[Wc·Hc] | colour codes, the same layout                              |
+
+Pixel centres lie at l = (i + ½)·360°/W, b = 90° − (j + ½)·180°/H. Each code is stored as
+its difference from the one before it in its row (mod 256), which gzip compresses well.
+The brightness is V-band S10☉ (stars of V = 10 per square degree, solar type).
 
 ### Belt format (`public/data/belts-{0,1}.bin`)
 

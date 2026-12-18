@@ -200,6 +200,12 @@ workflow. Tolerances tighten from arcminutes to kilometres.
 
 ### 4. The night sky's missing light: the Milky Way and zodiacal light
 
+> **Done 2026-12-18** (PROGRESS.md, ADR-0014). Gaia could not be reached from the build
+> sandbox: the map's structure comes from AT-HYG (Tycho-2, Hipparcos, Gliese with Gaia DR3,
+> to V ≈ 11) and its brightness from Pioneer 10 (Leinert's Table 35); the Magellanic Clouds
+> from HyperLeda's photometry. Earthshine is checked against Mallama & Hilton (2018)'s
+> phase law, itself fitted to earthshine measurements, not against separate photometry.
+
 **Why:** from a dark site the Milky Way is the night's main sight, and the app draws
 none. Together with zodiacal light and the faint stars' integrated light, it is about as
 bright as the airglow the app already draws. Earthshine on the Moon's night side belongs

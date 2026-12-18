@@ -19,9 +19,9 @@ gives each upgrade's reason, work and proof; in order:
 3. **Asteroids and comets at JPL's precision**: JPL's own solutions, non-gravitational
    forces included, fetched from Horizons by the monthly refresh and fitted with Chebyshev
    series in DE440's chunk format (replaces the cut n-body item; see Cuts).
-4. **The night sky's missing light**: the Milky Way (integrated starlight, without the
-   stars drawn one by one) and zodiacal light, calibrated to Leinert et al. (1998), with
-   earthshine on the Moon (Known issues).
+4. ~~**The night sky's missing light**~~: done 2026-12-18 (PROGRESS.md, ADR-0014). Left:
+   the zodiacal light away from Earth's orbit, earthlight's colour, and why Pioneer's
+   Large Magellanic Cloud holds twice HyperLeda's light (Known issues).
 5. **Pointing the phone at the sky**: the sky view follows the device's orientation, with
    a one-tap calibration on a bright body; alignment as good as the phone's sensors.
 
@@ -205,9 +205,17 @@ Exit: P-tier tests within 1 m of DE440: met 2026-12-13 (PROGRESS.md).
   likely remedies, once phones are measured (M4).
 - **The ground in the sky view is one flat colour**, the satellite map's pixel under the
   place (about 5 km across): no terrain, no landscape.
-- **The night sky lacks some of its light** (ADR-0009): no zodiacal light, no Milky Way
-  and no integrated light of faint stars and galaxies, together about as bright as the
-  airglow at a dark site; no earthshine on the Moon. The airglow is one typical night's
+- **A tiny, overexposed, fully lit Earth draws a few black and white pixels** (found
+  2026-12-18, seen from 1.5 × 10⁶ km above the subsolar point at its automatic exposure):
+  probably a non-finite value in the HDR chain. Not yet traced.
+- **The night sky's light, what is left out** (ADR-0009, ADR-0014): the zodiacal light is
+  drawn only near Earth's orbit (Leinert's table holds at 1 au), without its seasonal
+  change or the F-corona, and its cells within 15° of the Sun are extrapolated. The
+  Milky Way's map matches Pioneer 10 everywhere but the Large Magellanic Cloud's cell
+  (0.74 of Pioneer's, which holds twice the light HyperLeda's photometry gives the Cloud);
+  galaxies beyond the Clouds are not added. Earthlight is drawn in sunlight's colour, not
+  blue. With one exposure for the frame, a bright crescent can hide the earthshine the eye
+  would see beside it. The airglow is one typical night's
   (provisional values, unchecked against the papers): it does not change with the solar
   cycle, the season or the hour, has no waves, and its light is not scattered by the air
   below it. Moonlight has no opposition surge, and the eclipsed Moon sends no copper light.

@@ -45,7 +45,7 @@ Method
    Each Cloud's home cell takes ``k`` from its row's neighbours and is not held to Pioneer.
    Spread like the rest, a Cloud would take its 10° cell's square shape; and the Large
    Cloud's cell holds twice the light HyperLeda gives it (two transcriptions of Table 35
-   agree on its 213), so it lands at 65 % of Pioneer's value. The Small Cloud's lands
+   agree on its 213), so it lands at 74 % of Pioneer's value. The Small Cloud's lands
    within 2 % of Pioneer's, from the photometry alone.
 
 Tycho-2 magnitudes are turned into Johnson's with ESA's (1997) linear relations:

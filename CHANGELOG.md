@@ -5,6 +5,27 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — the night sky's missing light
+
+- **Zodiacal light**: sunlight scattered by the interplanetary dust, by angle from the Sun
+  and from the ecliptic, from Leinert et al. (1998)'s table, reddened as they measure it.
+  Drawn near Earth's orbit, where the table holds (fading out between 0.05 and 0.15 au
+  from 1 au, and 0.02 and 0.06 au from the ecliptic plane); in the sky view it shows
+  through the air and is dimmed by it, as the stars are.
+- **The Milky Way**: the light of the stars too faint to draw one by one, as an all-sky
+  map (139 kB) calibrated to Pioneer 10's measurements from beyond the zodiacal light
+  (Leinert's Table 35): each of its 870 cells within 0.11 % of Pioneer's, with the stars
+  the app draws taken out so none is counted twice. Its structure comes from AT-HYG (Tycho-2,
+  Hipparcos and Gliese with Gaia DR3, to V ≈ 11), its colour from the same stars. The
+  Magellanic Clouds come from HyperLeda's photometry.
+- **Earthshine**: the Moon's night side is lit by Earth, as bright as Earth's phase makes
+  it (Mallama & Hilton 2018's phase law, built on earthshine measurements). Other moons
+  are lit by their planets the same way. Earth's magnitude in the information panel now
+  follows the same law.
+- The exposure decides where any of it shows: the Milky Way from a dark site on a moonless
+  night, not beside a bright crescent (the eye adapts across the field and sees the
+  earthshine there; the camera's single exposure does not).
+
 ### Added — M5 Precision tier
 
 - **JPL's own positions.** From 1890 to 2101 the Sun, Mercury, Venus, Earth, the Moon and

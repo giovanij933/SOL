@@ -38,6 +38,31 @@ right ascensions of the Hipparcos stars corrected. HYG v4.1 moved them from the 
 epoch (J1991.25) to J2000 without the 1/cos δ factor, which put them up to 15″ from their
 J2000 places; the pipeline restores it (`pipeline/src/orrery_pipeline/data/stars.py`).
 
+### The Milky Way's light
+
+`public/data/milky-way.bin` is derived from:
+
+- [AT-HYG](https://github.com/astronexus/ATHYG-Database) v3.2 by David Nash
+  (astronexus.com), compiled from Tycho-2, Hipparcos and Gliese with Gaia DR3
+  ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)): where the faint
+  stars lie and their colour;
+- [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga
+  ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), for HyperLeda's
+  photometry of the Magellanic Clouds (V_T, B_T, D25, position angle);
+- Pioneer 10's measurements of the integrated starlight, Leinert et al. (1998), Table 35,
+  as transcribed in the [twilight](https://github.com/Muno459/twilight) repository (no
+  licence stated; the numbers are the paper's).
+
+The map is distributed under the same licence, CC BY-SA 4.0. Changes from the originals:
+the stars are summed into a smoothed all-sky map in galactic coordinates, without those
+the app draws, scaled to Pioneer's values and stored in a compact binary format
+(`pipeline/src/orrery_pipeline/data/milkyway.py`).
+
+The zodiacal light's table (`src/core/optics/generated/zodiacal.ts`) is Leinert et al.
+(1998)'s Table 17, read from [EXOSIMS](https://github.com/dsavransky/EXOSIMS)
+(BSD-3-Clause) and checked against a second transcription in
+[skysim](https://github.com/dkirkby/skysim) (BSD-3-Clause).
+
 ### Constellation figures
 
 `public/data/constellations.json` is derived from
@@ -157,27 +182,31 @@ ERFA notice (for the IAU 2000B nutation series in `src/core/frames/generated/nut
 Published results the shaders and their twins (`src/core/optics/`) are built from; the
 catalogue cites the numbers' sources per value (`src/catalog/data/sources.json`).
 
-| What                                                                                                                 | From                                                                                                                                                     |
-| -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rayleigh optical depth of Earth's atmosphere                                                                         | J. E. Hansen & L. D. Travis (1974), Space Sci. Rev. 16:527                                                                                               |
-| Scale heights, the ozone layer's profile, aerosol single-scattering albedo and asymmetry, ground albedo              | E. Bruneton (2017), [Precomputed Atmospheric Scattering](https://ebruneton.github.io/precomputed_atmospheric_scattering/) (constants only; no code used) |
-| Ozone absorption cross sections                                                                                      | A. Serdyuchenko, V. Gorshelev, M. Weber, W. Chehade & J. P. Burrows (2014), Atmos. Meas. Tech. 7:625                                                     |
-| Ozone's part in the twilight sky's blue                                                                              | E. O. Hulburt (1953), J. Opt. Soc. Am. 43:113                                                                                                            |
-| Multiple scattering as an isotropic source from a table                                                              | S. Hillaire (2020), A scalable and production ready sky and atmosphere rendering technique, Comput. Graph. Forum 39(4):13                                |
-| Successive orders of scattering (the sky's reference solution)                                                       | J. Lenoble, ed. (1985), Radiative Transfer in Scattering and Absorbing Atmospheres: Standard Computational Procedures (A. Deepak)                        |
-| Aerosol optical depth (clean continental)                                                                            | M. Hess, P. Koepke & I. Schult (1998), OPAC, Bull. Am. Meteorol. Soc. 79:831                                                                             |
-| Aerosol phase function                                                                                               | W. M. Cornette & J. G. Shanks (1992), Appl. Opt. 31:3152                                                                                                 |
-| Energy-conserving in-step scattering                                                                                 | S. Hillaire (2015), Physically based and unified volumetric rendering in Frostbite (SIGGRAPH course)                                                     |
-| Sea-surface slope statistics                                                                                         | C. Cox & W. Munk (1954), J. Opt. Soc. Am. 44:838                                                                                                         |
-| Microfacet reflection (Beckmann distribution, shadowing, Fresnel)                                                    | R. L. Cook & K. E. Torrance (1982), ACM Trans. Graph. 1:7; C. Schlick (1994), Comput. Graph. Forum 13:233                                                |
-| Seam-free mip selection on equirectangular maps                                                                      | M. Tarini (2012), Cylindrical and toroidal parameterizations without vertex seams, J. Graph. Tools 16:144                                                |
-| The Moon's brightness with its phase (Allen's law, eqs. 8–9) and the moonlit sky's model the twin is checked against | K. Krisciunas & B. E. Schaefer (1991), A model of the brightness of moonlight, Publ. Astron. Soc. Pac. 103:1033                                          |
-| The Moon's colour index (B − V = 0.92)                                                                               | A. N. Cox, ed. (2000), Allen's Astrophysical Quantities, 4th ed. (Springer)                                                                              |
-| The Sun's colour index (B − V = 0.653)                                                                               | I. Ramírez et al. (2012), The UBV(RI)C colors of the Sun, Astrophys. J. 752:5                                                                            |
-| Airglow: the layers' heights and their lines' and continuum's zenith intensities (provisional)                       | Ch. Leinert et al. (1998), The 1997 reference of diffuse night sky brightness, Astron. Astrophys. Suppl. 127:1                                           |
-| Nanolamberts to magnitudes per square arcsecond (the moonlit-sky check)                                              | R. H. Garstang (1986), Model for artificial night-sky illumination, Publ. Astron. Soc. Pac. 98:364                                                       |
-| CIE 1931 colour-matching functions (analytic fit), for the airglow's colour                                          | C. Wyman, P.-P. Sloan & P. Shirley (2013), Simple analytic approximations to the CIE XYZ color matching functions, J. Comput. Graph. Tech. 2(2):1        |
-| XYZ to linear sRGB                                                                                                   | IEC 61966-2-1:1999                                                                                                                                       |
+| What                                                                                                                                                                | From                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rayleigh optical depth of Earth's atmosphere                                                                                                                        | J. E. Hansen & L. D. Travis (1974), Space Sci. Rev. 16:527                                                                                               |
+| Scale heights, the ozone layer's profile, aerosol single-scattering albedo and asymmetry, ground albedo                                                             | E. Bruneton (2017), [Precomputed Atmospheric Scattering](https://ebruneton.github.io/precomputed_atmospheric_scattering/) (constants only; no code used) |
+| Ozone absorption cross sections                                                                                                                                     | A. Serdyuchenko, V. Gorshelev, M. Weber, W. Chehade & J. P. Burrows (2014), Atmos. Meas. Tech. 7:625                                                     |
+| Ozone's part in the twilight sky's blue                                                                                                                             | E. O. Hulburt (1953), J. Opt. Soc. Am. 43:113                                                                                                            |
+| Multiple scattering as an isotropic source from a table                                                                                                             | S. Hillaire (2020), A scalable and production ready sky and atmosphere rendering technique, Comput. Graph. Forum 39(4):13                                |
+| Successive orders of scattering (the sky's reference solution)                                                                                                      | J. Lenoble, ed. (1985), Radiative Transfer in Scattering and Absorbing Atmospheres: Standard Computational Procedures (A. Deepak)                        |
+| Aerosol optical depth (clean continental)                                                                                                                           | M. Hess, P. Koepke & I. Schult (1998), OPAC, Bull. Am. Meteorol. Soc. 79:831                                                                             |
+| Aerosol phase function                                                                                                                                              | W. M. Cornette & J. G. Shanks (1992), Appl. Opt. 31:3152                                                                                                 |
+| Energy-conserving in-step scattering                                                                                                                                | S. Hillaire (2015), Physically based and unified volumetric rendering in Frostbite (SIGGRAPH course)                                                     |
+| Sea-surface slope statistics                                                                                                                                        | C. Cox & W. Munk (1954), J. Opt. Soc. Am. 44:838                                                                                                         |
+| Microfacet reflection (Beckmann distribution, shadowing, Fresnel)                                                                                                   | R. L. Cook & K. E. Torrance (1982), ACM Trans. Graph. 1:7; C. Schlick (1994), Comput. Graph. Forum 13:233                                                |
+| Seam-free mip selection on equirectangular maps                                                                                                                     | M. Tarini (2012), Cylindrical and toroidal parameterizations without vertex seams, J. Graph. Tools 16:144                                                |
+| The Moon's brightness with its phase (Allen's law, eqs. 8–9) and the moonlit sky's model the twin is checked against                                                | K. Krisciunas & B. E. Schaefer (1991), A model of the brightness of moonlight, Publ. Astron. Soc. Pac. 103:1033                                          |
+| The Moon's colour index (B − V = 0.92)                                                                                                                              | A. N. Cox, ed. (2000), Allen's Astrophysical Quantities, 4th ed. (Springer)                                                                              |
+| The Sun's colour index (B − V = 0.653)                                                                                                                              | I. Ramírez et al. (2012), The UBV(RI)C colors of the Sun, Astrophys. J. 752:5                                                                            |
+| Airglow: the layers' heights and their lines' and continuum's zenith intensities (provisional)                                                                      | Ch. Leinert et al. (1998), The 1997 reference of diffuse night sky brightness, Astron. Astrophys. Suppl. 127:1                                           |
+| Zodiacal light: brightness by helioecliptic longitude and ecliptic latitude (Table 17), its reddening (eq. 22); the integrated starlight from Pioneer 10 (Table 35) | Ch. Leinert et al. (1998), The 1997 reference of diffuse night sky brightness, Astron. Astrophys. Suppl. 127:1                                           |
+| Tycho-2 to Johnson magnitudes                                                                                                                                       | ESA (1997), The Hipparcos and Tycho Catalogues, ESA SP-1200, Vol. 1, §1.3                                                                                |
+| A star's colour temperature from B − V                                                                                                                              | F. J. Ballesteros (2012), New insights into black bodies, EPL 97:34008                                                                                   |
+| Earth's brightness with its phase (earthshine)                                                                                                                      | A. Mallama & J. L. Hilton (2018), Computing apparent planetary magnitudes for The Astronomical Almanac, Astron. Comput. 25:10                            |
+| Nanolamberts to magnitudes per square arcsecond (the moonlit-sky check)                                                                                             | R. H. Garstang (1986), Model for artificial night-sky illumination, Publ. Astron. Soc. Pac. 98:364                                                       |
+| CIE 1931 colour-matching functions (analytic fit), for the airglow's colour                                                                                         | C. Wyman, P.-P. Sloan & P. Shirley (2013), Simple analytic approximations to the CIE XYZ color matching functions, J. Comput. Graph. Tech. 2(2):1        |
+| XYZ to linear sRGB                                                                                                                                                  | IEC 61966-2-1:1999                                                                                                                                       |
 
 ### Software
 

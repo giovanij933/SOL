@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md)
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014)
 
 ### M1 exit criteria
 
@@ -21,12 +21,12 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Reviewed screenshots of every hero view | Earth, the Moon, Saturn, Jupiter, the Sun, the overview, Hale–Bopp, Halley and NEOWISE, the ground at 1 m (day, Sun 5° up, civil twilight), on a 1440 × 900 and a 390 × 844 screen, from a production build. What the review found is fixed and tested (below: flights that stopped short, labels over limbs and behind systems, comets' framing and magnification, legibility). Re-checked 2026-12-11 after the fixes: a flight from Saturn ends 36,689 km from Earth with its disk 0.400 of the view height, and Halley opens 29 km from its nucleus, also 0.400, both drawn true to size. |
 
-### Test counts (2026-12-13)
+### Test counts (2026-12-18)
 
-- Vitest: 644 tests in 58 files (unit + accuracy + optics twins).
-- Pipeline (pytest): 83 tests; ruff and mypy --strict clean. The Triton calibration test
+- Vitest: 672 tests in 64 files (unit + accuracy + optics twins).
+- Pipeline (pytest): 91 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 94 tests (82 on WebGL 2, 12 on WebGPU); CI runs 54 of them
+- Playwright: 101 tests (86 on WebGL 2, 15 on WebGPU); CI runs 54 of them
   (`pnpm test:e2e:ci`, in two shards side by side: 12.7 and 22.5 minutes on GitHub's
   runners for the M4 commits). The whole suite ran on the M5 commit's build on 2026-12-13:
   93 of 94 passed in 31.6 minutes on 2 workers. The one failure compared where Saturn
@@ -939,6 +939,52 @@ stable.py`, 5 tests). Checked by rebuilding everything from the cached inputs: e
 The final report is written ([docs/final-report.md](docs/final-report.md)). Next: real
 devices (M4), the refresh workflow's first run on GitHub, then the upgrades it proposes
 (ROADMAP.md, "Next").
+
+## Upgrade 4: the night sky's missing light — done 2026-12-18
+
+ADR-0014. Gaia, the papers and Pioneer's original data could not be reached from the
+build sandbox; the deviations from the final report's plan are below.
+
+- **Zodiacal light** (`core/optics/zodiacal.ts`, `render/diffuseSky.ts`): Leinert et al.
+  (1998)'s Table 17 (from EXOSIMS, checked against skysim's transcription), log-bilinear,
+  reddened by their eq. 22, near Earth's orbit only. The eight blank cells within about
+  15° of the Sun are extrapolated along each row (provisional).
+- **The Milky Way** (`pipeline/.../data/milkyway.py` → `public/data/milky-way.bin`,
+  139 kB; `core/optics/milkyWay.ts`): where the light lies from AT-HYG (to V ≈ 11; Gaia's
+  maps were out of reach), how much from Pioneer 10 (Table 35, via the twilight
+  repository's transcription), less the stars the app draws that Pioneer kept. The
+  Magellanic Clouds from HyperLeda's photometry (OpenNGC) as exponential disks.
+  - Accuracy (`tests/accuracy/milkyWay.test.ts`): 870 cells within 0.11 % of Pioneer's
+    (mean 0.02 %); the Small Cloud's cell 1.003 of Pioneer's from the photometry alone;
+    the Large Cloud's 0.737 (Pioneer's cell holds about twice HyperLeda's light; a
+    second, independent transcription of Table 35 agrees on it, 213). Double counting:
+    the map's excess at the drawn stars regressed on their own light, slope 0.0019; the
+    same test with the stars brighter than V = 4.5 put back into the map gives 0.958.
+  - The two transcriptions of Table 35 differ in 4 of 872 cells, by 2–3 units.
+- **Shaders against their twins** (`tests/e2e/diffuse.spec.ts`, `night.spec.ts`): the
+  zodiacal light and the Milky Way (towards Carina) in space within 0.54 levels on WebGL 2
+  and WebGPU; through the air from the ground, dimmed by it, against the twin.
+- **Earthshine** (`sim/planetshine.ts`, `render/bodyMaterial.ts`): the planet's magnitude
+  seen from the moon against the Sun's; Earth's magnitude law is now Mallama & Hilton
+  (2018)'s phase polynomial (also in the information panel). `tests/e2e/earthshine.spec.ts`
+  (flat Moon map, Earth's phase 25°): the dark side within 0.55 levels of a twin written
+  from the published formula, over 38,671 pixels, both back-ends. Checked only against
+  that law, which is fitted to earthshine measurements, not against separate photometry.
+- **Reviewed in screenshots**: the Milky Way over Paranal on a moonless night. From
+  Paris on 2027-03-10 (a 6 % crescent 12° up), the crescent sets the exposure and the
+  earthshine falls below one 8-bit level, as in a single photograph; the eye would see it.
+- Not part of CI's list (pixel tests, like `exposure.spec.ts` and `night.spec.ts`).
+- Full e2e suite on the earthshine commit's build (2026-12-18, 2 workers): 100 of 101
+  passed in 44.4 minutes, the new specs among them on both back-ends. The one failure, the
+  offline test, fails the same way on the last commit CI passed: reloaded offline, the app
+  asked for Earth's 2048 and 4096 px maps, which are cached only once used, and the browser
+  logged their failed fetches. How large Earth is drawn there follows the date (readable
+  scale sizes it by where the Moon is), so it passed on 13 December. The app falls back to
+  the 1024 px map, as designed; the test now allows those fetches and still requires the
+  kept map to load.
+- Found on the way (not fixed, pre-existing): a tiny, overexposed, fully lit Earth (seen
+  from 1.5 × 10⁶ km above the subsolar point) draws a few black and white pixels;
+  probably a non-finite value in the HDR chain (ROADMAP, Known issues).
 
 ## Environment notes
 
