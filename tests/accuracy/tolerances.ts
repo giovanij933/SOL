@@ -459,6 +459,59 @@ export const TOL = {
      */
     vsDarkSkyBudgetMag: 0.6,
   },
+  milkyWay: {
+    /**
+     * Each of Pioneer 10's 870 mapped cells (Leinert et al. 1998, Table 35, in V by the
+     * map's colour) against the shipped map's light plus the drawn stars Pioneer kept,
+     * relative (tests/accuracy/milkyWay.test.ts). The pipeline iterates until every cell
+     * is within 0.1 %; the file's 8-bit codes (1.9 % a step) round each pixel, which
+     * averages out over a cell's hundreds of pixels. Measured 0.11 % (mean 0.02 %).
+     */
+    pioneerCellRel: 0.003,
+    /**
+     * The Small Magellanic Cloud's cell, set by HyperLeda's photometry of the Cloud alone
+     * (not by Pioneer), against Pioneer's value, relative: the two independent measurements
+     * agree. Measured 0.3 %.
+     */
+    smcCellRel: 0.02,
+    /**
+     * The Large Magellanic Cloud's cell over Pioneer's: Pioneer's cell holds about twice
+     * the light HyperLeda gives the Cloud (V_T = 0.29), and two transcriptions of the table
+     * agree on its value (213), so the map follows the photometry and lands below. The range
+     * pins it, so that a change to either side shows. Measured 0.737.
+     */
+    lmcCellRatio: [0.7, 0.78] as const,
+    /**
+     * Slope of the map's excess at each drawn star on what that star would add were its
+     * light in the map too (1 if every drawn star were counted twice; the same test on a
+     * copy of the map with the 887 stars brighter than V = 4.5 added gives 0.958). What is
+     * left is the faint stars' own clustering about the bright ones. Measured 0.0019.
+     */
+    doubleCountSlope: 0.05,
+  },
+  zodiacal: {
+    /**
+     * One S10☉ in the renderer's luminance by way of the Sun's V magnitude (independent of
+     * the Sun's illuminance: both are relative to the Sun) against Leinert's SI value for it
+     * at 500 nm (1.28 × 10⁻⁸ W m⁻² sr⁻¹ µm⁻¹) through the renderer's sunlight (128 klx in a
+     * 5772 K black body) and 683 lm/W, relative (tests/accuracy/zodiacal.test.ts). The SI
+     * route reads the 500 nm value against the renderer's Sun at 500 nm, 1.82 W m⁻² nm⁻¹,
+     * where the measured Sun gives about 1.9 (the black body's shape, and 128 klx at the
+     * low end of the 127–134 klx in the literature), and Leinert's 1.28 is rounded from
+     * V☉ and the measured Sun: together they put the routes 6–9 % apart. A slip of units (a
+     * missing π, a square degree for a steradian) moves them a factor of three or more.
+     * Measured −7.7 % (the V route the fainter; the renderer uses it).
+     */
+    s10ViaSiRel: 0.1,
+    /**
+     * The drawn light's V brightness (luminance) against Leinert's Table 16 (S10☉ at
+     * 500 nm, as V mag/arcsec²) at the directions the literature quotes. The dust reddens
+     * sunlight (his eq. 22), which brightens it in V relative to 500 nm by a few hundredths
+     * of a magnitude; nothing else may move it. Measured −0.030 to −0.040 mag (the inner
+     * light, more reddened, the most).
+     */
+    vsTableMag: 0.1,
+  },
 } as const;
 
 export { ARCSEC_RAD, MAS_RAD };

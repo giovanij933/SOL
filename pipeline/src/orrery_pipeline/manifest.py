@@ -27,6 +27,12 @@ NASA_3D = "11ebb4ee043715aefbba6aeec8a61746fad67fa7"
 HYG = "c7f7f883fe678cc7680169a50ccd7dcc49b060ce"
 D3_CELESTIAL = "7e720a3de062059d4c5400a379146a601d9010e0"
 STELLARIUM = "8149c83cd436133d50b093721e875d8027da50ad"
+# Resolved 2026-12-14 with `git ls-remote` (the night sky's diffuse light, ADR-0009).
+EXOSIMS = "48bd89c52a62ba23eb0b6e4e04460bc0e7c3d88c"
+SKYSIM = "5d8bb8cebb7e104b78ca014224b835894eaa0999"
+TWILIGHT = "411c293f518f75b8f69c98d5401aa32c87aeb0f6"
+ATHYG = "650346e2bc57f664eb411bc5f44ffd94b8006af2"
+OPENNGC = "d839b002484f4de9b3c3ead060df2bf12bc1e072"
 
 
 @dataclass(frozen=True)
@@ -144,6 +150,48 @@ SOURCES: tuple[Source, ...] = (
         urls=(f"{GH}/astronexus/HYG-Database/{HYG}/hyg/CURRENT/hygdata_v41.csv",),
         license="CC BY-SA 4.0 (David Nash, astronexus.com)",
         description="HYG v4.1 star catalog (Hipparcos, Yale BSC, Gliese)",
+    ),
+    Source(
+        name="athyg/athyg_32_reduced_m11.csv.gz",
+        urls=(
+            f"{GH}/astronexus/ATHYG-Database/{ATHYG}/data/subsets/athyg_32_reduced_m11.csv.gz",
+        ),
+        license="CC BY-SA 4.0 (David Nash, astronexus.com)",
+        description="AT-HYG v3.2 to V (VT for Tycho-2) 11: Tycho-2, Hipparcos and Gliese with Gaia DR3",
+        size=70_833_346,
+    ),
+    Source(
+        name="openngc/NGC.csv",
+        urls=(f"{GH}/mattiaverga/OpenNGC/{OPENNGC}/database_files/NGC.csv",),
+        license="CC BY-SA 4.0 (Mattia Verga, OpenNGC); galaxy photometry from HyperLeda",
+        description="NGC/IC objects; the Small Magellanic Cloud (NGC 292): B, V, D25, PA",
+    ),
+    Source(
+        name="openngc/addendum.csv",
+        urls=(f"{GH}/mattiaverga/OpenNGC/{OPENNGC}/database_files/addendum.csv",),
+        license="CC BY-SA 4.0 (Mattia Verga, OpenNGC); galaxy photometry from HyperLeda",
+        description="Objects outside NGC/IC; the Large Magellanic Cloud (ESO 56-115): B, V, D25, PA",
+    ),
+    Source(
+        name="leinert1998/table17-exosims.txt",
+        urls=(f"{GH}/dsavransky/EXOSIMS/{EXOSIMS}/EXOSIMS/ZodiacalLight/Leinert98_table17.txt",),
+        license="BSD-3-Clause (EXOSIMS); the values are Leinert et al. (1998)'s Table 17",
+        description="Zodiacal light at 500 nm by helioecliptic longitude and latitude (W m-2 sr-1 um-1 / 1e-8)",
+    ),
+    Source(
+        name="leinert1998/zodiacal-skysim.py",
+        urls=(f"{GH}/dkirkby/skysim/{SKYSIM}/skysim/zodiacal.py",),
+        license="BSD-3-Clause (David Kirkby); the values are Leinert et al. (1998)'s Table 17",
+        description="A second transcription of the same table, read as text to cross-check the first",
+    ),
+    Source(
+        name="leinert1998/tables-twilight.json",
+        urls=(f"{GH}/Muno459/twilight/{TWILIGHT}/tools/leinert1998_tables.json",),
+        license=(
+            "No licence stated; the numbers are Leinert et al. (1998)'s published measurements "
+            "(Tables 16 and 35), transcribed by the repository's author"
+        ),
+        description="Leinert Table 35: Pioneer 10 background starlight at 440 nm in galactic cells",
     ),
     Source(
         name="d3-celestial/constellations.lines.json",

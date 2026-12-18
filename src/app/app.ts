@@ -302,6 +302,7 @@ export class OrreryApp {
       this.resize();
       void scene.loadStars(decimalYear(this.clock.instant.tt));
       void scene.loadSkyTables();
+      void scene.loadMilkyWay();
       this.lastTime = performance.now();
       this.dynres?.reset();
       engine.setAnimationLoop((t) => this.frame(t));

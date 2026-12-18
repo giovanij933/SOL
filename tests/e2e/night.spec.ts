@@ -9,9 +9,15 @@
  * test takes the moonlight the scene used this frame (render/moonlight.ts; its value is
  * checked against the Moon's phase law by src/sim/moonlight.test.ts) and traces each pixel's
  * ray through the twin. Stars, orbits and the interface are hidden.
+ *
+ * One test keeps the sky's diffuse light behind the air (render/diffuseSky.ts) and hides only
+ * the stars: there the twin adds the zodiacal light (core/optics/zodiacal.ts) and the Milky
+ * Way's (core/optics/milkyWay.ts) along each ray times the air's transmittance, as the air's
+ * multiply pass dims them.
  */
 
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { airglowAlong } from '../../src/core/optics/airglow';
 import {
@@ -23,6 +29,11 @@ import {
   withSkyTable,
 } from '../../src/core/optics/atmosphere';
 import { parseSkyTable } from '../../src/core/optics/skyTable';
+import { zodiacalGrid, zodiacalRgb } from '../../src/core/optics/zodiacal';
+import { ICRS_TO_GALACTIC } from '../../src/core/frames/galactic';
+import { apply } from '../../src/core/math/mat3';
+import { milkyWayRgb, parseMilkyWay } from '../../src/core/optics/milkyWay';
+import { ICRF_TO_RENDER } from '../../src/render/frame';
 import { airglowOf } from '../../src/sim/airglowSpec';
 import { atmosphereInputsOf } from '../../src/sim/atmosphereSpec';
 import { sunlightAt } from '../../src/sim/exposure';
@@ -41,6 +52,8 @@ const VIEW = { width: 960, height: 640 };
 const FULL_MOON = 't=2026-12-24T01:28:00Z';
 /** New Moon: no moonlight, only the airglow. */
 const NEW_MOON = 't=2026-12-09T00:52:00Z';
+/** New Moon near the March equinox: the Sun near the equator. */
+const SPRING_NEW_MOON = 't=2027-03-08T09:30:00Z';
 /** Rays must pass at least this high above the surface: clear of the deck (5 km) and the limb. */
 const CLEARANCE_KM = 8;
 /**
@@ -61,6 +74,11 @@ const PEAK = 0.8;
  */
 const EDGE_PX = 2;
 
+const milkyWay = parseMilkyWay(
+  new Uint8Array(
+    gunzipSync(readFileSync(new URL('../../public/data/milky-way.bin', import.meta.url))),
+  ),
+);
 const tableBytes = readFileSync(new URL('../../public/data/sky-earth.bin', import.meta.url));
 const skyTable = parseSkyTable(
   tableBytes.buffer.slice(tableBytes.byteOffset, tableBytes.byteOffset + tableBytes.length),
@@ -99,8 +117,23 @@ interface Sample {
  * The twin's light for every `step`th pixel of sky whose ray stays clear of the ground and the
  * clouds, and of the shells' edges (and, with the Moon, more than 3° from its disk).
  */
-function twinSky(p: Probe, step: number): Sample[] {
+function twinSky(p: Probe, step: number, zodiacal = false): Sample[] {
   const single = makeAtmosphere(atmosphereInputsOf(p.atmosphere));
+  // Body frame → render frame (ecliptic axes), where the zodiacal light is looked up. The
+  // layer takes the Sun from the camera, the probe from Earth's centre: 4 × 10⁻⁵ rad apart
+  // from 20 km up, far below what moves a level.
+  const R = p.icrfToBody;
+  const toIcrf = (v: V3): V3 =>
+    [0, 1, 2].map((k) => R[k]! * v[0] + R[3 + k]! * v[1] + R[6 + k]! * v[2]) as V3;
+  const toRender = (v: V3): V3 => {
+    const icrf = toIcrf(v);
+    const m = ICRF_TO_RENDER;
+    return [0, 1, 2].map(
+      (r) => m[3 * r]! * icrf[0] + m[3 * r + 1]! * icrf[1] + m[3 * r + 2]! * icrf[2],
+    ) as V3;
+  };
+  const grid = zodiacal ? zodiacalGrid() : null;
+  const sunRender = toRender(p.sunDir);
   const atm = withSkyTable(single, skyTable);
   const layers = airglowOf(p.atmosphere);
   const light = sunlightAt(p.sunDistKm);
@@ -161,15 +194,38 @@ function twinSky(p: Probe, step: number): Sample[] {
         T = [...r.transmittance];
       }
       const g = airglowAlong(layers, p.radii, p.o, d, T, false);
-      out.push({ x, y, want: [L[0] + g[0], L[1] + g[1], L[2] + g[2]] });
+      const z: number[] = grid ? [...zodiacalRgb(grid, toRender(d), sunRender)] : [0, 0, 0];
+      if (grid) {
+        const m = milkyWayRgb(milkyWay, apply(ICRS_TO_GALACTIC, toIcrf(d)));
+        for (let k = 0; k < 3; k++) z[k] = z[k]! + m[k]!;
+      }
+      out.push({
+        x,
+        y,
+        want: [L[0] + g[0] + T[0] * z[0]!, L[1] + g[1] + T[1] * z[1]!, L[2] + g[2] + T[2] * z[2]!],
+      });
     }
   }
   return out;
 }
 
 /** Hold the exposure so the brightest samples read `PEAK`; compare the frame with the twin. */
-async function compareNight(page: Page) {
-  await clearScreen(page, { orbits: false, stars: false });
+async function compareNight(page: Page, zodiacal = false) {
+  if (zodiacal) {
+    // The stars alone are hidden: the diffuse light behind them stays (it follows the
+    // stars' setting). So are the planets' points, and the Sun's glare, below the horizon
+    // here, is off.
+    await clearScreen(page, { orbits: false, diffuse: true });
+    await page.evaluate(() => {
+      const s = window.__orrery!.scene!;
+      s.stars.enabled = false;
+      s.points.batch.mesh.visible = false;
+      s.glare.enabled = false;
+    });
+    await page.waitForFunction(() => window.__orrery!.scene!.diffuse.hasMilkyWay, null, {
+      timeout: 60_000,
+    });
+  } else await clearScreen(page, { orbits: false, stars: false });
   await hideInterface(page);
   await waitFrames(page, 3);
   const first = await probe(page);
@@ -177,7 +233,7 @@ async function compareNight(page: Page) {
   expect(first.table, 'the page has loaded the sky table').toBe(true);
   // The exposure, from a coarse pass of the twin: the 99th percentile of the brightest
   // channel among lit samples (black space aside), so that a few pixels may clip, in both.
-  const peaks = twinSky(first, 8)
+  const peaks = twinSky(first, 8, zodiacal)
     .map((s) => Math.max(...s.want))
     .filter((v) => v > 0)
     .sort((a, b) => a - b);
@@ -195,7 +251,7 @@ async function compareNight(page: Page) {
   expect(p.forward).toEqual(before.forward);
   expect(p.moon).toEqual(before.moon);
   expect(p.exposure).toBe(exposure);
-  const samples = twinSky(p, 2);
+  const samples = twinSky(p, 2, zodiacal);
   await test.info().attach('night', { body: png, contentType: 'image/png' });
   const img = await decode(page, png, { x: 0, y: 0, w: VIEW.width, h: VIEW.height });
   let worst = { err: 0, x: 0, y: 0, got: [0, 0, 0], want: [0, 0, 0] };
@@ -235,6 +291,34 @@ test('the moonlit sky matches the scattering model, from inside the atmosphere',
   expect(dot(s.probe.sunDir, s.probe.o) / Math.hypot(...s.probe.o)).toBeLessThan(-0.5);
   expect(s.bright, 'enough moonlit sky is in view to test').toBeGreaterThan(5000);
   expect(s.worst.err, JSON.stringify(s.worst)).toBeLessThanOrEqual(TOLERANCE);
+  expectNoProblems(app);
+});
+
+test('the zodiacal light and the Milky Way show through the air, dimmed by it', async ({
+  page,
+}) => {
+  const app = await openApp(page, `?gl=1&${SPRING_NEW_MOON}&focus=earth&mode=lock&scale=true`);
+  // 20 km up, 115° from the point under the Sun, over the pole (69° north, in March),
+  // looking 5° above the horizontal towards where the Sun is, 25° below the horizon: the
+  // zodiacal light from 30° to some 90° from the Sun, as bright as the airglow behind it
+  // and brighter, seen through the air near the horizon, where the air dims it most.
+  const sun = await subPoint(page, 'sun');
+  await placeCamera(page, { lon: sun.lon + 180, lat: 65 - sun.lat }, 20, 95);
+  const s = await compareNight(page, true);
+  expect(s.worst.err, JSON.stringify(s.worst)).toBeLessThanOrEqual(TOLERANCE);
+  // The diffuse light (mostly the zodiacal light here) is a large share of the light
+  // compared, not a trace beneath it.
+  const all = twinSky(s.probe, 8, true);
+  const air = twinSky(s.probe, 8, false);
+  const share = all.filter((a, i) => {
+    const b = air[i]!;
+    return a.want[1] > 1.5 * b.want[1];
+  }).length;
+  test.info().annotations.push({
+    type: 'diffuse share',
+    description: `${share} of ${all.length} coarse samples are a third or more diffuse light`,
+  });
+  expect(share / all.length).toBeGreaterThan(0.3);
   expectNoProblems(app);
 });
 

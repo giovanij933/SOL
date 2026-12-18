@@ -45,6 +45,8 @@ export interface Probe {
   /** The simulated instant (Unix ms) and the frame count when probed. */
   unixMs: number;
   frames: number;
+  /** ICRF → Earth's body frame (row-major): the rows are the body's axes. */
+  icrfToBody: number[];
 }
 
 export async function probe(page: Page): Promise<Probe> {
@@ -87,6 +89,7 @@ export async function probe(page: Page): Promise<Probe> {
       exposure: a.engine!.hdr.state.exposure,
       unixMs: a.clock.instant.toUnixMs(),
       frames: a.frames,
+      icrfToBody: [...R],
     };
   });
 }

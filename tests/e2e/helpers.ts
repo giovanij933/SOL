@@ -130,6 +130,10 @@ export interface DebugApp {
     };
     textures: { loadedWidth(key: string): number };
     glare: { enabled: boolean; state: GlareState };
+    /** The stars (render/stars.ts): `enabled` false hides them alone. */
+    stars: { enabled: boolean };
+    /** The sky's diffuse light behind the stars (render/diffuseSky.ts). */
+    diffuse: { enabled: boolean; hasMilkyWay: boolean; mesh: { visible: boolean } };
     /** The minor-planet belts (render/belts.ts). */
     belts: { count: number; group: { visible: boolean } };
     /** Bodies' disks (render/bodies.ts) and atmospheres (render/atmosphere.ts). */
@@ -297,11 +301,14 @@ export async function clearScreen(
     belts?: boolean;
     constellations?: boolean;
     grid?: boolean;
+    /** The sky's diffuse light (render/diffuseSky.ts): off unless a test is about it. */
+    diffuse?: boolean;
   } = {},
 ): Promise<void> {
   await page.evaluate(
-    ({ labels, orbits, stars, belts, constellations, grid }) => {
+    ({ labels, orbits, stars, belts, constellations, grid, diffuse }) => {
       const a = window.__orrery!;
+      a.scene!.diffuse.enabled = diffuse;
       const s = a.store.getState();
       a.store.setState({
         panels: { info: false, search: false, help: false, place: false, views: false },
@@ -323,6 +330,7 @@ export async function clearScreen(
       belts: opts.belts ?? false,
       constellations: opts.constellations ?? false,
       grid: opts.grid ?? false,
+      diffuse: opts.diffuse ?? false,
     },
   );
 }

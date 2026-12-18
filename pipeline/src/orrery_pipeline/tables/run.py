@@ -3,6 +3,8 @@
 * IAU 2000B nutation series  ← ERFA ``nut00b.c`` (BSD-3, derived from IAU SOFA)
 * TAI−UTC table              ← IERS ``Leap_Second.dat`` + ERFA ``dat.c`` (1960–1971 drift terms)
 * ΔT = TT − UT1 table        ← IERS EOP C04 (1962→) + IERS Bulletin A (recent + predictions)
+* Zodiacal light table       ← Leinert et al. 1998, Table 17 (tables/leinert.py)
+* ICRS → galactic rotation   ← ERFA ``icrs2g`` (tables/galactic.py)
 """
 
 from __future__ import annotations
@@ -204,7 +206,7 @@ def gen_delta_t(step_days: int = 10) -> None:
 
 def main(only: list[str] | None = None, force: bool = False) -> int:
     del force
-    from . import moon_theories, small_bodies
+    from . import galactic, leinert, moon_theories, small_bodies
 
     steps = {
         "nutation": gen_nutation,
@@ -212,6 +214,8 @@ def main(only: list[str] | None = None, force: bool = False) -> int:
         "deltat": gen_delta_t,
         "moons": moon_theories.main,
         "elements": small_bodies.main,
+        "leinert": leinert.main,
+        "galactic": galactic.main,
     }
     for name, fn in steps.items():
         if only and name not in only:

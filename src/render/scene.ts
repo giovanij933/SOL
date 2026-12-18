@@ -40,6 +40,8 @@ import { SkyLineLayer } from './skyLines';
 import { SkyOptics } from './skyOptics';
 import { SkyTextLayer, type SkyTextProjector } from './skyText';
 import { decodeStars, StarLayer, type StarRecord } from './stars';
+import { DiffuseSkyLayer } from './diffuseSky';
+import { isGzip, parseMilkyWay } from '@/core/optics/milkyWay';
 import { GlareLayer } from './glare';
 import { MAX_DISKS, type MeterDisk } from './postprocess';
 import { TextureStore } from './textures';
@@ -109,6 +111,8 @@ export class SceneRenderer {
   /** Comets' comae and tails: physical light. */
   readonly comets: CometLayer;
   readonly stars: StarLayer;
+  /** The night sky's diffuse light behind the stars: the zodiacal light. */
+  readonly diffuse: DiffuseSkyLayer;
   readonly labels: LabelLayer;
   readonly glare: GlareLayer;
   /** Which bodies' shadows fall on which, this frame (sim/shadows.ts). */
@@ -165,6 +169,7 @@ export class SceneRenderer {
     this.belts = new BeltLayer(depth);
     this.comets = new CometLayer(d.world, d.scale, depth);
     this.stars = new StarLayer(45_000, depth, this.optics);
+    this.diffuse = new DiffuseSkyLayer(this.optics);
     this.labels = new LabelLayer(d.labelContainer, d.world, d.scale, d.onPick);
     this.glare = new GlareLayer(d.world, d.scale, this.airs);
     this.figures = new SkyLineLayer({
@@ -193,6 +198,7 @@ export class SceneRenderer {
     );
     const scene = d.engine.scene;
     scene.add(
+      this.diffuse.mesh,
       this.stars.batch.mesh,
       this.bodies.group,
       this.atmospheres.group,
@@ -226,6 +232,21 @@ export class SceneRenderer {
       } catch {
         // Offline before the first cache fill: the sky stays empty, nothing else breaks.
       }
+    }
+  }
+
+  /**
+   * The Milky Way's diffuse light (orrery_pipeline/data/milkyway.py): until it arrives, and
+   * if it fails to, the sky between the drawn stars holds only the zodiacal light.
+   */
+  async loadMilkyWay(): Promise<void> {
+    try {
+      const res = await fetch(`${this.d.baseUrl}data/milky-way.bin`);
+      if (!res.ok) return;
+      this.diffuse.setMilkyWay(parseMilkyWay(await gunzipIfNeeded(await res.arrayBuffer())));
+    } catch (e) {
+      // Offline before the first cache fill, or a file this build cannot read.
+      console.warn('Milky Way map not loaded', e);
     }
   }
 
@@ -343,7 +364,13 @@ export class SceneRenderer {
     }
     this.belts.update(pose, instant.tt, sun?.available ? position(sun.state) : null, showBelts);
     this.comets.update(pose, instant.tt, this.cssWidth, this.cssHeight);
-    this.stars.batch.mesh.visible = settings.showStars;
+    this.stars.batch.mesh.visible = settings.showStars && this.stars.enabled;
+    this.diffuse.update(
+      pose.position,
+      sun?.available ? position(sun.state) : null,
+      exposure,
+      settings.showStars,
+    );
     this.labels.project(pose, this.points.diskPx);
     this.labels.update(
       focusId,
@@ -561,6 +588,7 @@ export class SceneRenderer {
    */
   dispose(): void {
     this.d.engine.scene.remove(
+      this.diffuse.mesh,
       this.stars.batch.mesh,
       this.bodies.group,
       this.atmospheres.group,
@@ -578,4 +606,15 @@ export class SceneRenderer {
 
 function position(state: Float64Array): Vec3 {
   return [state[0]!, state[1]!, state[2]!];
+}
+
+/**
+ * The bytes of a file stored gzip-compressed: as fetched if the server already undid the
+ * compression (one that sends it with Content-Encoding: gzip), else decompressed here.
+ */
+async function gunzipIfNeeded(buf: ArrayBuffer): Promise<Uint8Array> {
+  const bytes = new Uint8Array(buf);
+  if (!isGzip(bytes)) return bytes;
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }

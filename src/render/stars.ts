@@ -86,6 +86,11 @@ export function bvToRgb(bv: number): [number, number, number] {
  */
 export class StarLayer {
   readonly batch: SpriteBatch;
+  /**
+   * Draw them, as the settings allow. Tests turn the stars off alone to measure the diffuse
+   * light behind them (render/diffuseSky.ts), which the stars' setting also hides.
+   */
+  enabled = true;
   private filled = 0;
 
   /** `optics`: in the sky view, each star is drawn where it appears (render/skyOptics.ts). */

@@ -15,7 +15,7 @@
  */
 
 import type { MutableVec3, Vec3 } from '@/core/math/vec3';
-import { SOLAR_ILLUMINANCE_LUX } from '@/core/units/constants';
+import { SOLAR_ILLUMINANCE_LUX, SUN_APPARENT_MAG_V } from '@/core/units/constants';
 
 /** Rec. 709 / sRGB luminance weights of linear R, G, B. */
 export const LUMA: Vec3 = [0.2126, 0.7152, 0.0722];
@@ -132,6 +132,49 @@ export const SUNLIGHT_SRGB: Vec3 = (() => {
   const y = LUMA[0] * rgb[0] + LUMA[1] * rgb[1] + LUMA[2] * rgb[2];
   return [rgb[0] / y, rgb[1] / y, rgb[2] / y];
 })();
+
+/** One square degree (sr). */
+export const SQUARE_DEGREE_SR = (Math.PI / 180) ** 2;
+
+/**
+ * Relative luminance of 1 S10☉, the unit of the diffuse night sky's literature (Leinert et
+ * al. 1998): one solar-type star of V = 10 per square degree. A star of magnitude m lights a
+ * surface facing it with E☉·10^(−0.4·(m − m☉)); spread over Ω its luminance is that over Ω,
+ * and the renderer's unit is E☉/π. About 2.0 × 10⁻¹¹ (27.78 V mag/arcsec²).
+ */
+export const S10_LUMINANCE =
+  (Math.PI * Math.pow(10, -0.4 * (10 - SUN_APPARENT_MAG_V))) / SQUARE_DEGREE_SR;
+
+/**
+ * The renderer's RGB of sunlight whose spectrum is reshaped by f(λ), at the brightness of
+ * 1 S10☉ where f = 1: S10_LUMINANCE times the reshaped light's luminance over sunlight's, in
+ * its colour. Reflected or scattered sunlight is given so (the zodiacal light, Leinert et
+ * al. 1998, normalised at 500 nm), and starlight as a black body (`blackBody`).
+ */
+export function reshapedSunlightRgb(f: (nm: number) => number): Vec3 {
+  const xyz: MutableVec3 = [0, 0, 0];
+  let ySun = 0;
+  for (let nm = 360; nm <= 830; nm++) {
+    const c = cieCmf(nm);
+    const b = planck(nm, SUN_TEFF_K);
+    const w = b * f(nm);
+    for (let k = 0; k < 3; k++) xyz[k]! += c[k]! * w;
+    ySun += c[1] * b;
+  }
+  // Unreshaped sunlight comes out white at unit relative luminance.
+  const s = 1 / (ySun * PER_CANDELA);
+  const rgb = renderRgb([xyz[0] * s, xyz[1] * s, xyz[2] * s]);
+  return [rgb[0] * S10_LUMINANCE, rgb[1] * S10_LUMINANCE, rgb[2] * S10_LUMINANCE];
+}
+
+/**
+ * The reshaping f(λ) that turns sunlight into a black body of `kelvin`, equal to it at
+ * `refNm`: a star's light, referred to the band at `refNm` (S10☉ at 440 nm, say).
+ */
+export function blackBody(kelvin: number, refNm: number): (nm: number) => number {
+  const k = planck(refNm, SUN_TEFF_K) / planck(refNm, kelvin);
+  return (nm) => (k * planck(nm, kelvin)) / planck(nm, SUN_TEFF_K);
+}
 
 /**
  * The renderer's RGB (relative luminance per channel, white-balanced for sunlight) of a
