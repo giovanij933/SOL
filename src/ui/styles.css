@@ -1762,7 +1762,7 @@ a.cite:hover {
 .chart-table th,
 .chart-table td {
   text-align: left;
-  padding: 3px 4px;
+  padding: 3px 2px;
   border-bottom: 1px solid var(--line);
   font-weight: 400;
 }
@@ -1779,9 +1779,18 @@ a.cite:hover {
   white-space: nowrap;
 }
 
+.chart-table .chart-sign {
+  white-space: nowrap;
+}
+
+.chart-table .chart-house {
+  text-align: right;
+  padding-right: 8px;
+}
+
 .chart-glyph {
   display: inline-block;
-  width: 1.1em;
+  width: 1em;
   color: var(--ink-2);
 }
 

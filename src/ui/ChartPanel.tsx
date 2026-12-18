@@ -149,17 +149,17 @@ export function ChartPanel() {
                     {'\uFE0E'}
                   </span>{' '}
                   {p.name}
-                </th>
-                <td className="mono">
-                  {formatSignPosition(p.lon)}
                   {p.retrograde && p.id !== 'node' && (
                     <abbr title="Retrograde: moving backwards through the zodiac, seen from Earth">
                       {' '}
                       ℞
                     </abbr>
                   )}
+                </th>
+                <td className="chart-sign">
+                  <SignPosition lon={p.lon} />
                 </td>
-                <td className="mono">{p.house ?? '–'}</td>
+                <td className="mono chart-house">{p.house ?? '–'}</td>
                 <td>{sky[p.id] ?? '–'}</td>
               </tr>
             ))}
@@ -235,5 +235,17 @@ export function ChartPanel() {
         here describes or predicts anyone’s life.
       </p>
     </div>
+  );
+}
+
+/** "19°44′ Sagittarius": the degrees in figures that line up, the sign in text. */
+function SignPosition({ lon }: { lon: number }) {
+  const text = formatSignPosition(lon);
+  const cut = text.indexOf(' ');
+  return (
+    <>
+      <span className="mono">{text.slice(0, cut)}</span>
+      {text.slice(cut)}
+    </>
   );
 }
