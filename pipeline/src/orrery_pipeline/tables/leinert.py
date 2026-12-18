@@ -111,7 +111,9 @@ def zodiacal_table() -> F:
         raise ValueError("Table 16 and Table 17 disagree on the blank cells")
     ratio = t17[:, :-1][ok] / (t16[ok] * TABLE17_PER_S10)
     if np.max(np.abs(ratio - 1)) > 0.02:
-        raise ValueError(f"Table 16 × 1.28 is not Table 17: worst ratio {ratio.min()}–{ratio.max()}")
+        raise ValueError(
+            f"Table 16 × 1.28 is not Table 17: worst ratio {ratio.min()}–{ratio.max()}"
+        )
     if not np.all(t17[:, -1] == 77):
         raise ValueError("the pole column is not the caption's 77")
     return t17
@@ -178,7 +180,6 @@ def gen_fixture() -> None:
             "starlight": starlight_table(),
         },
     )
-
 
 
 def main() -> None:

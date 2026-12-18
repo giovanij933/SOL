@@ -153,9 +153,7 @@ SOURCES: tuple[Source, ...] = (
     ),
     Source(
         name="athyg/athyg_32_reduced_m11.csv.gz",
-        urls=(
-            f"{GH}/astronexus/ATHYG-Database/{ATHYG}/data/subsets/athyg_32_reduced_m11.csv.gz",
-        ),
+        urls=(f"{GH}/astronexus/ATHYG-Database/{ATHYG}/data/subsets/athyg_32_reduced_m11.csv.gz",),
         license="CC BY-SA 4.0 (David Nash, astronexus.com)",
         description="AT-HYG v3.2 to V (VT for Tycho-2) 11: Tycho-2, Hipparcos and Gliese with Gaia DR3",
         size=70_833_346,
