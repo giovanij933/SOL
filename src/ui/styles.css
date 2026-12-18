@@ -211,6 +211,7 @@ button {
 
 /* Text on the sky (render/skyText.ts): under the bodies' labels, never picked. */
 .sky-name,
+.zodiac-name,
 .compass-point {
   position: absolute;
   left: 0;
@@ -230,6 +231,16 @@ button {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: rgb(122 150 196);
+}
+
+.zodiac-name {
+  font: 500 11px/14px var(--sans);
+  letter-spacing: 0.06em;
+  color: rgb(196 156 222);
+}
+
+.zodiac-name.is-visible {
+  opacity: 0.85;
 }
 
 .compass-point {
@@ -1707,4 +1718,96 @@ a.cite:hover {
 .views-provisional {
   font-size: 11.5px;
   color: var(--warn);
+}
+
+/* ---------------------------------------------------------------- chart tab */
+
+.chart-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+
+.chart-houses {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.chart-houses select {
+  font: inherit;
+  color: var(--ink);
+  background: rgb(255 255 255 / 0.06);
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  padding: 3px 6px;
+}
+
+.chart-houses option {
+  background: #11161d;
+}
+
+.chart-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+
+.chart-table th,
+.chart-table td {
+  text-align: left;
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+}
+
+.chart-table thead th {
+  font-size: 10.5px;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.chart-table tbody th {
+  font-weight: 520;
+  white-space: nowrap;
+}
+
+.chart-glyph {
+  display: inline-block;
+  width: 1.1em;
+  color: var(--ink-2);
+}
+
+.chart-table abbr {
+  text-decoration: none;
+  color: var(--accent);
+}
+
+.chart-cusps {
+  grid-template-columns: 1fr 1fr;
+}
+
+.chart-cusps > div {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 8px;
+}
+
+.chart-aspects {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12.5px;
+}
+
+.chart-aspects li {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
 }

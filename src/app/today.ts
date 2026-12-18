@@ -26,7 +26,7 @@ const TAB_KEY = 'orrery.infoTab.v1';
 export function persistTab(store: AppStore): () => void {
   try {
     const tab = localStorage.getItem(TAB_KEY);
-    if (tab === 'body' || tab === 'today') store.setState({ infoTab: tab });
+    if (tab === 'body' || tab === 'today' || tab === 'chart') store.setState({ infoTab: tab });
   } catch {
     // Storage disabled: the first tab.
   }

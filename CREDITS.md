@@ -203,6 +203,9 @@ catalogue cites the numbers' sources per value (`src/catalog/data/sources.json`)
 | Zodiacal light: brightness by helioecliptic longitude and ecliptic latitude (Table 17), its reddening (eq. 22); the integrated starlight from Pioneer 10 (Table 35) | Ch. Leinert et al. (1998), The 1997 reference of diffuse night sky brightness, Astron. Astrophys. Suppl. 127:1                                           |
 | Tycho-2 to Johnson magnitudes                                                                                                                                       | ESA (1997), The Hipparcos and Tycho Catalogues, ESA SP-1200, Vol. 1, §1.3                                                                                |
 | A star's colour temperature from B − V                                                                                                                              | F. J. Ballesteros (2012), New insights into black bodies, EPL 97:34008                                                                                   |
+| The Lahiri ayanamsa's definition (23.245524743° on JD 2435553.5) and the Placidus method, followed (no code used)                                                   | Swiss Ephemeris documentation, Astrodienst AG (D. Koch & A. Treindl)                                                                                     |
+| General precession in longitude (the ayanamsa's rate)                                                                                                               | N. Capitaine, P. T. Wallace & J. Chapront (2003), Astron. Astrophys. 412:567                                                                             |
+| The Moon's mean node; the ascendant and midheaven                                                                                                                   | J. Meeus (1998), Astronomical Algorithms, 2nd ed. (Willmann-Bell), eq. 47.7 and ch. 13                                                                   |
 | Earth's brightness with its phase (earthshine)                                                                                                                      | A. Mallama & J. L. Hilton (2018), Computing apparent planetary magnitudes for The Astronomical Almanac, Astron. Comput. 25:10                            |
 | Nanolamberts to magnitudes per square arcsecond (the moonlit-sky check)                                                                                             | R. H. Garstang (1986), Model for artificial night-sky illumination, Publ. Astron. Soc. Pac. 98:364                                                       |
 | CIE 1931 colour-matching functions (analytic fit), for the airglow's colour                                                                                         | C. Wyman, P.-P. Sloan & P. Shirley (2013), Simple analytic approximations to the CIE XYZ color matching functions, J. Comput. Graph. Tech. 2(2):1        |
@@ -232,7 +235,9 @@ catalogue cites the numbers' sources per value (`src/catalog/data/sources.json`)
 - **JPL Horizons, USNO and NASA eclipse catalogue outputs**: reference fixtures for the
   accuracy tests. Public domain.
 - **ERFA** (BSD-3-Clause): the C library, run by the pipeline to produce reference values
-  for the time and frame tests.
+  for the time and frame tests, and the astrology charts' obliquity.
+- **Skyfield** (MIT): reduces DE440 to apparent places for the events and astrology
+  fixtures.
 - **Gajdosik's C sources** (MIT): compiled and run to produce reference outputs the ports are checked against (bit-close).
 - **DESI's specsim** (BSD-3-Clause, `specsim.atmosphere.krisciunas_schaefer`): its worked
   example of Krisciunas & Schaefer's moonlit sky, which the accuracy test's own

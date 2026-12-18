@@ -20,3 +20,4 @@ To change a decision, write a new ADR that supersedes the old one — never rewr
 | [0012](0012-belts.md)               | Minor-planet belts: real orbits moved on the GPU, a bounded float32 exception            | Accepted |
 | [0013](0013-comet-tails.md)         | Comets' comae and tails: dust moved by radiation pressure, light from the magnitude law  | Accepted |
 | [0014](0014-diffuse-night-light.md) | The night sky's diffuse light: Leinert's tables, a map calibrated to Pioneer, earthshine | Accepted |
+| [0015](0015-astrology.md)           | Astrology as coordinates: signs, charts and houses, checked, without interpretations     | Accepted |

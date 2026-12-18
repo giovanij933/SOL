@@ -10,6 +10,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { ClockSnapshot } from './clock';
 import { deviceTimeZone, guessPlace, type Place } from '@/core/place';
 import type { BodyId } from '@/ephemeris/types';
+import type { HouseSystem, Zodiac } from '@/core/astrology';
 
 /** How the camera moves in space, about the focused body. */
 export type SpaceMode = 'orbit' | 'track' | 'lock';
@@ -20,7 +21,7 @@ export type UnitSystem = 'metric' | 'imperial';
 /** Distance display: `auto` picks km near bodies and AU at interplanetary range. */
 export type DistanceUnit = 'auto' | 'km' | 'au';
 /** What the right-hand panel shows: the focused body, or the day at the observer's place. */
-export type InfoTab = 'body' | 'today';
+export type InfoTab = 'body' | 'today' | 'chart';
 
 export interface Settings {
   readonly unitSystem: UnitSystem;
@@ -34,6 +35,11 @@ export interface Settings {
   readonly showConstellations: boolean;
   /** The sky view: the alt-az grid. */
   readonly showGrid: boolean;
+  /** The sky view: the zodiac's band and signs (sim/zodiacBand.ts). */
+  readonly showZodiac: boolean;
+  /** The chart tab (ui/ChartPanel.tsx): its zodiac and house system. */
+  readonly chartZodiac: Zodiac;
+  readonly chartHouses: HouseSystem;
 }
 
 export interface RendererInfo {
@@ -85,6 +91,9 @@ export const DEFAULT_SETTINGS: Settings = {
   showBelts: true,
   showConstellations: true,
   showGrid: false,
+  showZodiac: false,
+  chartZodiac: 'tropical',
+  chartHouses: 'placidus',
 };
 
 export type AppStore = StoreApi<AppState>;

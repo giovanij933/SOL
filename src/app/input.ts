@@ -31,9 +31,10 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { keys: 'G · 4', action: 'Sky view: stand at your place and look at the sky' },
   { keys: 'S', action: 'True ↔ readable scale' },
   { keys: 'O · L · B', action: 'Orbits · labels · asteroid and Kuiper belts' },
-  { keys: 'C · Z', action: 'Sky view: constellations · alt-az grid' },
+  { keys: 'C · Z · Y', action: 'Sky view: constellations · alt-az grid · zodiac signs' },
   { keys: 'I', action: 'Info panel' },
   { keys: 'T', action: 'Today: Sun, Moon, planets and events at your place' },
+  { keys: 'A', action: 'Astrological chart for this moment and place' },
   { keys: 'P', action: 'Your place and time zone' },
   { keys: 'V', action: 'Views: share this view, saved views, moments' },
   { keys: 'Home · F', action: 'Re-frame the focused body' },
@@ -207,6 +208,10 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
         case 'Z':
           actions.updateSettings(store, { showGrid: !store.getState().settings.showGrid });
           return true;
+        case 'y':
+        case 'Y':
+          actions.updateSettings(store, { showZodiac: !store.getState().settings.showZodiac });
+          return true;
         case 'i':
         case 'I':
           actions.togglePanel(store, 'info');
@@ -216,6 +221,13 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
           const s = store.getState();
           if (s.panels.info && s.infoTab === 'today') actions.setPanel(store, 'info', false);
           else actions.showTab(store, 'today');
+          return true;
+        }
+        case 'a':
+        case 'A': {
+          const s = store.getState();
+          if (s.panels.info && s.infoTab === 'chart') actions.setPanel(store, 'info', false);
+          else actions.showTab(store, 'chart');
           return true;
         }
         case '?':

@@ -257,7 +257,7 @@ test('stands at the place, true to scale, looking at the Sun', async ({ page }) 
     await expect(r).toBeDisabled();
   // The toolbar offers the layers the sky view draws: no orbits or belts here.
   const layers = page.getByRole('group', { name: 'Layers' }).getByRole('button');
-  await expect(layers).toHaveText(['Labels', 'Constellations', 'Grid']);
+  await expect(layers).toHaveText(['Labels', 'Constellations', 'Grid', 'Zodiac']);
   // With no body chosen, the panel shows what is up today.
   await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
   expect(await labels(page)).toContain('Sun');
@@ -349,7 +349,7 @@ test('from space to the ground and back: the Sky button, G and 4', async ({ page
   // 4 goes down again; another camera mode leaves.
   await page.keyboard.press('4');
   await expect.poll(async () => (await where(page)).inSky).toBe(true);
-  await expect(layers).toHaveText(['Labels', 'Constellations', 'Grid']);
+  await expect(layers).toHaveText(['Labels', 'Constellations', 'Grid', 'Zodiac']);
   await modes.getByRole('radio', { name: 'Track' }).click();
   await expect.poll(async () => (await where(page)).mode).toBe('track');
   expect((await where(page)).inSky).toBe(false);
@@ -811,5 +811,101 @@ test('the figures meet the stars where they appear; the grid and compass points 
   await page.keyboard.press('z');
   await waitFrames(page, 2);
   expect(await layers()).toEqual([true, true, false]);
+  expectNoProblems(app);
+});
+
+test('the zodiac’s signs lie on the ecliptic of date; Y and the toolbar switch them', async ({
+  page,
+}) => {
+  // 11 December 2026, 19:00 UTC from Paris: the ecliptic arcs across the southern sky, from
+  // Pisces in the west to Gemini rising in the east. Each sign's name sits at its middle,
+  // 3° north of the ecliptic; each is checked against astronomy-engine's own rotation from
+  // the true ecliptic of date to J2000 (Rotation_ECT_EQJ), aberrated and refracted as a
+  // star there.
+  const ISO = '2026-12-11T19:00:00Z';
+  const app = await openApp(page, `?gl=1&mode=sky&t=${ISO}`);
+  await geometryOnly(page);
+  await clearScreen(page);
+  await hideInterface(page);
+  await page.addStyleTag({ content: '[data-chrome] { display: none !important }' });
+  const WIDE: Look = { azDeg: 180, altDeg: 25, fovDeg: 90 };
+  await page.evaluate(
+    ({ iso, look }) => {
+      const a = window.__orrery!;
+      a.clock.pause();
+      a.jumpTo(a.clock.instant.plusSeconds((Date.parse(iso) - a.clock.instant.toUnixMs()) / 1000));
+      a.store.setState({
+        settings: {
+          ...a.store.getState().settings,
+          showZodiac: true,
+          showConstellations: false,
+          showLabels: true,
+        },
+      });
+      a.sky.setLook(look);
+    },
+    { iso: ISO, look: WIDE },
+  );
+  await expect
+    .poll(() => page.evaluate(() => window.__orrery!.scene!.zodiacNames.placed.length))
+    .toBeGreaterThan(3);
+  const time = Astronomy.MakeTime(new Date(ISO));
+  const toJ2000 = Astronomy.Rotation_ECT_EQJ(time);
+  const SIGN_NAMES = [
+    'Aries',
+    'Taurus',
+    'Gemini',
+    'Cancer',
+    'Leo',
+    'Virgo',
+    'Libra',
+    'Scorpio',
+    'Sagittarius',
+    'Capricorn',
+    'Aquarius',
+    'Pisces',
+  ];
+  const placed = await page.evaluate(() => window.__orrery!.scene!.zodiacNames.placed);
+  const offs: string[] = [];
+  for (const { text, rect } of placed) {
+    const i = SIGN_NAMES.findIndex((n) => text.endsWith(n));
+    expect(i, text).toBeGreaterThanOrEqual(0);
+    const lon = (i * 30 + 15) * DEG;
+    const lat = 3 * DEG;
+    const v = Astronomy.RotateVector(
+      toJ2000,
+      new Astronomy.Vector(
+        Math.cos(lat) * Math.cos(lon),
+        Math.cos(lat) * Math.sin(lon),
+        Math.sin(lat),
+        time,
+      ),
+    );
+    const eq = Astronomy.EquatorFromVector(v);
+    const seen = starSeen(eq.ra, eq.dec, ISO);
+    expect(seen.altDeg, `${text} is up`).toBeGreaterThan(0);
+    const p = screenOf(seen.azDeg, seen.altDeg, WIDE);
+    const off = Math.hypot(p.x - (rect[0] + rect[2]) / 2, p.y - (rect[1] + rect[3]) / 2);
+    offs.push(`${SIGN_NAMES[i]} ${off.toFixed(2)} px`);
+    // At this field a pixel is 0.18°.
+    expect(off, text).toBeLessThan(0.5);
+  }
+  test.info().annotations.push({ type: 'measured', description: offs.join('; ') });
+
+  // Y and the toolbar's button switch the band and its names.
+  const shown = () =>
+    page.evaluate(() => {
+      const s = window.__orrery!.scene!;
+      return [s.zodiac.lines.visible, s.zodiacNames.placed.length > 0];
+    });
+  expect(await shown()).toEqual([true, true]);
+  await page.keyboard.press('y');
+  await waitFrames(page, 2);
+  expect(await shown()).toEqual([false, false]);
+  const button = page.getByRole('button', { name: 'Zodiac', exact: true, includeHidden: true });
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  await button.dispatchEvent('click');
+  await waitFrames(page, 2);
+  expect(await shown()).toEqual([true, true]);
   expectNoProblems(app);
 });

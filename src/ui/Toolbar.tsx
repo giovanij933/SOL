@@ -213,7 +213,8 @@ function LayersControl() {
   const sky = useAppState((s) => s.cameraMode === 'sky');
   const settings = useAppState((s) => s.settings);
   const toggle = (
-    key: 'showLabels' | 'showConstellations' | 'showGrid' | 'showOrbits' | 'showBelts',
+    key:
+      'showLabels' | 'showConstellations' | 'showGrid' | 'showZodiac' | 'showOrbits' | 'showBelts',
     label: string,
     title: string,
   ) => (
@@ -234,6 +235,7 @@ function LayersControl() {
         <>
           {toggle('showConstellations', 'Constellations', 'Constellations (C)')}
           {toggle('showGrid', 'Grid', 'Altitude and azimuth grid (Z)')}
+          {toggle('showZodiac', 'Zodiac', 'Zodiac signs along the ecliptic (Y)')}
         </>
       ) : (
         <>

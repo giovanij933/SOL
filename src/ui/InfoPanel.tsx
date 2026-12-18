@@ -16,6 +16,7 @@ import { useApp, useAppState, useTelemetryRescan } from './context';
 import { formatAngleDeg, formatDistance, group, sig } from './format';
 import { Icon } from './icons';
 import { actions, type InfoTab } from '@/sim/store';
+import { ChartPanel } from './ChartPanel';
 import { TodayPanel } from './TodayPanel';
 
 /** Newtonian constant of gravitation, km³ kg⁻¹ s⁻² (CODATA 2018). */
@@ -66,7 +67,9 @@ export function InfoPanel() {
             if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
             e.preventDefault();
             e.stopPropagation();
-            select(tab === 'body' ? 'today' : 'body', true);
+            const order: InfoTab[] = ['body', 'today', 'chart'];
+            const step = e.key === 'ArrowRight' ? 1 : order.length - 1;
+            select(order[(order.indexOf(tab) + step) % order.length]!, true);
           }}
         >
           <button
@@ -95,6 +98,19 @@ export function InfoPanel() {
           >
             Today
           </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-chart"
+            aria-selected={tab === 'chart'}
+            aria-controls="panel-chart"
+            tabIndex={tab === 'chart' ? 0 : -1}
+            className={tab === 'chart' ? 'is-on' : undefined}
+            onClick={() => select('chart')}
+            title="Astrological chart for this moment and place (A)"
+          >
+            Chart
+          </button>
         </div>
         <button
           type="button"
@@ -106,7 +122,7 @@ export function InfoPanel() {
           <span className="sr-only">Close panel</span>
         </button>
       </div>
-      {tab === 'body' ? <BodyInfo /> : <TodayPanel />}
+      {tab === 'body' ? <BodyInfo /> : tab === 'today' ? <TodayPanel /> : <ChartPanel />}
     </aside>
   );
 }

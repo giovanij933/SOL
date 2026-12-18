@@ -194,6 +194,13 @@ describe('the report', () => {
     expect(paris.moon.phase.name).toBe('Waxing crescent');
   });
 
+  it('names the constellation each body stands in: on 11 December, the Sun is in Ophiuchus', () => {
+    // The Sun crosses Ophiuchus from about 29 November to 17 December, in the sign of
+    // Sagittarius (core/astrology/zodiac.ts).
+    expect(paris.constellations.sun).toBe('Ophiuchus');
+    expect(Object.keys(paris.constellations)).toHaveLength(10);
+  });
+
   it('says why a planet cannot be seen', () => {
     const mercury = paris.planets.find((p) => p.body === 'mercury')!;
     expect(mercury.elongationDeg).toBeLessThan(GLARE_DEG);

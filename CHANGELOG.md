@@ -5,6 +5,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — astrology, as coordinates
+
+- **The zodiac in the sky view** (Y, or the toolbar's Zodiac): the ecliptic, the band 8°
+  either side of it and the twelve tropical signs' bounds and names, beside the
+  constellation figures. It shows how far the signs have slipped from the stars they are
+  named after (about 24°), and the Sun crossing Ophiuchus, which has no sign.
+- **The Chart tab** (A): an astrological chart for the moment and place on screen: each
+  body's sign and degree (retrograde marked), its house, and the constellation it actually
+  stands in; the ascendant and midheaven; Placidus, whole-sign or equal houses; aspects
+  with their orbs; tropical or sidereal (Lahiri) zodiac. Positions are apparent places
+  from DE440, within 0.35″ of an independent reduction; the angles and houses agree with
+  independent solvers to 0.0002″. A link opens it: `chart=sidereal,whole-sign`.
+- Presented as a convention, not a forecast: the app gives no interpretations (ADR-0015).
+
 ### Added — the night sky's missing light
 
 - **Zodiacal light**: sunlight scattered by the interplanetary dust, by angle from the Sun

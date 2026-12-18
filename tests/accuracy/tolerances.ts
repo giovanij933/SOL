@@ -512,6 +512,31 @@ export const TOL = {
      */
     vsTableMag: 0.1,
   },
+  astrology: {
+    /**
+     * A chart's apparent ecliptic longitude and latitude of date (sim/chart.ts, DE440 tier)
+     * against Skyfield's reduction of DE440, 10 bodies × 36 charts 1900–2100. The chart
+     * leaves out light deflection (1.75″ at the Sun's limb, a few tenths of an arcsecond
+     * near conjunction) and takes IAU 2000B nutation for 2000A (1 mas). Measured 0.35″
+     * (Neptune near conjunction), mean 0.017″. Charts quote whole arcminutes.
+     */
+    lonArcsec: 1,
+    /** GAST (IAU 2006/2000B) from the reference's ΔT against Skyfield's (2000A). Measured 0.0018″. */
+    gastArcsec: 0.01,
+    /**
+     * Ascendant, midheaven (closed formulas) and Placidus cusps (fixed-point iteration)
+     * against vector geometry and bisection from the same sidereal time and obliquity:
+     * two methods, one definition. Measured 0.00018″.
+     */
+    anglesArcsec: 0.01,
+    /**
+     * The ascendant on the app's own ΔT, against the reference's on Skyfield's: the two ΔT
+     * models part by up to 5.1 s (2097, both extrapolating), and the ascendant moves at
+     * about the sky's rate (15″ per second of time) or faster at high latitude. Measured
+     * 124″ (2097); the ascendant of a historical or future chart is no better than ΔT.
+     */
+    ascOwnDeltaTArcsec: 200,
+  },
 } as const;
 
 export { ARCSEC_RAD, MAS_RAD };

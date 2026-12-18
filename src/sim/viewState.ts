@@ -14,6 +14,8 @@
  *                            the observer's place (degrees, metres) and time zone
  *   show=grid · hide=orbits,belts
  *                            layers that differ from the defaults
+ *   chart=tropical|sidereal,placidus|whole-sign|equal
+ *                            the astrological chart's tab open, with its zodiac and houses
  *
  * Pure: no DOM, no app. A link's parameters are checked one by one; a bad one is dropped
  * with a note and the rest still apply. Nothing a link holds is shown as text: a place
@@ -25,6 +27,7 @@ import { Instant } from '@/core/time';
 import { HEIGHT_RANGE_M, isTimeZone } from '@/core/place';
 import { CLOCK_RANGE } from './clock';
 import { FOV_DEFAULT_DEG, FOV_MAX_DEG, FOV_MIN_DEG } from './sky';
+import { HOUSE_SYSTEMS, type HouseSystem, type Zodiac } from '@/core/astrology';
 import { DEFAULT_SETTINGS, type CameraMode, type ScaleMode, type Settings } from './store';
 
 /** The camera about the focused body, in the camera mode's frame. */
@@ -68,6 +71,7 @@ export const LAYERS = {
   belts: 'showBelts',
   constellations: 'showConstellations',
   grid: 'showGrid',
+  zodiac: 'showZodiac',
 } as const satisfies Record<string, keyof Settings>;
 export type LayerName = keyof typeof LAYERS;
 
@@ -85,7 +89,16 @@ export interface ViewState {
   readonly place?: ViewPlace;
   /** Layers shown or hidden, where they differ from the defaults. */
   readonly layers?: Partial<Record<LayerName, boolean>>;
+  /** The chart tab is open, with these options. */
+  readonly chart?: ChartView;
 }
+
+export interface ChartView {
+  readonly zodiac: Zodiac;
+  readonly houses: HouseSystem;
+}
+
+const ZODIACS: readonly Zodiac[] = ['tropical', 'sidereal'];
 
 /** The parameters this module reads and writes, in the order it writes them. */
 export const VIEW_KEYS = [
@@ -101,6 +114,7 @@ export const VIEW_KEYS = [
   'tz',
   'show',
   'hide',
+  'chart',
 ] as const;
 
 /** Fastest rate a link may set (simulated seconds per second): ten times the fastest preset. */
@@ -232,6 +246,18 @@ export function decodeView(params: URLSearchParams): DecodedView {
   }
   if (Object.keys(layers).length > 0) state.layers = layers;
 
+  const chart = get('chart');
+  if (chart !== null) {
+    const [z, h] = chart
+      .toLowerCase()
+      .split(',')
+      .map((x) => x.trim());
+    const zodiac = ZODIACS.find((x) => x === z);
+    const houses = HOUSE_SYSTEMS.find((x) => x.id === (h ?? 'placidus'))?.id;
+    if (zodiac && houses) state.chart = { zodiac, houses };
+    else problems.push(`chart=${chart}: use tropical|sidereal,placidus|whole-sign|equal`);
+  }
+
   return { state, problems };
 }
 
@@ -277,6 +303,7 @@ export function encodeView(state: ViewState): URLSearchParams {
     if (show.length) p.set('show', show.join(','));
     if (hide.length) p.set('hide', hide.join(','));
   }
+  if (state.chart) p.set('chart', `${state.chart.zodiac},${state.chart.houses}`);
   return p;
 }
 

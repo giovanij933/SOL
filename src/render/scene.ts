@@ -20,6 +20,10 @@ import { refract } from '@/core/frames/apparent';
 import type { Vec3 } from '@/core/math/vec3';
 import { altAzGrid, COMPASS_POINTS, enu } from '@/sim/altAzGrid';
 import { direction, figurePieces, parseConstellations } from '@/sim/constellations';
+import { zodiacBand, zodiacNames } from '@/sim/zodiacBand';
+import { eclipticOfDate } from '@/core/astrology';
+import { earthOrientation } from '@/core/frames/precessionNutation';
+import { apply, multiply, transpose, type Mat3 } from '@/core/math/mat3';
 import type { Instant } from '@/core/time';
 import { darkExposure, pointMagnitudeShift } from '@/sim/exposure';
 import { decodeBelt } from '@/core/belts';
@@ -127,6 +131,12 @@ export class SceneRenderer {
   /** The sky view's alt-az grid (sim/altAzGrid.ts) and the compass points on its horizon. */
   readonly grid: SkyLineLayer;
   readonly compass: SkyTextLayer;
+  /** The sky view's zodiac (sim/zodiacBand.ts): the band, the signs' bounds and names. */
+  readonly zodiac: SkyLineLayer;
+  readonly zodiacNames: SkyTextLayer;
+  /** True ecliptic of date → ICRF for the zodiac, and the TT (JD) it was computed for. */
+  private eclipticToIcrf: Mat3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  private zodiacJd = Number.NaN;
   readonly textures: TextureStore;
   private cssWidth = 1;
   private cssHeight = 1;
@@ -186,6 +196,16 @@ export class SceneRenderer {
     });
     const grid = altAzGrid();
     this.grid.setPieces(grid.pieces, grid.weights);
+    this.zodiac = new SkyLineLayer({
+      name: 'zodiac',
+      depth,
+      color: new Color(0.23, 0.13, 0.27),
+      optics: this.optics,
+    });
+    const band = zodiacBand();
+    this.zodiac.setPieces(band.pieces, band.weights);
+    this.zodiacNames = new SkyTextLayer(d.labelContainer, 'zodiac-name', 'centre');
+    this.zodiacNames.setItems(zodiacNames());
     this.figureNames = new SkyTextLayer(d.labelContainer, 'sky-name', 'centre');
     this.compass = new SkyTextLayer(d.labelContainer, 'compass-point', 'above');
     this.compass.setItems(
@@ -209,6 +229,7 @@ export class SceneRenderer {
       this.points.batch.mesh,
       this.figures.lines,
       this.grid.lines,
+      this.zodiac.lines,
     );
     d.engine.hdr.setOverlay(this.glare.node);
   }
@@ -377,7 +398,7 @@ export class SceneRenderer {
       settings.showLabels,
       sky ? { allow: this.skyLabels(pose, sky, focusId), groundId: sky.groundId } : null,
     );
-    this.updateSky(pose, settings, sky);
+    this.updateSky(pose, settings, sky, instant);
 
     // Camera: at the origin, oriented in the render frame; near plane follows the nearest
     // displayed surface so a camera 1 m above the ground still sees it.
@@ -434,12 +455,27 @@ export class SceneRenderer {
    * The sky view's figures, grid, names and compass points; hidden in space. Compass points
    * go first and keep their place; names then avoid them and the bodies' labels.
    */
-  private updateSky(pose: CameraPose, settings: Settings, sky: SkyContext | null): void {
+  private updateSky(
+    pose: CameraPose,
+    settings: Settings,
+    sky: SkyContext | null,
+    instant: Instant,
+  ): void {
     const figures = sky !== null && settings.showConstellations;
+    const zodiac = sky !== null && settings.showZodiac;
     this.figures.lines.visible = figures;
     this.grid.lines.visible = sky !== null && settings.showGrid;
+    this.zodiac.lines.visible = zodiac;
+    // The ecliptic of date moves 50″ a year: once a day is plenty.
+    const jd = instant.tt.jd1 + instant.tt.jd2;
+    if (zodiac && !(Math.abs(jd - this.zodiacJd) < 1)) {
+      this.zodiacJd = jd;
+      this.eclipticToIcrf = transpose(eclipticOfDate(earthOrientation(instant.tt)));
+      this.zodiac.setRotation(multiply(ICRF_TO_RENDER, this.eclipticToIcrf));
+    }
     if (!sky || !settings.showLabels) {
       this.compass.update(null);
+      this.zodiacNames.update(null);
       this.figureNames.update(null);
     }
     if (!sky) return;
@@ -467,9 +503,20 @@ export class SceneRenderer {
     };
     const [w, h] = [this.cssWidth, this.cssHeight];
     this.compass.update(horizon, this.labels.placed, w, h);
+    const toIcrf = this.eclipticToIcrf;
+    this.zodiacNames.update(
+      zodiac ? (d) => seen(apply(toIcrf, d)) : null,
+      [...this.labels.placed, ...this.compass.placed.map((p) => p.rect)],
+      w,
+      h,
+    );
     this.figureNames.update(
       figures ? seen : null,
-      [...this.labels.placed, ...this.compass.placed.map((p) => p.rect)],
+      [
+        ...this.labels.placed,
+        ...this.compass.placed.map((p) => p.rect),
+        ...this.zodiacNames.placed.map((p) => p.rect),
+      ],
       w,
       h,
     );

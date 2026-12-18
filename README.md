@@ -56,6 +56,11 @@ on the present moment and shows where everything is, to stated and tested tolera
   10's measurements cell by cell (within 0.11 %) without counting a drawn star twice; and
   earthshine on the Moon, as bright as Earth's phase makes it. The exposure decides what
   shows: the Milky Way from a dark site on a moonless night, not under a full Moon.
+- **Astrology, as coordinates:** a chart for any moment and place (A): each body's sign
+  and degree, tropical or sidereal (Lahiri), its house (Placidus, whole-sign or equal),
+  the ascendant, midheaven and aspects, beside the constellation it is really in. The
+  sky view draws the zodiac's band and signs along the ecliptic (Y). Positions, not
+  predictions: the app gives no readings.
 - **The Sun's glare**, the light a camera scatters around an overexposed Sun. It dims as
   a planet covers the Sun, by the part of the limb-darkened disk left in view, and dims
   and reddens through the air it crosses. Tests photograph it and compare it with the
@@ -146,6 +151,7 @@ These are the largest errors found; every bound and its justification is in
 | Almanac against USNO, DE440 and NASA             | rises and sets within 0.96 min of USNO's tables (5,909); Moon phases within 0.65 min and seasons within 1.04 min where ΔT is observed (up to 1.8 min by 2100, as USNO's forecast of ΔT and ours part); phases within 7.3 s of DE440; the type of all 452 solar eclipses of 1901–2100 as NASA catalogues them |
 | Comets' tails (the Finson–Probstein model)       | each dust packet within 7 mm of an independent integrator; the light drawn within 0.5 % of the model's. The model's brightness is an estimate, good to a factor of a few                                                                                                                                     |
 | The night sky's diffuse light                    | the Milky Way within 0.11 % of Pioneer 10's 870 cells (Leinert 1998, Table 35), the Large Magellanic Cloud's excepted (0.74); the zodiacal light and the Milky Way drawn within 0.6 of 255 levels of their float64 twins; earthshine within 0.6 levels of a twin of Mallama & Hilton's (2018) phase law      |
+| Astrological positions                           | within 0.35″ of Skyfield's apparent places from DE440; the ascendant, midheaven and Placidus cusps within 0.0002″ of an independent solver on ERFA's obliquity and nutation (up to 124″ apart where the ΔT forecasts differ, by 2100)                                                                        |
 
 Where DE440 holds the instant, its own Chebyshev records are evaluated in the browser:
 the app fetches the decade on screen (0.7 MB) and keeps the present one for offline use.

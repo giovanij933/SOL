@@ -25,13 +25,17 @@ test.describe('wide window', () => {
   // Wider than a phone (760 px), small enough for the software renderer to keep up.
   test.use({ viewport: { width: 800, height: 500 } });
 
-  test('axe finds nothing: the panels, Today and every dialog', async ({ page }) => {
+  test('axe finds nothing: the panels, Today, the chart and every dialog', async ({ page }) => {
     test.slow();
     const app = await openApp(page, `?gl=1&${T}`);
     const found = await axe(page, 'Earth, info');
     await page.keyboard.press('t');
     await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');
     found.push(...(await axe(page, 'Today')));
+    await page.keyboard.press('a');
+    await expect(page.getByRole('tab', { name: 'Chart' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('chart-sun')).toBeVisible();
+    found.push(...(await axe(page, 'Chart')));
     for (const [key, name] of [
       ['/', 'Search bodies'],
       ['?', 'Controls'],

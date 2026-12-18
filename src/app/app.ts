@@ -39,7 +39,13 @@ import {
   type ScaleMode,
   type SpaceMode,
 } from '@/sim/store';
-import { applyLayers, layersOf, type PlaceLabel, type ViewState } from '@/sim/viewState';
+import {
+  applyLayers,
+  layersOf,
+  type ChartView,
+  type PlaceLabel,
+  type ViewState,
+} from '@/sim/viewState';
 import { World } from '@/sim/world';
 import { DynamicResolution } from '@/render/dynamicResolution';
 import { Engine, type EngineOptions } from '@/render/engine';
@@ -183,6 +189,7 @@ export class OrreryApp {
     // The user's own place, then a link's over it for this view (never stored).
     persistPlace(this.store);
     persistTab(this.store);
+    if (initial.chart) this.showChart(initial.chart);
     if (initial.place) this.store.setState({ place: placeForView(initial.place) });
     this.scale = new ScaleModel(this.world);
     this.apparent = new ApparentPlaces(this.world, this.scale);
@@ -662,7 +669,19 @@ export class OrreryApp {
           }
         : {}),
       layers: layersOf(s.settings),
+      ...(s.panels.info && s.infoTab === 'chart'
+        ? { chart: { zodiac: s.settings.chartZodiac, houses: s.settings.chartHouses } }
+        : {}),
     };
+  }
+
+  /** Open the chart tab with a link's or a saved view's zodiac and houses. */
+  private showChart(c: ChartView): void {
+    this.store.setState((s) => ({
+      settings: { ...s.settings, chartZodiac: c.zodiac, chartHouses: c.houses },
+      infoTab: 'chart',
+      panels: { ...s.panels, info: true },
+    }));
   }
 
   /**
@@ -689,6 +708,7 @@ export class OrreryApp {
     else this.clock.play();
     this.world.update(this.clock.instant);
     this.store.setState((s) => ({ settings: applyLayers(s.settings, v.layers) }));
+    if (v.chart) this.showChart(v.chart);
     // A view without a place is seen from the user's own, as a link without one is.
     if (v.place) this.store.setState({ place: placeForView(v.place, placeLabel) });
     else if (this.store.getState().place.source === 'link')

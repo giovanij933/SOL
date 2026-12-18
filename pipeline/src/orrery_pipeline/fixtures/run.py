@@ -15,6 +15,7 @@ STEPS = {
     "moons": "orrery_pipeline.fixtures.moons_reference",
     "belts": "orrery_pipeline.fixtures.belts_reference",
     "sky": "orrery_pipeline.fixtures.sky_reference",
+    "astrology": "orrery_pipeline.fixtures.astrology_reference",
 }
 
 

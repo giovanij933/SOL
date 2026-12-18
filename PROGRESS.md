@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014)
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015)
 
 ### M1 exit criteria
 
@@ -23,10 +23,10 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-18)
 
-- Vitest: 672 tests in 64 files (unit + accuracy + optics twins).
+- Vitest: 694 tests in 67 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 91 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 101 tests (86 on WebGL 2, 15 on WebGPU); CI runs 54 of them
+- Playwright: 103 tests (88 on WebGL 2, 15 on WebGPU); CI runs 56 of them
   (`pnpm test:e2e:ci`, in two shards side by side: 12.7 and 22.5 minutes on GitHub's
   runners for the M4 commits). The whole suite ran on the M5 commit's build on 2026-12-13:
   93 of 94 passed in 31.6 minutes on 2 workers. The one failure compared where Saturn
@@ -985,6 +985,42 @@ build sandbox; the deviations from the final report's plan are below.
 - Found on the way (not fixed, pre-existing): a tiny, overexposed, fully lit Earth (seen
   from 1.5 × 10⁶ km above the subsolar point) draws a few black and white pixels;
   probably a non-finite value in the HDR chain (ROADMAP, Known issues).
+
+## Astrology, as coordinates — added 2026-12-18
+
+Asked for by the user, outside the five upgrades. ADR-0015: astrology is shown as a
+convention for naming places in the sky, beside the constellations the bodies are really
+in, with no interpretations or forecasts.
+
+- **Core** (`src/core/astrology/`, pure): the twelve signs, tropical (from the true
+  equinox of date) or sidereal (Lahiri, as Swiss Ephemeris defines it: 23°15′0.658″ on
+  1956 March 21 plus the IAU 2006 precession in longitude, applied to the mean equinox);
+  the ascendant and midheaven; Placidus, whole-sign and equal houses (Placidus has no
+  answer beyond about 66° of latitude, and the panel says so); aspects with the usual
+  orbs; the mean lunar node.
+- **The chart** (`sim/chart.ts`, `ui/ChartPanel.tsx`): the information panel's third tab
+  (A), for the view's moment and place: the Sun to Pluto and the node with sign, degree,
+  house, retrograde motion and the constellation each is in (from the events worker); the
+  ascendant, midheaven, twelve cusps and aspects. Positions are apparent (light time,
+  aberration, nutation) from the same ephemerides as the rest of the app. A link carries
+  it (`chart=sidereal,whole-sign`).
+- **The zodiac in the sky** (`sim/zodiacBand.ts`, Y or the toolbar's Zodiac): the band
+  8° either side of the ecliptic of date, its 30° divisions and the signs' names, beside
+  the constellation figures, so the gap between sign and constellation shows.
+- **Accuracy** (`tests/accuracy/astrology.test.ts`, fixture
+  `pipeline/.../fixtures/astrology_reference.py`, 36 charts at 12 places, 1900–2100):
+  longitudes within 0.35″ of Skyfield's apparent places from DE440, the sidereal time
+  within 0.002″ of Skyfield's, the angles and Placidus cusps within 0.0002″ of ERFA's
+  obliquity and nutation with independent solvers (vectors for the angles, bisection for
+  Placidus), all given the same ΔT. On the app's own ΔT the ascendant moves by up to 124″
+  (2097, where the two ΔT forecasts part by 5 s). Swiss Ephemeris (AGPL) was not used for
+  code or tests; the Lahiri value follows its documentation but is not compared with it.
+- **e2e** (`tests/e2e/chart.spec.ts`, on CI's list; a zodiac test in `sky.spec.ts`; the
+  chart in the axe test): seven bodies' signs within 1.4′ of astronomy-engine's apparent
+  ecliptic longitudes, the ascendant and midheaven from its sidereal time, the sidereal
+  shift, whole-sign cusps and the link; the band's names within 0.5 px of where the
+  ecliptic of date falls.
+- Bundle: main 478.7 KiB of 500 (4.3 KiB more).
 
 ## Environment notes
 

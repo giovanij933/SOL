@@ -181,6 +181,22 @@ describe('view state links', () => {
     });
   });
 
+  it('the chart: its tab open with a zodiac and a house system', () => {
+    const v = decodeView(q('show=zodiac&chart=sidereal,whole-sign'));
+    expect(v.problems).toEqual([]);
+    expect(v.state.chart).toEqual({ zodiac: 'sidereal', houses: 'whole-sign' });
+    expect(v.state.layers).toEqual({ zodiac: true });
+    expect(encodeView(v.state).toString()).toBe('show=zodiac&chart=sidereal%2Cwhole-sign');
+    // Houses default to Placidus; a bad value is dropped with a note.
+    expect(decodeView(q('chart=tropical')).state.chart).toEqual({
+      zodiac: 'tropical',
+      houses: 'placidus',
+    });
+    const bad = decodeView(q('chart=lunar,koch'));
+    expect(bad.state.chart).toBeUndefined();
+    expect(bad.problems).toHaveLength(1);
+  });
+
   it('keeps the parameters that are not the view’s', () => {
     const merged = mergeView(q('t=2024-04-08T18:42:00Z&focus=sun'), q('gl=1&focus=earth&debug=1'));
     expect(formatQuery(merged)).toBe('t=2024-04-08T18:42:00Z&focus=sun&gl=1&debug=1');

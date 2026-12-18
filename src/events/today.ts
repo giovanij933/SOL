@@ -223,6 +223,36 @@ export interface TodayReport {
    * next anywhere, then, if that one is not seen from the place, the next that is.
    */
   readonly eclipses: readonly SkyEvent[];
+  /**
+   * The IAU constellation each of the chart's bodies stands in at the simulated instant,
+   * seen from Earth's centre (Roman 1987 boundaries): what the sky shows, beside the sign
+   * astrology gives it (ui/ChartPanel.tsx).
+   */
+  readonly constellations: Readonly<Record<string, string>>;
+}
+
+/** The bodies whose constellation the report names, by catalogue id. */
+const CONSTELLATION_BODIES: readonly [string, Astronomy.Body][] = [
+  ['sun', Astronomy.Body.Sun],
+  ['moon', Astronomy.Body.Moon],
+  ['mercury', Astronomy.Body.Mercury],
+  ['venus', Astronomy.Body.Venus],
+  ['mars', Astronomy.Body.Mars],
+  ['jupiter', Astronomy.Body.Jupiter],
+  ['saturn', Astronomy.Body.Saturn],
+  ['uranus', Astronomy.Body.Uranus],
+  ['neptune', Astronomy.Body.Neptune],
+  ['pluto', Astronomy.Body.Pluto],
+];
+
+function constellations(atMs: number): Record<string, string> {
+  const t = toAstro(at(atMs));
+  const out: Record<string, string> = {};
+  for (const [id, body] of CONSTELLATION_BODIES) {
+    const eq = Astronomy.EquatorFromVector(Astronomy.GeoVector(body, t, true));
+    out[id] = Astronomy.Constellation(eq.ra, eq.dec).name;
+  }
+  return out;
 }
 
 const ms = (t: Instant) => t.toUnixMs();
@@ -693,5 +723,6 @@ export function todayReport(req: TodayRequest): TodayReport {
     planets: TODAY_PLANETS.map((p) => planetReport(p, observer, day, night, atMs)),
     events: skyEvents(observer, from, to),
     eclipses: nextEclipses(observer, from),
+    constellations: constellations(atMs),
   };
 }

@@ -156,6 +156,9 @@ export interface DebugApp {
     /** Their texts (render/skyText.ts): what was placed in the last frame, CSS px. */
     figureNames: { placed: DebugSkyText[] };
     compass: { placed: DebugSkyText[] };
+    /** The zodiac's band and its signs' names (sim/zodiacBand.ts). */
+    zodiac: { lines: { visible: boolean } };
+    zodiacNames: { placed: DebugSkyText[] };
     /** Eclipse shadows (sim/shadows.ts), recomputed every frame. */
     shadows: {
       /** Switched off, no body shadows another. */
