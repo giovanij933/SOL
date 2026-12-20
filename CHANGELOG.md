@@ -5,6 +5,22 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — birth chart readings
+
+- **A reading for a birth** (Chart tab → Birth chart reading…): enter the date, the time
+  (or "time unknown") and the city of birth, and read the astrological tradition's
+  interpretation of that chart: the Sun, Moon and rising sign, the chart's ruler, the
+  balance of elements and modalities, each planet by sign and house, the outer planets as a
+  generation, the Midheaven and the North Node, and the tightest aspects. Assembled from
+  about 470 short texts written for the app; labelled as a cultural tradition, not a
+  science, and making no forecasts (ADR-0016).
+- The birth time is read in the birthplace's own time zone, as its clocks then ran: a
+  time the clocks skipped is refused, one they repeated can be either, and a UTC offset can
+  be given instead. Without a time, the reading leaves out the rising sign and houses and
+  says if the Moon changed sign that day.
+- Birth details are never stored or put in the address bar. "Show this sky" takes the app
+  to that moment and place.
+
 ### Added — astrology, as coordinates
 
 - **The zodiac in the sky view** (Y, or the toolbar's Zodiac): the ecliptic, the band 8°

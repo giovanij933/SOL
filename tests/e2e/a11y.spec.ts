@@ -25,7 +25,9 @@ test.describe('wide window', () => {
   // Wider than a phone (760 px), small enough for the software renderer to keep up.
   test.use({ viewport: { width: 800, height: 500 } });
 
-  test('axe finds nothing: the panels, Today, the chart and every dialog', async ({ page }) => {
+  test('axe finds nothing: the panels, Today, the chart, the reading and every dialog', async ({
+    page,
+  }) => {
     test.slow();
     const app = await openApp(page, `?gl=1&${T}`);
     const found = await axe(page, 'Earth, info');
@@ -36,6 +38,16 @@ test.describe('wide window', () => {
     await expect(page.getByRole('tab', { name: 'Chart' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('chart-sun')).toBeVisible();
     found.push(...(await axe(page, 'Chart')));
+    // The birth chart reading, with a reading shown.
+    await page.getByRole('button', { name: 'Birth chart reading…' }).click();
+    const reading = page.getByRole('dialog', { name: 'Birth chart reading' });
+    await reading.getByLabel('Date of birth').fill('1990-07-14');
+    await reading.getByLabel('Time of birth').fill('15:30');
+    await reading.getByRole('button', { name: 'Read the chart' }).click();
+    await expect(reading.getByTestId('reading-summary')).toBeVisible();
+    found.push(...(await axe(page, 'dialog Birth chart reading')));
+    await page.keyboard.press('Escape');
+    await expect(reading).toBeHidden();
     for (const [key, name] of [
       ['/', 'Search bodies'],
       ['?', 'Controls'],

@@ -71,6 +71,8 @@ export interface AppState {
     readonly place: boolean;
     /** Share this view, saved views and curated moments. */
     readonly views: boolean;
+    /** A natal reading for birth details (ui/ReadingPanel.tsx). */
+    readonly reading: boolean;
   };
   readonly infoTab: InfoTab;
   readonly renderer: RendererInfo | null;
@@ -106,7 +108,7 @@ export function createAppStore(initial: Partial<AppState> = {}): AppStore {
     clock: { rate: 1, paused: false, live: true },
     settings: DEFAULT_SETTINGS,
     place: guessPlace(deviceTimeZone()),
-    panels: { info: true, search: false, help: false, place: false, views: false },
+    panels: { info: true, search: false, help: false, place: false, views: false, reading: false },
     infoTab: 'body',
     pwa: { offlineReady: false, updateReady: false },
     renderer: null,

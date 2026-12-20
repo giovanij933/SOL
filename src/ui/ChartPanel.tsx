@@ -91,6 +91,13 @@ export function ChartPanel() {
           {longDate(chart.atMs, tz)} · {hm(chart.atMs, tz)}
         </h2>
         <p className="today-zone">Astrological positions: a convention, not a forecast</p>
+        <button
+          type="button"
+          className="reading-link"
+          onClick={() => actions.setPanel(app.store, 'reading', true)}
+        >
+          Birth chart reading…
+        </button>
       </header>
 
       <div className="chart-options">

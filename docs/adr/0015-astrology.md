@@ -1,6 +1,6 @@
 # ADR-0015: Astrology as coordinates: signs, charts and houses, checked like the rest, without interpretations
 
-- Status: Accepted · Date: 2026-12-18
+- Status: Accepted · Date: 2026-12-18 · Its "no interpretations" superseded by ADR-0016 (2026-12-20)
 
 ## Context
 

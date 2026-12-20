@@ -174,3 +174,33 @@ export function formatUtcOffset(seconds: number): string {
   const m = total % 60;
   return `UTC${sign}${h}${m ? `:${String(m).padStart(2, '0')}` : ''}`;
 }
+
+/**
+ * The instants (Unix ms) at which `timeZone`'s clocks read `wall`: one as a rule, two in
+ * the hour clocks repeat when they fall back, none in the hour they skip when they spring
+ * forward. Earliest first. Before 1970 the offsets are only as good as the runtime's
+ * time-zone data (see the CLAUDE.md note on pre-1970 zones).
+ */
+export function wallToUtcCandidates(wall: WallTime, timeZone: string): number[] {
+  const asUtc = wallAsUtcMs(wall);
+  const offsets = new Set([
+    zoneOffsetSeconds(asUtc - DAY_MS, timeZone),
+    zoneOffsetSeconds(asUtc, timeZone),
+    zoneOffsetSeconds(asUtc + DAY_MS, timeZone),
+  ]);
+  const out = new Set<number>();
+  for (const off of offsets) {
+    const t = asUtc - off * 1000;
+    const w = wallTime(t, timeZone);
+    if (
+      w.year === wall.year &&
+      w.month === wall.month &&
+      w.day === wall.day &&
+      w.hour === wall.hour &&
+      w.minute === wall.minute &&
+      w.second === wall.second
+    )
+      out.add(t);
+  }
+  return [...out].sort((a, b) => a - b);
+}

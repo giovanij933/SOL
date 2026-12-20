@@ -248,7 +248,8 @@ export function bindInput(app: OrreryApp, surface: HTMLElement): () => void {
           return true;
         case 'Escape': {
           const { panels } = store.getState();
-          if (panels.search || panels.help || panels.place || panels.views) {
+          if (panels.search || panels.help || panels.place || panels.views || panels.reading) {
+            actions.setPanel(store, 'reading', false);
             actions.setPanel(store, 'search', false);
             actions.setPanel(store, 'help', false);
             actions.setPanel(store, 'place', false);

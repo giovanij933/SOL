@@ -208,8 +208,9 @@ Exit: P-tier tests within 1 m of DE440: met 2026-12-13 (PROGRESS.md).
 - **A tiny, overexposed, fully lit Earth draws a few black and white pixels** (found
   2026-12-18, seen from 1.5 × 10⁶ km above the subsolar point at its automatic exposure):
   probably a non-finite value in the HDR chain. Not yet traced.
-- **Astrology, what is left out** (ADR-0015): by design, no interpretations, horoscopes
-  or forecasts. Only three house systems (no Koch, Regiomontanus, Campanus…), one
+- **Astrology, what is left out** (ADR-0015, ADR-0016): readings describe a natal chart
+  only, in English: no horoscopes, transits or forecasts, by design. The reading's texts are
+  the Western tradition's, also used for the sidereal zodiac. Only three house systems (no Koch, Regiomontanus, Campanus…), one
   ayanamsa (Lahiri), the mean node only, no asteroids, Chiron, Lilith or Arabic parts.
   The Lahiri value follows Swiss Ephemeris's definition but has not been compared with
   its output. Placidus has no cusps beyond about 66° of latitude: the panel says so and

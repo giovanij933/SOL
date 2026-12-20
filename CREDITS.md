@@ -211,6 +211,13 @@ catalogue cites the numbers' sources per value (`src/catalog/data/sources.json`)
 | CIE 1931 colour-matching functions (analytic fit), for the airglow's colour                                                                                         | C. Wyman, P.-P. Sloan & P. Shirley (2013), Simple analytic approximations to the CIE XYZ color matching functions, J. Comput. Graph. Tech. 2(2):1        |
 | XYZ to linear sRGB                                                                                                                                                  | IEC 61966-2-1:1999                                                                                                                                       |
 
+### Astrological readings
+
+The reading's texts (`src/core/astrology/text/en/`) were written for Orrery from the
+tradition's common meanings of signs, houses and aspects; none is copied from an
+astrologer's book or software, and they are under the project's licence. The reading's
+closing note cites S. Carlson (1985), A double-blind test of astrology, Nature 318:419–425.
+
 ### Software
 
 | Package                                                  | Licence |

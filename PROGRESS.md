@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015)
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016)
 
 ### M1 exit criteria
 
@@ -23,10 +23,10 @@ issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
 ### Test counts (2026-12-18)
 
-- Vitest: 694 tests in 67 files (unit + accuracy + optics twins).
+- Vitest: 709 tests in 69 files (unit + accuracy + optics twins).
 - Pipeline (pytest): 91 tests; ruff and mypy --strict clean. The Triton calibration test
   needs the raw-data cache (`scripts/fetch-assets`) and is skipped without it, as on CI.
-- Playwright: 103 tests (88 on WebGL 2, 15 on WebGPU); CI runs 56 of them
+- Playwright: 105 tests (90 on WebGL 2, 15 on WebGPU); CI runs 58 of them
   (`pnpm test:e2e:ci`, in two shards side by side: 12.7 and 22.5 minutes on GitHub's
   runners for the M4 commits). The whole suite ran on the M5 commit's build on 2026-12-13:
   93 of 94 passed in 31.6 minutes on 2 workers. The one failure compared where Saturn
@@ -1021,6 +1021,31 @@ in, with no interpretations or forecasts.
   shift, whole-sign cusps and the link; the band's names within 0.5 px of where the
   ecliptic of date falls.
 - Bundle: main 478.7 KiB of 500 (4.3 KiB more).
+
+## Birth chart readings — added 2026-12-20
+
+Asked for by the user ("an in-depth astrological reading for a given birthday and time"),
+reversing ADR-0015's "no interpretations" (ADR-0016). The answer to the request said first
+that readings have no predictive validity (Carlson 1985) and would be labelled as a
+tradition; the reading says so too.
+
+- **Composer** (`core/astrology/reading.ts`, pure, deterministic): overview (big three,
+  chart ruler, elements and modalities, stelliums), each planet by sign, house and
+  retrograde motion, the ascendant, the outer planets as a generation, the Midheaven and the
+  North Node, the twelve tightest aspects, and a note on what it is.
+- **Library** (`core/astrology/text/en/`, about 470 original texts, 66 kB, 25 kB gzipped in
+  a lazy chunk with the dialog): tests check every placement has a text naming the right
+  sign or house, and that none forecasts health, death or fortune.
+- **Birth time** (`sim/reading.ts`, `wallToUtcCandidates` in core/place/zone.ts): read in the
+  birthplace's zone; skipped times refused, repeated times either way, a UTC offset can
+  override (pre-1970 zone data). Unknown time: noon, no angles or houses, a planet's change
+  of sign that day given both ways.
+- **Dialog** (`ui/ReadingPanel.tsx`, from the Chart tab): date, time or "unknown", city,
+  UTC offset; the reading; "Show this sky". Birth details are never stored or put in the
+  address bar (the e2e test checks).
+- Tests: 15 unit tests; `tests/e2e/reading.spec.ts` (on CI's list): London, 1990-07-14
+  15:30 BST, the big three against astronomy-engine; New York's skipped and repeated hours;
+  axe on the dialog with a reading shown. Main bundle 479.3 KiB of 500.
 
 ## Environment notes
 

@@ -21,3 +21,4 @@ To change a decision, write a new ADR that supersedes the old one — never rewr
 | [0013](0013-comet-tails.md)         | Comets' comae and tails: dust moved by radiation pressure, light from the magnitude law  | Accepted |
 | [0014](0014-diffuse-night-light.md) | The night sky's diffuse light: Leinert's tables, a map calibrated to Pioneer, earthshine | Accepted |
 | [0015](0015-astrology.md)           | Astrology as coordinates: signs, charts and houses, checked, without interpretations     | Accepted |
+| [0016](0016-natal-readings.md)      | Natal readings at the user's request: the tradition's meanings, labelled as such         | Accepted |

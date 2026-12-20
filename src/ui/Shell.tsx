@@ -2,7 +2,7 @@
  * Application shell: the 3D viewport (owned by the renderer, not React) and the overlays.
  */
 
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { bindInput, GESTURES, SHORTCUTS, type Shortcut } from '@/app/input';
 import type { OrreryApp, StartOptions } from '@/app/app';
 import { actions, type CameraMode } from '@/sim/store';
@@ -18,6 +18,9 @@ import { Toolbar } from './Toolbar';
 import { useMediaQuery } from './useMediaQuery';
 import { useModalFocus } from './useModalFocus';
 import { ViewsPanel } from './ViewsPanel';
+
+// With its library of texts, only for those who open it.
+const ReadingPanel = lazy(() => import('./ReadingPanel'));
 
 export function Shell({ app, start }: { app: OrreryApp; start: StartOptions }) {
   useEffect(bootReady, []);
@@ -102,6 +105,11 @@ function Overlays() {
       {panels.help && <Help />}
       {panels.place && <PlacePanel />}
       {panels.views && <ViewsPanel />}
+      {panels.reading && (
+        <Suspense fallback={null}>
+          <ReadingPanel />
+        </Suspense>
+      )}
       <PwaNotice />
     </>
   );

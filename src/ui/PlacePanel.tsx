@@ -49,7 +49,7 @@ interface CitiesState {
   readonly error: string | null;
 }
 
-function useCities(): CitiesState {
+export function useCities(): CitiesState {
   const [state, setState] = useState<CitiesState>({ index: null, error: null });
   useEffect(() => {
     let live = true;
@@ -69,7 +69,7 @@ function useCities(): CitiesState {
 }
 
 /** "Illinois, United States" */
-function whereIs(index: CityIndex, city: City): string {
+export function whereIs(index: CityIndex, city: City): string {
   return [city.region, index.countryName(city.country)].filter(Boolean).join(', ');
 }
 

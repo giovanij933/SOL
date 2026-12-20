@@ -59,8 +59,11 @@ on the present moment and shows where everything is, to stated and tested tolera
 - **Astrology, as coordinates:** a chart for any moment and place (A): each body's sign
   and degree, tropical or sidereal (Lahiri), its house (Placidus, whole-sign or equal),
   the ascendant, midheaven and aspects, beside the constellation it is really in. The
-  sky view draws the zodiac's band and signs along the ecliptic (Y). Positions, not
-  predictions: the app gives no readings.
+  sky view draws the zodiac's band and signs along the ecliptic (Y).
+- **Birth chart readings:** enter a birth date, time and city for an in-depth reading in
+  the astrological tradition: the big three, each planet by sign and house, the angles,
+  the node and the aspects. Labelled as a cultural tradition, not a science; no forecasts;
+  the birth details stay in the page (ADR-0016).
 - **The Sun's glare**, the light a camera scatters around an overexposed Sun. It dims as
   a planet covers the Sun, by the part of the limb-darkened disk left in view, and dims
   and reddens through the air it crosses. Tests photograph it and compare it with the
