@@ -26,7 +26,9 @@ const SIGNS = [
 const DEG = Math.PI / 180;
 const LONDON = { latDeg: 51.50853, lonDeg: -0.12574 };
 
-test.use({ viewport: { width: 1100, height: 800 } });
+// The scene keeps drawing behind the dialog, and every step waits on frames: a small window,
+// and the slow budget (GitHub's runners draw about five times slower than the build sandbox).
+test.use({ viewport: { width: 800, height: 500 } });
 
 /** The sign of a longitude, refusing one too near a cusp to test against another engine. */
 function sign(lonDeg: number): string {
@@ -39,6 +41,7 @@ function sign(lonDeg: number): string {
 test('a reading for a birth typed in: the big three match astronomy-engine; nothing is kept', async ({
   page,
 }) => {
+  test.slow();
   const app = await openApp(page, '?gl=1&paused=1&t=2026-12-11T19:00:00Z');
   await page.keyboard.press('a');
   await page.getByRole('button', { name: 'Birth chart reading…' }).click();
@@ -124,6 +127,7 @@ test('a reading for a birth typed in: the big three match astronomy-engine; noth
 test('a time the clocks skipped is refused; a time they repeated can be either', async ({
   page,
 }) => {
+  test.slow();
   await openApp(page, '?gl=1&paused=1&t=2026-12-11T19:00:00Z');
   await page.keyboard.press('a');
   await page.getByRole('button', { name: 'Birth chart reading…' }).click();
