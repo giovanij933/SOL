@@ -9,6 +9,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { actions, type CameraMode } from '@/sim/store';
 import { useApp, useAppState } from './context';
 import { Icon } from './icons';
+import { canPoint } from '@/app/pointing';
 import { PHONE, useMediaQuery } from './useMediaQuery';
 
 const MODES: { id: CameraMode; label: string; hint: string }[] = [
@@ -53,11 +54,13 @@ export function Toolbar() {
           <ViewsButton />
           <MoreMenu />
           <ModeControl />
+          <PointButton />
         </>
       ) : (
         <>
           <ScaleControl />
           <ModeControl />
+          <PointButton />
           <LayersControl />
           <UnitsControl />
           {!infoOpen && <InfoButton />}
@@ -66,7 +69,74 @@ export function Toolbar() {
           <RendererBadge />
         </>
       )}
+      <PointingNote />
     </nav>
+  );
+}
+
+/**
+ * Point the phone at the sky (app/pointing.ts): only in the sky view, on a device with a
+ * touch screen that may report its orientation.
+ */
+function PointButton() {
+  const app = useApp();
+  const sky = useAppState((s) => s.cameraMode === 'sky');
+  const status = useAppState((s) => s.pointing.status);
+  const [able] = useState(canPoint);
+  if (!sky || !able) return null;
+  const on = status !== 'off';
+  const say = (note: string) => app.store.setState((s) => ({ pointing: { ...s.pointing, note } }));
+  return (
+    <>
+      <button
+        type="button"
+        className={`tool glass${on ? ' is-on' : ''}`}
+        aria-pressed={on}
+        onClick={() => (on ? app.pointing.stop() : void app.pointing.start())}
+        title="The view follows the phone: hold it up to the sky"
+      >
+        <Icon name="point" />
+        <span>Point</span>
+      </button>
+      {status === 'on' && (
+        <button
+          type="button"
+          className="tool glass"
+          onClick={() => {
+            const name = app.alignPointing();
+            say(
+              name
+                ? `Lined up on ${name === 'Moon' ? 'the Moon' : name}.`
+                : 'Hold the Moon or a bright planet in the middle of the view, then tap Align.',
+            );
+          }}
+          title="Line the compass up on the Moon or a planet in the middle of the view"
+        >
+          <Icon name="locate" />
+          <span>Align</span>
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Why pointing stopped or has no compass; closed by its button or by pointing again. */
+function PointingNote() {
+  const app = useApp();
+  const note = useAppState((s) => s.pointing.note);
+  if (!note) return null;
+  return (
+    <div className="pointing-note glass" role="status">
+      <p>{note}</p>
+      <button
+        type="button"
+        className="tool icon-only"
+        onClick={() => app.store.setState((s) => ({ pointing: { ...s.pointing, note: null } }))}
+      >
+        <Icon name="close" />
+        <span className="sr-only">Dismiss</span>
+      </button>
+    </div>
   );
 }
 

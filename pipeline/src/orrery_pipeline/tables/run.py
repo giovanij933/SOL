@@ -5,6 +5,7 @@
 * ΔT = TT − UT1 table        ← IERS EOP C04 (1962→) + IERS Bulletin A (recent + predictions)
 * Zodiacal light table       ← Leinert et al. 1998, Table 17 (tables/leinert.py)
 * ICRS → galactic rotation   ← ERFA ``icrs2g`` (tables/galactic.py)
+* World Magnetic Model 2025  ← NOAA NCEI / BGS coefficients (tables/wmm.py)
 """
 
 from __future__ import annotations
@@ -206,7 +207,7 @@ def gen_delta_t(step_days: int = 10) -> None:
 
 def main(only: list[str] | None = None, force: bool = False) -> int:
     del force
-    from . import galactic, leinert, moon_theories, small_bodies
+    from . import galactic, leinert, moon_theories, small_bodies, wmm
 
     steps = {
         "nutation": gen_nutation,
@@ -216,6 +217,7 @@ def main(only: list[str] | None = None, force: bool = False) -> int:
         "elements": small_bodies.main,
         "leinert": leinert.main,
         "galactic": galactic.main,
+        "wmm": wmm.main,
     }
     for name, fn in steps.items():
         if only and name not in only:

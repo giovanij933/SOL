@@ -211,6 +211,14 @@ catalogue cites the numbers' sources per value (`src/catalog/data/sources.json`)
 | CIE 1931 colour-matching functions (analytic fit), for the airglow's colour                                                                                         | C. Wyman, P.-P. Sloan & P. Shirley (2013), Simple analytic approximations to the CIE XYZ color matching functions, J. Comput. Graph. Tech. 2(2):1        |
 | XYZ to linear sRGB                                                                                                                                                  | IEC 61966-2-1:1999                                                                                                                                       |
 
+### Earth's magnetic field
+
+The phone's compass is turned to true north with the World Magnetic Model 2025
+(A. Chulliat et al., NOAA National Centers for Environmental Information and the British
+Geological Survey, 2025; public domain): its coefficients (`WMM2025.COF`) and official
+test values, from copies pinned in the pipeline's manifest (Basilisk, CoordinateSharp,
+pygeomag), which agree on every number.
+
 ### Astrological readings
 
 The reading's texts (`src/core/astrology/text/en/`) were written for Orrery from the

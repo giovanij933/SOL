@@ -22,8 +22,10 @@ gives each upgrade's reason, work and proof; in order:
 4. ~~**The night sky's missing light**~~: done 2026-12-18 (PROGRESS.md, ADR-0014). Left:
    the zodiacal light away from Earth's orbit, earthlight's colour, and why Pioneer's
    Large Magellanic Cloud holds twice HyperLeda's light (Known issues).
-5. **Pointing the phone at the sky**: the sky view follows the device's orientation, with
-   a one-tap calibration on a bright body; alignment as good as the phone's sensors.
+5. ~~**Pointing the phone at the sky**~~: done 2026-12-24 (PROGRESS.md, ADR-0017), with the
+   compass corrected to true north (World Magnetic Model 2025) and a one-tap alignment on
+   the Moon or a planet. Left: a trial on real phones (how far off the compass is, jitter,
+   iOS's prompt and heading), and the next magnetic model (WMM2030) when it is published.
 
 ## M2 Visual fidelity
 

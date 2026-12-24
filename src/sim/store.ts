@@ -55,6 +55,19 @@ export interface PwaState {
   readonly updateReady: boolean;
 }
 
+/** Where the phone's heading counts from: true north (compass + declination), or nowhere. */
+export type PointingNorth = 'true' | 'none';
+
+/** Pointing the phone at the sky (app/pointing.ts); never stored. */
+export interface PointingState {
+  readonly status: 'off' | 'waiting' | 'on';
+  readonly north: PointingNorth;
+  /** A message for the person: refused, no sensor, no compass. */
+  readonly note: string | null;
+  /** The magnetic declination applied (degrees, east positive). */
+  readonly declinationDeg: number;
+}
+
 export interface AppState {
   readonly focus: BodyId;
   readonly cameraMode: CameraMode;
@@ -80,6 +93,7 @@ export interface AppState {
   readonly resolution: number;
   /** A camera transition is running. */
   readonly flying: boolean;
+  readonly pointing: PointingState;
   /** Fatal start-up problem shown instead of the scene. */
   readonly fatal: string | null;
 }
@@ -114,6 +128,7 @@ export function createAppStore(initial: Partial<AppState> = {}): AppStore {
     renderer: null,
     resolution: 1,
     flying: false,
+    pointing: { status: 'off', north: 'none', note: null, declinationDeg: 0 },
     fatal: null,
     ...initial,
   }));

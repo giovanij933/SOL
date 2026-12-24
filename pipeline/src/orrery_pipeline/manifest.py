@@ -33,6 +33,10 @@ SKYSIM = "5d8bb8cebb7e104b78ca014224b835894eaa0999"
 TWILIGHT = "411c293f518f75b8f69c98d5401aa32c87aeb0f6"
 ATHYG = "650346e2bc57f664eb411bc5f44ffd94b8006af2"
 OPENNGC = "d839b002484f4de9b3c3ead060df2bf12bc1e072"
+# Resolved 2026-12-24 with `git ls-remote` (the World Magnetic Model, for the phone's compass).
+WMM_BASILISK = "3836875bac9d8161ab7fb6cd22cac6bc931b2036"
+WMM_COORDINATESHARP = "38a5a2d00e219ae0abbc015763000816fbd0fe8b"
+WMM_PYGEOMAG = "2b8ac57f08bc100ee1f103dbca4e1a8de65ff5e8"
 
 
 @dataclass(frozen=True)
@@ -235,6 +239,26 @@ SOURCES: tuple[Source, ...] = (
         urls=(f"{GH}/Stellarium/stellarium/{STELLARIUM}/data/ssystem_minor.ini",),
         license="GPL-2.0-or-later (Stellarium file); orbital elements are MPC data (free use with acknowledgement)",
         description="Minor Planet Center osculating elements for dwarf planets and comets, as distributed by Stellarium",
+    ),
+    Source(
+        name="wmm/WMM2025.COF",
+        urls=(f"{GH}/AVSLab/basilisk/{WMM_BASILISK}/supportData/MagneticField/WMM2025.COF",),
+        license="Public domain (NOAA NCEI / British Geological Survey, World Magnetic Model)",
+        description="World Magnetic Model 2025 coefficients (NOAA's WMM2025COF.zip, as copied by Basilisk)",
+    ),
+    Source(
+        name="wmm/WMM2025-check.COF",
+        urls=(
+            f"{GH}/Tronald/CoordinateSharp/{WMM_COORDINATESHARP}/CoordinateSharp.Magnetic/Documents/2025/WMM2025.COF",
+        ),
+        license="Public domain (NOAA NCEI / British Geological Survey, World Magnetic Model)",
+        description="World Magnetic Model 2025 coefficients, an independent copy (CoordinateSharp) that must agree",
+    ),
+    Source(
+        name="wmm/WMM2025_TEST_VALUES.txt",
+        urls=(f"{GH}/boxpet/pygeomag/{WMM_PYGEOMAG}/test/test_values/WMM2025_TEST_VALUES.txt",),
+        license="Public domain (NOAA NCEI / British Geological Survey, World Magnetic Model)",
+        description="World Magnetic Model 2025 official test values (NOAA's WMM2025COF.zip, as copied by pygeomag)",
     ),
     *(
         Source(

@@ -14,6 +14,13 @@
  * so the horizon stays level, including looking straight up or down. Each is smoothed like
  * the space camera's controls.
  *
+ * Pointing. A phone's orientation can drive the look instead (`point`, from
+ * app/pointing.ts): the direction its back camera faces and its screen's up, in the local
+ * east-north-up frame, followed with the same smoothing as a quaternion (az/alt angles
+ * would spin at the zenith), so the horizon tilts as the phone does. Sideways drags then
+ * turn the heading the sensors give (`headingOffset`), to line the view up with the sky when
+ * the compass is off; `stopPointing` turns the view back level from wherever it is.
+ *
  * Arriving and leaving. From a pose in space above the place the camera descends on a path
  * logarithmic in altitude (the same perceived speed at 20,000 km and at 2 m) while it turns
  * from the ground to the sky in the last part; leaving reverses this. Paths are computed in
@@ -115,6 +122,22 @@ export function verticalFov(fov: number, aspect: number): number {
   return Math.min(2 * Math.atan(Math.tan(fov / 2) / aspect), FOV_Y_MAX_DEG * DEG);
 }
 
+/** The local east-north-up axes, as a frame for `lookVectors`. */
+const ENU = { east: [1, 0, 0], north: [0, 1, 0], up: [0, 0, 1] } as const satisfies Pick<
+  SkyFrame,
+  'east' | 'north' | 'up'
+>;
+
+interface Device {
+  /** Where the phone faces and its screen's up (east, north, up), as last reported. */
+  forward: Vec3;
+  up: Vec3;
+  /** The orientation shown, approaching the phone's. */
+  q: Quat;
+  /** Turning back level (pointing ended): `q` approaches `level` instead. */
+  level: Quat | null;
+}
+
 interface Look {
   az: number;
   alt: number;
@@ -149,9 +172,55 @@ export class SkyView {
   private aspect = 16 / 9;
   private path: Path | null = null;
   private last: CameraPose | null = null;
+  private device: Device | null = null;
+  /** Radians added to the azimuth the phone reports (sideways drags while pointing). */
+  headingOffset = 0;
 
   get pose(): CameraPose | null {
     return this.last;
+  }
+
+  /** The phone's orientation drives the look. */
+  get pointing(): boolean {
+    return this.device !== null && this.device.level === null;
+  }
+
+  /**
+   * Follow the phone: it faces `forward` with its screen's `up` (east, north, up). The view
+   * turns there from where it is with the usual smoothing.
+   */
+  point(forward: Vec3, up: Vec3): void {
+    if (!this.device || this.device.level) {
+      const q = this.device?.q ?? this.levelQuat(this.cur.az, this.cur.alt);
+      this.device = { forward, up, q, level: null };
+      return;
+    }
+    this.device.forward = forward;
+    this.device.up = up;
+  }
+
+  /** Stop following the phone: the view turns level where it faces. */
+  stopPointing(): void {
+    const d = this.device;
+    if (!d || d.level) return;
+    const f = frameFromQuat(d.q).forward;
+    const az = Math.atan2(f[0], f[1]);
+    const alt = Math.atan2(f[2], Math.hypot(f[0], f[1]));
+    d.level = this.levelQuat(az, alt);
+  }
+
+  private levelQuat(az: number, alt: number): Quat {
+    const v = lookVectors(ENU, az, alt);
+    return quatFromFrame(v.forward, v.up);
+  }
+
+  /** The phone's reported frame turned by the heading offset, as a quaternion. */
+  private deviceGoal(d: Device): Quat {
+    const c = Math.cos(this.headingOffset);
+    const s = Math.sin(this.headingOffset);
+    // A turn towards the east by the offset: clockwise seen from above.
+    const turn = (v: Vec3): Vec3 => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c, v[2]];
+    return quatFromFrame(turn(d.forward), turn(d.up));
   }
 
   /** An arrival or departure is running. */
@@ -183,6 +252,7 @@ export class SkyView {
 
   /** Set the look at once (deep links, tests); omitted parts are kept. */
   setLook(look: Partial<SkyLook>): void {
+    if (look.azDeg !== undefined || look.altDeg !== undefined) this.device = null;
     if (look.azDeg !== undefined) this.cur.az = this.goal.az = look.azDeg * DEG;
     if (look.altDeg !== undefined) this.cur.alt = this.goal.alt = clampAlt(look.altDeg * DEG);
     if (look.fovDeg !== undefined) this.cur.logFov = this.goal.logFov = clampLogFov(look.fovDeg);
@@ -191,6 +261,11 @@ export class SkyView {
   /** Turn the view (radians): positive `dAz` towards the east, positive `dAlt` upwards. */
   lookBy(dAz: number, dAlt: number): void {
     if (this.path) return;
+    if (this.pointing) {
+      // The phone sets where the view looks; sideways turns line its compass up.
+      this.headingOffset += dAz;
+      return;
+    }
     this.goal.az += dAz;
     this.goal.alt = clampAlt(this.goal.alt + dAlt);
   }
@@ -214,6 +289,11 @@ export class SkyView {
 
   /** Turn smoothly to `look` (the shorter way round); omitted parts are kept. */
   turnTo(look: Partial<SkyLook>): void {
+    if (this.pointing) {
+      // Only the field of view: the phone decides where the view looks.
+      if (look.fovDeg !== undefined) this.goal.logFov = clampLogFov(look.fovDeg);
+      return;
+    }
     if (look.azDeg !== undefined) {
       const az = look.azDeg * DEG;
       this.goal.az += Math.atan2(Math.sin(az - this.goal.az), Math.cos(az - this.goal.az));
@@ -236,7 +316,16 @@ export class SkyView {
   /** Ground pose for the current look. */
   groundPose(earth: EarthNow): CameraPose {
     const f = skyFrame(this.place, earth);
-    const v = lookVectors(f, this.cur.az, this.cur.alt);
+    let v = lookVectors(f, this.cur.az, this.cur.alt);
+    if (this.device) {
+      const d = frameFromQuat(this.device.q);
+      const toSky = (e: Vec3): Vec3 => [
+        e[0] * f.east[0] + e[1] * f.north[0] + e[2] * f.up[0],
+        e[0] * f.east[1] + e[1] * f.north[1] + e[2] * f.up[1],
+        e[0] * f.east[2] + e[1] * f.north[2] + e[2] * f.up[2],
+      ];
+      v = { forward: toSky(d.forward), up: toSky(d.up) };
+    }
     return {
       position: f.eye,
       forward: v.forward,
@@ -300,10 +389,31 @@ export class SkyView {
       return (this.last = pose);
     }
     const k = this.smoothing > 0 ? 1 - Math.exp(-dtReal / this.smoothing) : 1;
+    if (this.device) this.followDevice(this.device, k);
     this.cur.az += (this.goal.az - this.cur.az) * k;
     this.cur.alt += (this.goal.alt - this.cur.alt) * k;
     this.cur.logFov += (this.goal.logFov - this.cur.logFov) * k;
     return (this.last = this.groundPose(earth));
+  }
+
+  /** Turn the shown orientation towards the phone's (or level), and keep az/alt in step. */
+  private followDevice(d: Device, k: number): void {
+    const goal = d.level ?? this.deviceGoal(d);
+    d.q = slerpQuat(d.q, goal, k);
+    const f = frameFromQuat(d.q).forward;
+    const az = Math.atan2(f[0], f[1]);
+    const alt = Math.atan2(f[2], Math.hypot(f[0], f[1]));
+    // The azimuth unwrapped next to the old one, so smoothing never goes the long way.
+    const unwrapped =
+      this.cur.az + Math.atan2(Math.sin(az - this.cur.az), Math.cos(az - this.cur.az));
+    this.cur.az = this.goal.az = unwrapped;
+    this.cur.alt = this.goal.alt = alt;
+    if (d.level) {
+      const dot = Math.abs(
+        d.q[0] * goal[0] + d.q[1] * goal[1] + d.q[2] * goal[2] + d.q[3] * goal[3],
+      );
+      if (dot > 1 - 1e-9) this.device = null;
+    }
   }
 
   private pathPose(p: Path, earth: EarthNow): CameraPose {

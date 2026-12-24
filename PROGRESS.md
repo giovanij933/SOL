@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016)
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016) · upgrade 5, point the phone at the sky, done 2026-12-24 (below; ADR-0017)
 
 ### M1 exit criteria
 
@@ -1047,6 +1047,26 @@ tradition; the reading says so too.
 - Tests: 15 unit tests; `tests/e2e/reading.spec.ts` (on CI's list): London, 1990-07-14
   15:30 BST, the big three against astronomy-engine; New York's skipped and repeated hours;
   axe on the dialog with a reading shown. Main bundle 479.3 KiB of 500.
+
+## Upgrade 5: point the phone at the sky — done 2026-12-24
+
+- **Orientation** (`core/orientation/device.ts`, pure): the W3C frame (Earth = Rz(α)·Rx(β)·Ry(γ)
+  times the device), the back camera's direction and the screen's up for any screen angle,
+  in east–north–up. Unit tests: flat, upright, facing west, tipped back, landscape, random
+  angles stay orthonormal.
+- **True north** (`core/geomag/wmm.ts`, generated `wmm2025.ts`): the World Magnetic Model
+  2025 (degree 12, valid 2025–2030), from two copies that must agree on every number
+  (`pipeline/…/tables/wmm.py`). Against NOAA's 100 test values: components within
+  7.2 × 10⁻⁴ nT, declination and inclination equal to the printed digits.
+- **Sensors** (`app/pointing.ts`): Android's `deviceorientationabsolute`; iOS's
+  `webkitCompassHeading`, after its permission prompt; elsewhere a relative heading with a
+  note to line it up by dragging. No readings within 2.5 s: a note says the device does not
+  report its orientation. The view (`sim/sky.ts`) slerps to the phone's frame; a sideways
+  drag turns the compass; "Align" lines it up on the Moon or a bright planet within 20° of
+  the centre; letting go levels the view where it faces.
+- Tests: 22 unit and accuracy tests; `tests/e2e/pointing.spec.ts` (on CI's list): true north from the
+  declination, a tipped and rolled phone where the model points it, the drag offset, Align
+  on the Moon, stop and leave the sky. Not yet tried on a real phone (upgrade 1).
 
 ## Environment notes
 

@@ -56,6 +56,10 @@ on the present moment and shows where everything is, to stated and tested tolera
   10's measurements cell by cell (within 0.11 %) without counting a drawn star twice; and
   earthshine on the Moon, as bright as Earth's phase makes it. The exposure decides what
   shows: the Milky Way from a dark site on a moonless night, not under a full Moon.
+- **Point the phone at the sky:** in the sky view, hold the phone up and see what is
+  there, from true north (the compass corrected by the World Magnetic Model), with a
+  one-tap alignment on the Moon or a planet (ADR-0017). How it feels on real phones has
+  not been checked yet.
 - **Astrology, as coordinates:** a chart for any moment and place (A): each body's sign
   and degree, tropical or sidereal (Lahiri), its house (Placidus, whole-sign or equal),
   the ascendant, midheaven and aspects, beside the constellation it is really in. The

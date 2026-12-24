@@ -537,6 +537,22 @@ export const TOL = {
      */
     ascOwnDeltaTArcsec: 200,
   },
+  geomag: {
+    /**
+     * WMM2025 field components (X, Y, Z, H, F) vs NOAA's 100 test values, printed to 1e-6 nT:
+     * the same model, so only rounding of the coefficients' application differs.
+     * Measured 7.2e-4 nT (of fields up to 6e4 nT).
+     */
+    componentNt: 1e-2,
+    /** Declination and inclination rounded to 0.01°, as printed: they must match. Measured 0. */
+    printedDeg: 1e-9,
+    /**
+     * Declination vs atan2 of the test values' own Y and X, unrounded. Measured 1.4e-6°.
+     * The compass correction needs about 0.1°; the model itself is good to about 0.5° at
+     * most places (its stated uncertainty), and local crustal anomalies can add degrees.
+     */
+    declinationDeg: 1e-4,
+  },
 } as const;
 
 export { ARCSEC_RAD, MAS_RAD };

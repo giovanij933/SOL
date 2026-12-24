@@ -269,3 +269,89 @@ describe('quaternions', () => {
     expect(angle(mid.forward, f)).toBeCloseTo(angle(mid.forward, end.forward), 9);
   });
 });
+
+describe('pointing the phone', () => {
+  const earth = earthAt('2026-12-11T19:00:00Z');
+  const place = PLACES[1]!;
+  // East, north and up at the place, in ICRF.
+  const frame = skyFrame(place, earth);
+  const enu = (v: Vec3): Vec3 => [dot(v, frame.east), dot(v, frame.north), dot(v, frame.up)];
+
+  it('looks where the phone faces, its screen’s up included', () => {
+    const v = new SkyView();
+    v.smoothing = 0;
+    v.place = place;
+    v.setLook({ azDeg: 0, altDeg: 0 });
+    // Facing south-east, 30° up, the phone tilted 20° to the right.
+    const f = lookVectors(
+      { east: [1, 0, 0], north: [0, 1, 0], up: [0, 0, 1] },
+      135 * DEG,
+      30 * DEG,
+    );
+    const right = normalize(cross(f.forward, f.up));
+    const c = Math.cos(20 * DEG);
+    const s = Math.sin(20 * DEG);
+    const up: Vec3 = [
+      f.up[0] * c + right[0] * s,
+      f.up[1] * c + right[1] * s,
+      f.up[2] * c + right[2] * s,
+    ];
+    v.point(f.forward, up);
+    expect(v.pointing).toBe(true);
+    const pose = v.update(0.016, earth);
+    expect(angle(enu(pose.forward), f.forward)).toBeLessThan(1e-9);
+    expect(angle(enu(pose.up), up)).toBeLessThan(1e-9);
+    expect(v.getLook().azDeg).toBeCloseTo(135, 7);
+    expect(v.getLook().altDeg).toBeCloseTo(30, 7);
+  });
+
+  it('turns smoothly from the view it had, and through the zenith without spinning', () => {
+    const v = new SkyView();
+    v.place = place;
+    v.setLook({ azDeg: 0, altDeg: 80 });
+    v.update(0, earth);
+    // The phone straight up, its top to the south: past the zenith from the view's side.
+    v.point([0, 0, 1], [0, -1, 0]);
+    let prev = v.update(0, earth).forward;
+    let worst = 0;
+    for (let i = 0; i < 120; i++) {
+      const pose = v.update(1 / 60, earth);
+      worst = Math.max(worst, angle(prev, pose.forward));
+      prev = pose.forward;
+    }
+    // About 10° in all, in steps no larger than the first: no jumps.
+    expect(worst / DEG).toBeLessThan(2);
+    expect(angle(enu(prev), [0, 0, 1]) / DEG).toBeLessThan(0.01);
+  });
+
+  it('turns its heading with sideways drags, and level again when it stops', () => {
+    const v = new SkyView();
+    v.smoothing = 0;
+    v.place = place;
+    v.setViewport(800, 600);
+    v.setLook({ azDeg: 0, altDeg: 0, fovDeg: 60 });
+    v.point([0, 1, 0], [0, 0, 1]);
+    v.update(0, earth);
+    // Dragging the sky to the left turns the view to the right (east), as without the phone.
+    v.dragBy(-100, 50, 600);
+    v.update(0, earth);
+    const look = v.getLook();
+    expect(look.azDeg).toBeGreaterThan(5);
+    expect(look.altDeg).toBeCloseTo(0, 9);
+    // Explicit turns do not move it either: the phone decides.
+    v.turnTo({ azDeg: 200, altDeg: 40, fovDeg: 30 });
+    v.update(0, earth);
+    expect(v.getLook().azDeg).toBeCloseTo(look.azDeg, 9);
+    expect(v.getLook().fovDeg).toBeCloseTo(30, 9);
+    // Stopping levels the view where it faces and hands it back to the ordinary look.
+    v.point([0, 1, 0], [Math.sin(0.3), 0, Math.cos(0.3)]);
+    v.update(0, earth);
+    v.stopPointing();
+    expect(v.pointing).toBe(false);
+    const pose = v.update(0, earth);
+    expect(angle(enu(pose.up), [0, 0, 1])).toBeLessThan(1e-9);
+    v.turnTo({ azDeg: 90 });
+    v.update(0, earth);
+    expect(v.getLook().azDeg).toBeCloseTo(90, 9);
+  });
+});

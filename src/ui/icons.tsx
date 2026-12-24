@@ -51,6 +51,13 @@ const paths: Record<string, ReactElement> = {
       <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
     </g>
   ),
+  /** A phone held up, its top towards the sky. */
+  point: (
+    <g>
+      <rect x="8" y="7" width="8" height="13" rx="1.6" />
+      <path d="M12 2.5v2.5M9.5 4 12 2.5 14.5 4" />
+    </g>
+  ),
   layers: <path d="m12 4.5 8 4-8 4-8-4zM4 12.5l8 4 8-4M4 16.5l8 4 8-4" />,
   bookmark: <path d="M7 4.5h10v15l-5-3.6-5 3.6z" />,
   calendar: (

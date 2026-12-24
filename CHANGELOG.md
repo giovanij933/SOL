@@ -5,6 +5,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — point the phone at the sky
+
+- **Point** (sky view, on a phone or tablet): hold the phone up and the view shows the
+  part of the sky it faces, tilting as the phone does. North is true north: the compass's
+  magnetic north is corrected by the World Magnetic Model 2025's declination at your place
+  (up to about 20° where people live). On iPhone the browser asks for motion access first.
+- **Align**: with the Moon or a bright planet in the middle of the view, one tap lines the
+  compass up on it. A sideways drag also turns the heading.
+- Without a compass reading, the view keeps its heading and says to line it up by
+  dragging; a refused permission and a device without sensors each say so.
+
 ### Fixed
 
 - A sunlit Earth seen small against deep space, at the dark sky's exposure, drew as a

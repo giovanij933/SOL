@@ -348,6 +348,10 @@ for (const backend of ['webgl2', 'webgpu'] as const) {
 test('the Moon’s shadow on Earth on 2024-04-08 has the model’s core, through the air', async ({
   page,
 }) => {
+  // Two full frames of Earth through the air on the software GPU, each layer of the night sky
+  // added since (zodiacal light, the Milky Way) a little more per pixel: 2.4 min in December
+  // 2026, 3.3 later, past the default limit.
+  test.slow();
   // Greatest eclipse, 18:17:20 UTC (NASA: 18:18:29 TD, ΔT 69 s).
   const app = await openApp(page, '?gl=1&t=2024-04-08T18:17:20Z&focus=earth&mode=lock');
   await clearScreen(page, { orbits: false, stars: false });

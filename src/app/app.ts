@@ -6,11 +6,13 @@
  * the app reports that through the store instead of crashing.
  */
 
+import { Pointing } from './pointing';
 import { getCatalog, type Catalog } from '@/catalog';
 import { airDensityRatio } from '@/core/frames/apparent';
 import { toHorizontal } from '@/core/frames/topocentric';
 import { IDENTITY } from '@/core/math/mat3';
-import { add, norm, scale as scaleVec, sub, type Vec3 } from '@/core/math/vec3';
+import { add, dot, norm, normalize, scale as scaleVec, sub, type Vec3 } from '@/core/math/vec3';
+import { DEG as DEG_RAD } from '@/core/math/angles';
 import { decimalYear, Instant } from '@/core/time';
 import { AU_KM } from '@/core/units/constants';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
@@ -104,6 +106,10 @@ const ORBIT_BUDGET_MS = 2;
 const SKY_DIRECT_ANGLE_RAD = (35 * Math.PI) / 180;
 /** …and nearer than this many Earth radii. */
 const SKY_DIRECT_RADII = 40;
+/** Bodies a phone's heading can be lined up on: bright, and placed exactly. */
+const ALIGN_BODIES = ['moon', 'venus', 'jupiter', 'mars', 'saturn', 'mercury'] as const;
+/** The body must be this near the centre of the view (degrees). */
+const ALIGN_WITHIN_DEG = 20;
 
 export class OrreryApp {
   readonly catalog: Catalog;
@@ -118,6 +124,8 @@ export class OrreryApp {
   readonly camera: CameraController;
   /** The view from the observer's place (camera mode 'sky'). */
   readonly sky = new SkyView();
+  /** The sky view following the phone's motion sensors (app/pointing.ts). */
+  readonly pointing: Pointing;
   readonly sampler: OrbitSampler;
   readonly telemetry = new Telemetry();
   /** Today panel reports, built in the events worker. */
@@ -186,6 +194,7 @@ export class OrreryApp {
       clock: this.clock.snapshot(),
       settings: applyLayers(DEFAULT_SETTINGS, initial.layers),
     });
+    this.pointing = new Pointing(this.store, this.sky);
     // The user's own place, then a link's over it for this view (never stored).
     persistPlace(this.store);
     persistTab(this.store);
@@ -363,6 +372,7 @@ export class OrreryApp {
 
   /** Stop the loop and release the GPU and the worker (tests, hot reload). */
   dispose(): void {
+    this.pointing.stop();
     this.resizeObserver?.disconnect();
     this.motionQuery?.removeEventListener('change', this.applyMotion);
     document.removeEventListener('visibilitychange', this.onVisibility);
@@ -504,6 +514,7 @@ export class OrreryApp {
   /** Climb from the ground back into space, above the place, in `mode` (`instant`: be there). */
   private leaveSky(mode: SpaceMode, opts: { instant?: boolean } = {}): void {
     if (!this.skyActive) return;
+    this.pointing.stop();
     const earth = this.world.get('earth');
     this.store.setState({ cameraMode: mode, focus: 'earth' });
     this.camera.setMode(mode);
@@ -561,6 +572,38 @@ export class OrreryApp {
   }
 
   /** Earth as drawn now, for the sky view. */
+  /**
+   * While pointing the phone: turn its heading so that the bright body nearest the centre
+   * of the view (the Moon or a planet, within 20°) is at the centre. Its name, or null if
+   * none is near enough. Only the heading changes: a phone's tilt sensors are better than
+   * its compass.
+   */
+  alignPointing(): string | null {
+    const pose = this.sky.pose;
+    if (!this.skyActive || !this.sky.pointing || !pose) return null;
+    const frame = this.skyFrameNow();
+    const centre = toHorizontal(pose.forward, frame);
+    let best: { id: string; az: number; sep: number } | null = null;
+    for (const id of ALIGN_BODIES) {
+      if (!this.world.has(id) || !this.world.get(id).available) continue;
+      const dir = sub(this.seenPos(id, frame), frame.eye);
+      const sep = Math.acos(
+        Math.min(1, Math.max(-1, dot(normalize(dir), normalize(pose.forward)))),
+      );
+      if (sep > ALIGN_WITHIN_DEG * DEG_RAD || (best && sep >= best.sep)) continue;
+      best = { id, az: toHorizontal(dir, frame).azDeg, sep };
+    }
+    if (!best) return null;
+    const d = (best.az - centre.azDeg) * DEG_RAD;
+    this.sky.headingOffset += Math.atan2(Math.sin(d), Math.cos(d));
+    return this.world.get(best.id).body.name;
+  }
+
+  /** East, north and up at the observer's place now, and the eye (tests, pointing). */
+  skyFrameNow(): SkyFrame {
+    return skyFrame(this.sky.place, this.earthNow());
+  }
+
   private earthNow(): EarthNow {
     const e = this.world.get('earth');
     const o = 3 * e.index;
@@ -691,6 +734,8 @@ export class OrreryApp {
    * camera flies to its body as a choice from the list would.
    */
   applyView(v: ViewState, placeLabel?: PlaceLabel): void {
+    // A link says where to look: the phone no longer does.
+    this.pointing.stop();
     // Settle any transition: a flight (and the arrival it leads to), an arrival on the
     // ground or a departure from it.
     this.camera.cancelFlight();
