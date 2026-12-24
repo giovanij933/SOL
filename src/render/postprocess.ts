@@ -202,7 +202,7 @@ export class HdrOutput {
           const ndc = vec2(tap.x.mul(2).sub(1), float(1).sub(tap.y.mul(2)));
           const dir = normalize(vec3(ndc.mul(this.tanHalf), -1));
           const onSun = step(this.sunCos, dot(dir, this.sunView));
-          const y = dot(c.rgb, LUMA);
+          const y = dot(min(c.rgb, vec3(HDR_MAX)), LUMA);
           const weight = float(1).toVar();
           const apart = float(0).toVar();
           Loop(MAX_DISKS, ({ i }) => {
@@ -327,7 +327,10 @@ export class HdrOutput {
   private buildOutput(): void {
     // Alpha is the meter's mask, not coverage: tone-map the colour alone (renderOutput
     // would otherwise un-premultiply by it, blacking out every overlay on empty sky).
-    const scene = this.scenePass.getTextureNode('output').rgb;
+    // Layers drawn over one another (a surface at the clamp, then its air, clouds and glint)
+    // can add past the half-float range: the target then holds +Inf, which ACES turns into
+    // NaN and the screen into black. Clamp what is read back to the range expose() keeps.
+    const scene = min(this.scenePass.getTextureNode('output').rgb, vec3(HDR_MAX));
     const color = vec4(this.overlay ? scene.add(this.overlay) : scene, 1);
     const mapped = renderOutput(color, this.toneMapping, SRGBColorSpace);
     // Triangular noise of ±1 code value, fixed per pixel (a static pattern does not shimmer).

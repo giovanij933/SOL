@@ -248,6 +248,39 @@ test('deep space: the exposure rests at the dark-sky value and the stars show', 
   expectNoProblems(app);
 });
 
+test('a sunlit Earth at the dark sky’s exposure is white, not black', async ({ page }) => {
+  // At the exposure of deep space (about 10⁶) the surface, its air, clouds and glint each
+  // reach the half-float clamp; drawn over one another they once added up to +Inf, which
+  // tone mapping turned into NaN: the whole disk black, a bright rim around it.
+  const app = await openApp(page, `?gl=1&${T}&focus=earth`);
+  await clearScreen(page, { orbits: false });
+  await hideInterface(page);
+  const exposure = await page.evaluate(() => {
+    const a = window.__orrery!;
+    a.clock.pause();
+    a.camera.frameSunlit(10, 0);
+    a.camera.setView({ altitudeKm: 1.2e5 });
+    const h = a.engine!.hdr;
+    h.fixedExposure = h.state.eDark;
+    return h.fixedExposure;
+  });
+  await waitFrames(page, 3);
+  const png = await page.screenshot();
+  await test.info().attach('earth', { body: png, contentType: 'image/png' });
+  // The middle of the disk (Earth is about 100 px across here).
+  const img = await decode(page, png, {
+    x: VIEW.width / 2 - 20,
+    y: VIEW.height / 2 - 20,
+    w: 40,
+    h: 40,
+  });
+  const dark = img.value.filter((v) => v < 200).length;
+  test.info().annotations.push({ type: 'exposure', description: exposure.toPrecision(3) });
+  expect(exposure).toBeGreaterThan(1e5);
+  expect(dark, 'pixels of the disk not near white').toBe(0);
+  expectNoProblems(app);
+});
+
 /** Median brightness (max of R, G, B) of the pixels of a body's disk, and the exposure. */
 async function diskBrightness(page: Page, id: string) {
   await page.evaluate((id) => {

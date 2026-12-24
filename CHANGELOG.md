@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A sunlit Earth seen small against deep space, at the dark sky's exposure, drew as a
+  black disk with a few bright pixels round its edge. Its surface, air, clouds and glint,
+  each at the brightest value the frame holds, added up past it to infinity, which the tone
+  mapping turned into black. What the frame holds is now clamped before it is tone-mapped
+  and metered: such a disk is white, as an overexposed photograph shows it.
+
 ### Added — birth chart readings
 
 - **A reading for a birth** (Chart tab → Birth chart reading…): enter the date, the time

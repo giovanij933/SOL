@@ -205,9 +205,6 @@ Exit: P-tier tests within 1 m of DE440: met 2026-12-13 (PROGRESS.md).
   likely remedies, once phones are measured (M4).
 - **The ground in the sky view is one flat colour**, the satellite map's pixel under the
   place (about 5 km across): no terrain, no landscape.
-- **A tiny, overexposed, fully lit Earth draws a few black and white pixels** (found
-  2026-12-18, seen from 1.5 × 10⁶ km above the subsolar point at its automatic exposure):
-  probably a non-finite value in the HDR chain. Not yet traced.
 - **Astrology, what is left out** (ADR-0015, ADR-0016): readings describe a natal chart
   only, in English: no horoscopes, transits or forecasts, by design. The reading's texts are
   the Western tradition's, also used for the sidereal zodiac. Only three house systems (no Koch, Regiomontanus, Campanus…), one

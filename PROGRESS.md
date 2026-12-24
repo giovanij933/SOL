@@ -982,9 +982,10 @@ build sandbox; the deviations from the final report's plan are below.
   scale sizes it by where the Moon is), so it passed on 13 December. The app falls back to
   the 1024 px map, as designed; the test now allows those fetches and still requires the
   kept map to load.
-- Found on the way (not fixed, pre-existing): a tiny, overexposed, fully lit Earth (seen
-  from 1.5 × 10⁶ km above the subsolar point) draws a few black and white pixels;
-  probably a non-finite value in the HDR chain (ROADMAP, Known issues).
+- Found on the way (pre-existing): a tiny, overexposed, fully lit Earth (seen from
+  1.5 × 10⁶ km above the subsolar point) drew black. Fixed 2026-12-24: layers each at the
+  half-float clamp added to +Inf, which ACES turned into NaN; the output and meter passes
+  now clamp what they read (`render/postprocess.ts`; test in `tests/e2e/exposure.spec.ts`).
 
 ## Astrology, as coordinates — added 2026-12-18
 
