@@ -106,6 +106,9 @@ test.describe('the device’s position', () => {
 });
 
 test('coordinates typed in take the nearest city’s time zone', async ({ page }) => {
+  // Five fields typed into while the scene draws behind the dialog: 2.8 of its 3 minutes on
+  // a slow GitHub runner (2026-12-24).
+  test.slow();
   const app = await openApp(page, `?gl=1&${T}`);
   const dialog = await openPicker(page);
   await dialog.getByRole('button', { name: 'Enter coordinates' }).click();

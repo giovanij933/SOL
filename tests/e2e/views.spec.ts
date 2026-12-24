@@ -158,6 +158,10 @@ test('a view saved on this device opens again after a reload, until deleted', as
 });
 
 test('a moment opens with its own place; the user’s stays theirs', async ({ page }) => {
+  // The eclipse moment draws Earth up close, among the heaviest frames, behind dialogs whose
+  // every step waits on frames: on GitHub's runners 2.2 to 2.8 minutes, and over 3 on a slow
+  // one (2026-12-24).
+  test.slow();
   const app = await openApp(page, '?gl=1&t=2026-12-13T12:00:00Z');
   // The user's place: Vienna, chosen from the list.
   await page.getByTestId('clock-place').click();

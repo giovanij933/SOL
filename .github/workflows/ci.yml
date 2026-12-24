@@ -68,11 +68,12 @@ jobs:
     # times slower than on the machine the suite was built on (0.6 frames/s at 1280 × 800),
     # and its WebGPU device is lost at start-up ("A valid external Instance reference no
     # longer exists"). CI runs the functional tests on WebGL 2 with one browser at a time,
-    # in two shards side by side (one took 18 to over 30 minutes, as runners vary); the
-    # rendering suite (`pnpm test:e2e`, both backends) runs locally. See PROGRESS.md.
+    # in two shards side by side (one took 15 to 37 minutes, as runners vary: a slow one
+    # draws 1.7 times slower than the last); the rendering suite (`pnpm test:e2e`, both
+    # backends) runs locally. See PROGRESS.md.
     name: End-to-end ${{ matrix.shard }}/2 (functional tests; WebGL 2 on SwiftShader)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
