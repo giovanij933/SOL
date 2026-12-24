@@ -4,6 +4,7 @@ import { getCatalog } from '@/catalog';
 import { makeJD } from '@/core/time';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
 import { createDe440Provider } from '@/ephemeris/providers/de440';
+import { createJplMoonProvider, parseMoonChunk } from '@/ephemeris/providers/jplMoons';
 import { PrecisionLoader } from './precision';
 
 const DIR = new URL('../../public/data/de440/', import.meta.url);
@@ -151,5 +152,39 @@ describe('PrecisionLoader', () => {
     expect(none.chunks()).toEqual([]);
     expect(none.loader.settled).toBe(true);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('no chunk list'));
+  });
+});
+
+describe('PrecisionLoader for the moons', () => {
+  it('fetches from data/moons/ and moves the moons onto JPL’s ephemerides', async () => {
+    const MOONS = new URL('../../public/data/moons/', import.meta.url);
+    const urls: string[] = [];
+    const load = (url: string): Promise<ArrayBuffer> => {
+      urls.push(url);
+      const b = readFileSync(new URL(url.slice(url.lastIndexOf('/') + 1), MOONS));
+      return Promise.resolve(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    };
+    const moons = createJplMoonProvider();
+    const eph = createEphemeris(catalog, { precision: [moons] });
+    const loader = new PrecisionLoader(
+      moons,
+      () => eph.invalidate(),
+      load,
+      () => 0,
+      {
+        dir: 'moons',
+        label: 'JPL moons',
+        parse: parseMoonChunk,
+      },
+    );
+    const t = at(15, 100.5);
+    expect(eph.sourceOf('titan', t).provider).toBe('tass17');
+    loader.need(t, 1);
+    await loader.start('/');
+    await vi.waitFor(() => expect(loader.settled).toBe(true));
+    expect(urls).toEqual(['/data/moons/manifest.json', '/data/moons/moons-15.bin']);
+    expect(loader.heldChunks()).toEqual([15]);
+    expect(eph.sourceOf('titan', t)).toMatchObject({ provider: 'jpl-moons', tier: 'P' });
+    expect(eph.sourceOf('io', t).provider).toBe('jpl-moons');
   });
 });

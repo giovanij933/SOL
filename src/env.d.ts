@@ -9,3 +9,4 @@ declare const __MAPS_CACHE__: string;
 
 /** The service worker's cache of DE440 chunks, named after the chunk list (vite.config.ts). */
 declare const __DE440_CACHE__: string;
+declare const __MOONS_CACHE__: string;

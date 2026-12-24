@@ -14,7 +14,8 @@
  */
 
 import type { JulianDate } from '@/core/time';
-import { parseDe440Chunk, type De440Provider } from '@/ephemeris/providers/de440';
+import type { ChunkedProvider } from '@/ephemeris/providers/chunked';
+import { parseDe440Chunk } from '@/ephemeris/providers/de440';
 
 interface ManifestChunk {
   readonly index: number;
@@ -49,7 +50,20 @@ async function fetchBytes(url: string): Promise<ArrayBuffer> {
   return res.arrayBuffer();
 }
 
-export class PrecisionLoader {
+/** What a loader fetches: DE440's planets (the default) or JPL's moons. */
+export interface ChunkSource<C extends { readonly index: number }> {
+  /** Folder under `data/`. */
+  readonly dir: string;
+  /** For messages. */
+  readonly label: string;
+  readonly parse: (bytes: ArrayBuffer) => C;
+}
+
+const DE440_SOURCE = { dir: 'de440', label: 'DE440', parse: parseDe440Chunk };
+
+export class PrecisionLoader<
+  C extends { readonly index: number } = ReturnType<typeof parseDe440Chunk>,
+> {
   private manifest: Manifest | null = null;
   private manifestFailed = false;
   private base = '';
@@ -63,25 +77,28 @@ export class PrecisionLoader {
   private last: { tdb: JulianDate; rate: number } | null = null;
 
   constructor(
-    private readonly provider: De440Provider,
+    private readonly provider: ChunkedProvider<C>,
     private readonly onChange: () => void,
     private readonly load: Load = fetchBytes,
     private readonly now: () => number = () => performance.now(),
+    private readonly source: ChunkSource<C> = DE440_SOURCE as unknown as ChunkSource<C>,
   ) {}
 
   /** Read the manifest; chunks follow as `need` asks for them. */
   async start(baseUrl: string): Promise<void> {
-    this.base = `${baseUrl}data/de440/`;
+    this.base = `${baseUrl}data/${this.source.dir}/`;
     try {
       const text = new TextDecoder().decode(await this.load(`${this.base}manifest.json`));
       const m = JSON.parse(text) as Manifest;
       const chunks: readonly ManifestChunk[] = Array.isArray(m.chunks) ? m.chunks : [];
-      if (!(m.spanDays > 0) || chunks.length === 0) throw new Error('not a DE440 manifest');
+      if (!(m.spanDays > 0) || chunks.length === 0) throw new Error('not a chunk manifest');
       for (const c of chunks) this.files.set(c.index, c.file);
       this.manifest = m;
     } catch (e) {
       this.manifestFailed = true;
-      console.warn(`DE440: no chunk list (${String(e)}); positions from astronomy-engine.`);
+      console.warn(
+        `${this.source.label}: no chunk list (${String(e)}); positions from the theories.`,
+      );
       return;
     }
     if (this.last) this.need(this.last.tdb, this.last.rate);
@@ -119,6 +136,14 @@ export class PrecisionLoader {
     return [...this.held].sort((a, b) => a - b);
   }
 
+  /** Addresses of the chunks held or on their way (app/pwa.ts keeps them for offline use). */
+  wantedUrls(): string[] {
+    return [...new Set([...this.held, ...this.loading])].flatMap((i) => {
+      const file = this.files.get(i);
+      return file === undefined ? [] : [`${this.base}${file}`];
+    });
+  }
+
   private fetchChunk(index: number, t: number): void {
     const file = this.files.get(index);
     if (file === undefined) return;
@@ -129,7 +154,7 @@ export class PrecisionLoader {
     this.loading.add(index);
     this.load(`${this.base}${file}`)
       .then((bytes) => {
-        const chunk = parseDe440Chunk(bytes);
+        const chunk = this.source.parse(bytes);
         if (chunk.index !== index) throw new Error(`${file} holds chunk ${chunk.index}`);
         this.provider.add(chunk);
         this.held.add(index);
@@ -143,7 +168,7 @@ export class PrecisionLoader {
         // nothing to report.
         if (offline()) return;
         console.warn(
-          `DE440: chunk ${index} did not load (${String(e)}); astronomy-engine meanwhile.`,
+          `${this.source.label}: chunk ${index} did not load (${String(e)}); the theories meanwhile.`,
         );
       })
       .finally(() => this.loading.delete(index));

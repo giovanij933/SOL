@@ -17,6 +17,8 @@ import { decimalYear, Instant } from '@/core/time';
 import { AU_KM } from '@/core/units/constants';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
 import { createDe440Provider } from '@/ephemeris/providers/de440';
+import { createJplMoonProvider, parseMoonChunk } from '@/ephemeris/providers/jplMoons';
+import type { ChebyshevChunk } from '@/ephemeris/providers/de440';
 import { ApparentPlaces } from '@/sim/apparent';
 import { CameraController, type CameraPose } from '@/sim/camera';
 import { inFullAccuracyRange, SimClock, formatRate } from '@/sim/clock';
@@ -81,6 +83,7 @@ const TELEMETRY_PERIOD = 0.1;
 /** Display names for ephemeris providers (tiers: see ADR-0003). */
 const PROVIDER_NAMES: Record<string, string> = {
   de440: 'JPL DE440',
+  'jpl-moons': 'JPL satellite ephemerides',
   'astronomy-engine': 'astronomy-engine',
   kepler: 'Two-body Kepler',
   tass17: 'TASS 1.7',
@@ -118,6 +121,8 @@ export class OrreryApp {
   readonly world: World;
   /** DE440 chunks as the clock needs them: the precision tier (app/precision.ts). */
   readonly precision: PrecisionLoader;
+  /** JPL's moons, chunk for chunk with DE440's (ADR-0018). */
+  readonly moonPrecision: PrecisionLoader<ChebyshevChunk>;
   readonly scale: ScaleModel;
   /** The sky view's apparent places, written over the displayed positions each frame. */
   readonly apparent: ApparentPlaces;
@@ -178,13 +183,26 @@ export class OrreryApp {
   constructor(initial: ViewState = {}) {
     this.catalog = getCatalog();
     const de440 = createDe440Provider();
-    const ephemeris = createEphemeris(this.catalog, { precision: [de440] });
+    const moons = createJplMoonProvider();
+    const ephemeris = createEphemeris(this.catalog, { precision: [de440, moons] });
     this.world = new World(this.catalog, ephemeris);
     this.precision = new PrecisionLoader(de440, () => ephemeris.invalidate());
+    this.moonPrecision = new PrecisionLoader(
+      moons,
+      () => ephemeris.invalidate(),
+      undefined,
+      undefined,
+      {
+        dir: 'moons',
+        label: 'JPL moons',
+        parse: parseMoonChunk,
+      },
+    );
     this.clock = new SimClock(initial.instant ? { start: initial.instant } : {});
     if (initial.rate !== undefined && initial.rate !== 1) this.clock.setRate(initial.rate);
     if (initial.paused) this.clock.pause();
     this.precision.need(this.clock.instant.tdb, this.clock.rate);
+    this.moonPrecision.need(this.clock.instant.tdb, this.clock.rate);
     this.world.update(this.clock.instant);
     const focus = initial.focus && this.canFocus(initial.focus) ? initial.focus : 'earth';
     this.store = createAppStore({
@@ -273,6 +291,7 @@ export class OrreryApp {
     this.opts = opts;
     // The chunk for the clock's time loads while the renderer comes up.
     void this.precision.start(opts.baseUrl);
+    void this.moonPrecision.start(opts.baseUrl);
     if (opts.resolution === undefined || opts.resolution === 'auto') {
       this.dynres = new DynamicResolution();
       // A tab coming back starts afresh: its first frames are not a measure of anything.
@@ -820,6 +839,7 @@ export class OrreryApp {
     }
     const instant = this.clock.tick(dt);
     this.precision.need(instant.tdb, this.clock.rate);
+    this.moonPrecision.need(instant.tdb, this.clock.rate);
     this.world.update(instant);
     // Animate the true ↔ readable blend (log-space, smootherstep over 1.2 s).
     if (this.scaleT < 1) {

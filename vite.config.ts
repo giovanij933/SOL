@@ -43,6 +43,11 @@ const de440Now = de440Layout.chunks.filter(
 );
 const de440Cache = `orrery-de440-${createHash('sha256').update(de440List).digest('hex').slice(0, 12)}`;
 
+// JPL's moons (data/moons/, ADR-0018): 2.5 MB a decade, too much to keep at install; a decade
+// is kept once it has been used, and the theories stand in offline before that.
+const moonList = readFileSync(new URL('./public/data/moons/manifest.json', import.meta.url));
+const moonCache = `orrery-moons-${createHash('sha256').update(moonList).digest('hex').slice(0, 12)}`;
+
 export default defineConfig({
   base,
   plugins: [
@@ -88,6 +93,7 @@ export default defineConfig({
           '**/*.{js,css,html,svg,woff2}',
           'data/*',
           'data/de440/manifest.json',
+          'data/moons/manifest.json',
           ...de440Now.map((c) => `data/de440/${c.file}`),
           'textures/manifest.json',
           'textures/*-{720,1024}.jpg',
@@ -109,6 +115,11 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: { cacheName: de440Cache, expiration: { maxEntries: 32 } },
           },
+          {
+            urlPattern: /\/data\/moons\/moons-\d+\.bin$/,
+            handler: 'CacheFirst',
+            options: { cacheName: moonCache, expiration: { maxEntries: 8 } },
+          },
         ],
       },
     }),
@@ -120,6 +131,7 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(pkg.version),
     __MAPS_CACHE__: JSON.stringify(mapsCache),
     __DE440_CACHE__: JSON.stringify(de440Cache),
+    __MOONS_CACHE__: JSON.stringify(moonCache),
   },
   worker: { format: 'es' },
   build: {

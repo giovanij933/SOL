@@ -1,0 +1,286 @@
+{
+  "format": "ORMN",
+  "version": 1,
+  "sources": [
+    {
+      "name": "jup365",
+      "reference": "JPL jup365 (R. A. Jacobson 2021)",
+      "url": "https://media.githubusercontent.com/media/MichyPortu08/Orbite-satelliti-medicei-github/6d8c20f33d8c8abe2496128603bac173f91e1d96/Orbite%20medicee/Kernel%20NASA/jup365.bsp",
+      "bytes": 1136581632,
+      "sha256": "dbf016c01ba4d022154838000cf3f06962cf958ddc503a366f7fe8f81495c5cb"
+    },
+    {
+      "name": "sat441",
+      "reference": "JPL sat441 (R. A. Jacobson 2022)",
+      "url": "https://media.githubusercontent.com/media/nrubbrecht/EnceladusRainbows/7b472101a877e15fc47a0ab50bb81c98b3ad4603/data/kernels/spk/sat441.bsp",
+      "bytes": 661592064,
+      "sha256": "d7e444a9ba7a52b8f448ff0747030789524d2f0c1212e4e2bd7f5fc3c96444d5"
+    },
+    {
+      "name": "ura111",
+      "reference": "JPL ura111 (R. A. Jacobson 2014)",
+      "url": "https://media.githubusercontent.com/media/BrenoRaiher/PHAROS/6283a028e357e508a67bdb2d6cb15e6509326e3d/Content/SPICEKernels/ura111.bsp",
+      "bytes": 160854016,
+      "sha256": "df9479a905e6d426732cd6d4b5b9c61c3fadf02831502761f6b2d8d0bb0e62ad"
+    }
+  ],
+  "note": "Moon minus planet centre, ICRF km, TDB; Chebyshev fits, float32",
+  "toleranceKm": 1.0,
+  "fitMaxErrorKm": {
+    "501": 0.4496,
+    "502": 0.9051,
+    "503": 0.8262,
+    "504": 0.3523,
+    "601": 0.9084,
+    "602": 0.6004,
+    "603": 0.9937,
+    "604": 0.9118,
+    "605": 0.9902,
+    "606": 0.9433,
+    "607": 0.9993,
+    "608": 0.9769,
+    "701": 0.9777,
+    "702": 0.8956,
+    "703": 0.9323,
+    "704": 0.7563,
+    "705": 0.8694
+  },
+  "notInChunks": {
+    "701": [
+      4,
+      24
+    ],
+    "702": [
+      4,
+      24
+    ],
+    "703": [
+      4,
+      24
+    ],
+    "704": [
+      4,
+      24
+    ],
+    "705": [
+      4,
+      24
+    ]
+  },
+  "generator": "pipeline/src/orrery_pipeline/de/moons.py",
+  "generated": "2026-12-24",
+  "startJd": 2396752.5,
+  "spanDays": 3680.0,
+  "chunks": [
+    {
+      "index": 4,
+      "file": "moons-04.bin",
+      "startJd": 2411472.5,
+      "endJd": 2415152.5,
+      "from": "1890-04-15",
+      "to": "1900-05-13",
+      "bytes": 2150260,
+      "sha256": "38d4a50a2eced91a63f6dff8afdc76478ebc692b39b39c433668c3e7661d4ddd"
+    },
+    {
+      "index": 5,
+      "file": "moons-05.bin",
+      "startJd": 2415152.5,
+      "endJd": 2418832.5,
+      "from": "1900-05-13",
+      "to": "1910-06-10",
+      "bytes": 2815516,
+      "sha256": "162b0834ddbab67bdd227278dd7e432b652c84d6a92e5f86d1470609951192e9"
+    },
+    {
+      "index": 6,
+      "file": "moons-06.bin",
+      "startJd": 2418832.5,
+      "endJd": 2422512.5,
+      "from": "1910-06-10",
+      "to": "1920-07-07",
+      "bytes": 2806156,
+      "sha256": "22903b311b19b88f9961901d2101c00f69fa8af7538179f0152bcf96dd1a6945"
+    },
+    {
+      "index": 7,
+      "file": "moons-07.bin",
+      "startJd": 2422512.5,
+      "endJd": 2426192.5,
+      "from": "1920-07-07",
+      "to": "1930-08-04",
+      "bytes": 2813884,
+      "sha256": "75a99f98e49bb93eb670a8628b3055f7118c5a883f82563072dc185b2192f459"
+    },
+    {
+      "index": 8,
+      "file": "moons-08.bin",
+      "startJd": 2426192.5,
+      "endJd": 2429872.5,
+      "from": "1930-08-04",
+      "to": "1940-08-31",
+      "bytes": 2813884,
+      "sha256": "6276dbbb7c9b2e7b1b56ffffc22bee4ec3b71c6b1612ff966df80dfa4e503b72"
+    },
+    {
+      "index": 9,
+      "file": "moons-09.bin",
+      "startJd": 2429872.5,
+      "endJd": 2433552.5,
+      "from": "1940-08-31",
+      "to": "1950-09-28",
+      "bytes": 2817196,
+      "sha256": "be3d4418d3227448f8b60e505d104e0a1c1f59a72f4b99bd7214a10aae436a01"
+    },
+    {
+      "index": 10,
+      "file": "moons-10.bin",
+      "startJd": 2433552.5,
+      "endJd": 2437232.5,
+      "from": "1950-09-28",
+      "to": "1960-10-25",
+      "bytes": 2819404,
+      "sha256": "4f75cc429675f86bbb6e17ada9d0fe354a8ce99318628a4f319062196a9dd24c"
+    },
+    {
+      "index": 11,
+      "file": "moons-11.bin",
+      "startJd": 2437232.5,
+      "endJd": 2440912.5,
+      "from": "1960-10-25",
+      "to": "1970-11-22",
+      "bytes": 2812780,
+      "sha256": "c406f793a8edf66ba0c7959b94062a14b2fb0f93f7fe4ae363830e716e61b2fb"
+    },
+    {
+      "index": 12,
+      "file": "moons-12.bin",
+      "startJd": 2440912.5,
+      "endJd": 2444592.5,
+      "from": "1970-11-22",
+      "to": "1980-12-19",
+      "bytes": 2819404,
+      "sha256": "2062715e4af8214f66c6ef14acef87913d96b16ef6d187e835f84ec38e4e45e1"
+    },
+    {
+      "index": 13,
+      "file": "moons-13.bin",
+      "startJd": 2444592.5,
+      "endJd": 2448272.5,
+      "from": "1980-12-19",
+      "to": "1991-01-16",
+      "bytes": 2805100,
+      "sha256": "2a3a76c0d2dfdcd002206ab192a142a7c069648867142f2857930c7796586d2c"
+    },
+    {
+      "index": 14,
+      "file": "moons-14.bin",
+      "startJd": 2448272.5,
+      "endJd": 2451952.5,
+      "from": "1991-01-16",
+      "to": "2001-02-12",
+      "bytes": 2819404,
+      "sha256": "b242b785313e7064b1180272c492ce3052cba96edff5049313863fd4289991f8"
+    },
+    {
+      "index": 15,
+      "file": "moons-15.bin",
+      "startJd": 2451952.5,
+      "endJd": 2455632.5,
+      "from": "2001-02-12",
+      "to": "2011-03-12",
+      "bytes": 2809468,
+      "sha256": "aac0044a9c179723950d641a768abb722edca3eb866d80b621043f52fbaffa5b"
+    },
+    {
+      "index": 16,
+      "file": "moons-16.bin",
+      "startJd": 2455632.5,
+      "endJd": 2459312.5,
+      "from": "2011-03-12",
+      "to": "2021-04-08",
+      "bytes": 2807260,
+      "sha256": "bf3a251cdbc6e6b32864800b39fcd40d427be0caabc2ec80beaa7320d4b7ae98"
+    },
+    {
+      "index": 17,
+      "file": "moons-17.bin",
+      "startJd": 2459312.5,
+      "endJd": 2462992.5,
+      "from": "2021-04-08",
+      "to": "2031-05-06",
+      "bytes": 2813884,
+      "sha256": "264e917f6a087c48115570ec9acc640903632899c56c753d822f5df844433223"
+    },
+    {
+      "index": 18,
+      "file": "moons-18.bin",
+      "startJd": 2462992.5,
+      "endJd": 2466672.5,
+      "from": "2031-05-06",
+      "to": "2041-06-02",
+      "bytes": 2813884,
+      "sha256": "459a5ab1c3f1e077c9e0448f76eb06dbdf0f8949ffe7a98ff614b39ce1af8b53"
+    },
+    {
+      "index": 19,
+      "file": "moons-19.bin",
+      "startJd": 2466672.5,
+      "endJd": 2470352.5,
+      "from": "2041-06-02",
+      "to": "2051-06-30",
+      "bytes": 2813884,
+      "sha256": "90a689952b2e62662aa8eca84effebb2b1d55ade62ae2b444c0c059c712e2cd0"
+    },
+    {
+      "index": 20,
+      "file": "moons-20.bin",
+      "startJd": 2470352.5,
+      "endJd": 2474032.5,
+      "from": "2051-06-30",
+      "to": "2061-07-27",
+      "bytes": 2812780,
+      "sha256": "b490590617e5682a7c397ea2b4aaa7ff77f4ea9029416a46f8efe7845ab8c3a7"
+    },
+    {
+      "index": 21,
+      "file": "moons-21.bin",
+      "startJd": 2474032.5,
+      "endJd": 2477712.5,
+      "from": "2061-07-27",
+      "to": "2071-08-24",
+      "bytes": 2819404,
+      "sha256": "61dafaa3432243d2b99377ab0bda78eea8becc7462e74fc7f801b202b89c9ce6"
+    },
+    {
+      "index": 22,
+      "file": "moons-22.bin",
+      "startJd": 2477712.5,
+      "endJd": 2481392.5,
+      "from": "2071-08-24",
+      "to": "2081-09-20",
+      "bytes": 2819404,
+      "sha256": "b898fc8f847381a970a6ff54c9b2534439979655d225372cb1b2902c427b7b8b"
+    },
+    {
+      "index": 23,
+      "file": "moons-23.bin",
+      "startJd": 2481392.5,
+      "endJd": 2485072.5,
+      "from": "2081-09-20",
+      "to": "2091-10-18",
+      "bytes": 2817196,
+      "sha256": "bf6cb44454fc31f23ca7e876511335ca17bbdb09ec8bcd60dc5d2f77c344c756"
+    },
+    {
+      "index": 24,
+      "file": "moons-24.bin",
+      "startJd": 2485072.5,
+      "endJd": 2488752.5,
+      "from": "2091-10-18",
+      "to": "2101-11-15",
+      "bytes": 2142580,
+      "sha256": "8a99757810fda9586cc9ddcd6c8917684a31f06cfabf23bc3cbebde32e9fe876"
+    }
+  ]
+}

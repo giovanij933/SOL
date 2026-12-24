@@ -25,6 +25,10 @@ COMMANDS: dict[str, tuple[str, str]] = {
     ),
     "textures": ("orrery_pipeline.data.textures", "Generate multi-resolution textures"),
     "de": ("orrery_pipeline.de.chunks", "Generate DE440 Chebyshev chunks for the precision tier"),
+    "moons": (
+        "orrery_pipeline.de.moons",
+        "Fit JPL's satellite ephemerides into chunks for the precision tier (fetches slices)",
+    ),
 }
 
 

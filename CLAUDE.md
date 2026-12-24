@@ -22,6 +22,7 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
 | Pipeline: regenerate tables   | `cd pipeline && uv run orrery-pipeline tables`                               |
 | Pipeline: regenerate fixtures | `cd pipeline && uv run orrery-pipeline fixtures`                             |
 | Pipeline: DE440 chunks        | `cd pipeline && uv run orrery-pipeline de` (needs `.cache/raw/de440s.bsp`)   |
+| Pipeline: JPL moon chunks     | `cd pipeline && uv run orrery-pipeline moons` (fetches ~400 MB of slices)    |
 | Pipeline checks               | `cd pipeline && uv run ruff check && uv run mypy src tests && uv run pytest` |
 
 ## Invariants — never break these
@@ -202,9 +203,11 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   over the Moon and Earth's limb. Dim text drawn over the scene without a panel uses
   `--ink-2`; `--ink-3` is for panels.
 - Positions come from DE440 (tier P) only where its chunk for that decade is held
-  (`app/precision.ts`); before it arrives, astronomy-engine's places differ by up to 2,900
-  km from the barycentre (Earth and the Moon together) and, seen from Earth, up to 21.5″
-  (Saturn). `openApp` waits for `precision.settled`; a test that jumps in time and measures
+  (`app/precision.ts`), and the moons of Jupiter, Saturn and Uranus from JPL's only where
+  theirs is (`app.moonPrecision`; the theories are up to 12,000 km off). Before DE440's
+  arrives, astronomy-engine's places differ by up to 2,900 km from the barycentre (Earth
+  and the Moon together) and, seen from Earth, up to 21.5″ (Saturn). `openApp` waits for
+  both loaders to settle; a test that jumps in time and measures
   positions waits for it again. The orbit worker and the events worker have no chunks:
   orbit paths and the Today report stay on the B tier. A test that compares where a planet
   appears with astronomy-engine to arcseconds moves astronomy-engine's place to DE440's

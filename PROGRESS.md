@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016) · upgrade 5, point the phone at the sky, done 2026-12-24 (below; ADR-0017)
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016) · upgrade 5, point the phone at the sky, done 2026-12-24 (below; ADR-0017) · upgrade 2, the moons at JPL's precision, done 2026-12-24 (below; ADR-0018)
 
 ### M1 exit criteria
 
@@ -1067,6 +1067,31 @@ tradition; the reading says so too.
 - Tests: 22 unit and accuracy tests; `tests/e2e/pointing.spec.ts` (on CI's list): true north from the
   declination, a tipped and rolled phone where the model points it, the drag offset, Align
   on the Moon, stop and leave the sky. Not yet tried on a real phone (upgrade 1).
+
+## Upgrade 2: the moons at JPL's precision — done 2026-12-24
+
+- **Measured first**: the theories against JPL's ephemerides over 1890–2101 were off by
+  290–710 km (L1.2, the Galilean moons), 610–3760 km (TASS 1.7; Hyperion 12 080 km) and
+  960–2340 km (GUST86); Mars's moons by 18–25 km (mar097 samples).
+- **Data** (`pipeline/…/de/spk_slice.py`, `de/moons.py`): jup365, sat441 and ura111 from
+  GitHub mirrors pinned by commit (Git LFS pointers give size and SHA-256). Only the records
+  over 1890–2101 are fetched, by range requests, into sparse copies (412 MB of 1.96 GB). The
+  jup365 copy matches Horizons to 5 cm. Each moon, from its planet's centre, is fitted with
+  Chebyshev series per DE440 chunk, float32, within 1 km on 4N points per interval: 21
+  chunks, 55 MiB. ura111 covers 1900–2100, so the first and last chunks leave Uranus's
+  moons out.
+- **App** (`ephemeris/providers/jplMoons.ts`, a second `PrecisionLoader`): tier P before
+  the theories, a decade fetched with DE440's; the service worker keeps a decade once
+  used. The panel says "JPL satellite ephemerides".
+- Tests: `tests/accuracy/moons.test.ts` (22 + 2: every moon within 0.80 km of JPL at
+  2786 samples, chunks meet within 0.44 km, velocities, the theories' errors as
+  tolerances, Mars's included from mar097 samples); a loader unit test; the e2e test in
+  `ephemeris.spec.ts` (CI's list): only that decade's chunk fetched, Io, Titan, Hyperion
+  and Oberon within 1.7 km of JPL in the browser; 4 pipeline tests.
+- Found on the way: the eclipse-core e2e test (local) had grown from 2.4 to 3.3 min with
+  the night sky's layers, past its limit; marked slow. Headless Chromium now has
+  `DeviceOrientationEvent.requestPermission` and refuses unless the sensor permissions are
+  granted; the pointing test grants them.
 
 ## Environment notes
 

@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — the moons at JPL's precision
+
+- Jupiter's four large moons, Saturn's eight and Uranus's five now come from JPL's own
+  ephemerides (jup365, sat441, ura111), fitted to within 1 km, fetched a decade at a time
+  with the planets. The theories they replace were off by 290 to 3,800 km (Hyperion by
+  12,000 km), now measured in the accuracy tests. The information panel says
+  "JPL satellite ephemerides". Offline, a decade not yet visited uses the theories.
+
 ### Added — point the phone at the sky
 
 - **Point** (sky view, on a phone or tablet): hold the phone up and the view shows the

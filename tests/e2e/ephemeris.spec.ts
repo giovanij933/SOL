@@ -6,7 +6,8 @@
  * that it fetches only the chunk the clock is in; that the positions it then uses are
  * DE440's, to the millimetre, in the browser; that a jump in time fetches the new decade's
  * chunk and draws from it once it is in, even with the clock stopped; and that outside the
- * chunks positions come from astronomy-engine, as the information panel says.
+ * chunks positions come from astronomy-engine, as the information panel says. The moons'
+ * chunks (JPL's satellite ephemerides) come with DE440's, decade for decade.
  */
 
 import { readFileSync } from 'node:fs';
@@ -157,5 +158,68 @@ test('a jump in time fetches that decade’s chunk; outside the chunks, astronom
   const ref = moonFrom(then.file, tdb);
   const km = Math.hypot(drawn[0]! - ref[0]!, drawn[1]! - ref[1]!, drawn[2]! - ref[2]!);
   expect(km).toBeLessThan(TOL.ephemeris.precision.exactKm);
+  expect(app.problems).toEqual([]);
+});
+
+/** JPL's positions of the moons (pipeline: de/moons.py): [jd1, jd2, x, y, z] from the planet. */
+const jplMoons = JSON.parse(
+  readFileSync(new URL('../fixtures/moons/jpl.json', import.meta.url), 'utf8'),
+) as { samples: Record<string, [number, number, number, number, number][]> };
+
+test('the moons come from JPL’s ephemerides, from the decade’s chunk, as the panel says', async ({
+  page,
+}) => {
+  const moons: string[] = [];
+  page.on('request', (r) => {
+    const m = /\/data\/moons\/([^/]+)$/.exec(new URL(r.url()).pathname);
+    if (m) moons.push(m[1]!);
+  });
+  const T = '1997-06-01T12:00:00Z';
+  const app = await openApp(page, `?gl=1&t=${T}&focus=io`);
+  const chunk = chunkAt(jdOf(T));
+  expect(moons).toEqual(['manifest.json', `moons-${String(chunk.index).padStart(2, '0')}.bin`]);
+  expect(await page.evaluate(() => window.__orrery!.moonPrecision.heldChunks())).toEqual([
+    chunk.index,
+  ]);
+  await expect(page.locator('[data-tm="info-tier"]')).toHaveText('JPL satellite ephemerides');
+  await expect(page.locator('[data-tm="info-tier-level"]')).toHaveText(
+    'Tier P · numerical integration',
+  );
+
+  // JPL's positions in that decade, against the app's: Io, Titan, Hyperion, Oberon.
+  const cases = [
+    ['io', 'jupiter', '501'],
+    ['titan', 'saturn', '606'],
+    ['hyperion', 'saturn', '607'],
+    ['oberon', 'uranus', '704'],
+  ] as const;
+  const rows = cases.map(([id, centre, naif]) => ({
+    id,
+    centre,
+    rows: jplMoons.samples[naif]!.filter(([a, b]) => chunk.startJd <= a + b && a + b < chunk.endJd),
+  }));
+  const errors = await page.evaluate((rows) => {
+    const eph = window.__orrery!.world.ephemeris as unknown as {
+      baryState(b: string, t: { jd1: number; jd2: number }): Float64Array;
+      sourceOf(b: string, t: { jd1: number; jd2: number }): { provider: string };
+    };
+    return rows.map(({ id, centre, rows }) => {
+      let km = 0;
+      const sources = new Set<string>();
+      for (const [jd1, jd2, x, y, z] of rows) {
+        const t = { jd1, jd2 };
+        const m = eph.baryState(id, t);
+        const p = eph.baryState(centre, t);
+        km = Math.max(km, Math.hypot(m[0]! - p[0]! - x, m[1]! - p[1]! - y, m[2]! - p[2]! - z));
+        sources.add(eph.sourceOf(id, t).provider);
+      }
+      return { id, n: rows.length, km, sources: [...sources] };
+    });
+  }, rows);
+  for (const e of errors) {
+    expect.soft(e.n, e.id).toBeGreaterThanOrEqual(5);
+    expect.soft(e.sources, e.id).toEqual(['jpl-moons']);
+    expect.soft(e.km, e.id).toBeLessThan(Math.sqrt(3) * TOL.jplMoons.fitKm);
+  }
   expect(app.problems).toEqual([]);
 });

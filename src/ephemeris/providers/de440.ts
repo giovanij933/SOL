@@ -16,51 +16,74 @@
  */
 
 import type { JulianDate } from '@/core/time';
-import type { BodyId, EphemerisProvider, State6 } from '../types';
+import type { BodyId, State6 } from '../types';
+import type { ChunkedProvider } from './chunked';
 
-const MAGIC = 'ORDE';
-const VERSION = 1;
+const DAY_S = 86400;
 const HEADER_BYTES = 40;
 const BODY_BYTES = 24;
-const DAY_S = 86400;
 
 /** One body's records: data[record][x, y, z][k], km. */
-export interface De440Block {
+export interface ChebyshevBlock {
   readonly target: number;
   readonly centre: number;
   /** Coefficients per axis. */
   readonly n: number;
   readonly records: number;
   readonly intervalDays: number;
-  readonly data: Float64Array;
+  readonly data: Float64Array | Float32Array;
 }
 
-export interface De440Chunk {
+export type De440Block = ChebyshevBlock;
+
+/** A chunk's header and blocks, in either layout (DE440's float64 "ORDE", the moons' float32 "ORMN"). */
+export interface ChebyshevChunk {
   /** Chunks count from DE440's start, every `spanDays`. */
   readonly index: number;
   /** TDB Julian date of the first record. */
   readonly startJd: number;
   readonly spanDays: number;
-  /** DE440's Earth–Moon mass ratio. */
-  readonly emrat: number;
+  /** The header's last number: DE440's Earth–Moon mass ratio, or the moons' fit tolerance (km). */
+  readonly extra: number;
   /** By NAIF target. */
-  readonly blocks: ReadonlyMap<number, De440Block>;
+  readonly blocks: ReadonlyMap<number, ChebyshevBlock>;
 }
 
-/** Read an ORDE chunk, checking its layout (the pipeline's `decode` is the same). */
-export function parseDe440Chunk(buffer: ArrayBuffer): De440Chunk {
+export interface De440Chunk extends ChebyshevChunk {
+  /** DE440's Earth–Moon mass ratio. */
+  readonly emrat: number;
+}
+
+export interface ChunkFormat {
+  readonly magic: string;
+  readonly version: number;
+  /** For messages: "DE440", "Moon". */
+  readonly name: string;
+  readonly bytesPerCoefficient: 4 | 8;
+}
+
+const DE440_FORMAT: ChunkFormat = {
+  magic: 'ORDE',
+  version: 1,
+  name: 'DE440',
+  bytesPerCoefficient: 8,
+};
+
+/** Read a chunk of either layout, checking it (the pipeline's `decode`s are the same). */
+export function parseChebyshevChunk(buffer: ArrayBuffer, format: ChunkFormat): ChebyshevChunk {
+  const { name, bytesPerCoefficient: size } = format;
   const view = new DataView(buffer);
-  if (buffer.byteLength < HEADER_BYTES) throw new Error('Not a DE440 chunk');
+  if (buffer.byteLength < HEADER_BYTES) throw new Error(`Not a ${name} chunk`);
   const magic = String.fromCharCode(...new Uint8Array(buffer, 0, 4));
-  if (magic !== MAGIC) throw new Error('Not a DE440 chunk');
+  if (magic !== format.magic) throw new Error(`Not a ${name} chunk`);
   const version = view.getUint16(4, true);
-  if (version !== VERSION) throw new Error(`Unsupported DE440 chunk version ${version}`);
+  if (version !== format.version) throw new Error(`Unsupported ${name} chunk version ${version}`);
   const count = view.getUint16(6, true);
   const index = view.getUint32(8, true);
   const startJd = view.getFloat64(16, true);
   const spanDays = view.getFloat64(24, true);
-  const emrat = view.getFloat64(32, true);
-  const blocks = new Map<number, De440Block>();
+  const extra = view.getFloat64(32, true);
+  const blocks = new Map<number, ChebyshevBlock>();
   let offset = HEADER_BYTES + count * BODY_BYTES;
   for (let i = 0; i < count; i++) {
     const at = HEADER_BYTES + i * BODY_BYTES;
@@ -69,33 +92,40 @@ export function parseDe440Chunk(buffer: ArrayBuffer): De440Chunk {
     const n = view.getUint32(at + 8, true);
     const records = view.getUint32(at + 12, true);
     const intervalDays = view.getFloat64(at + 16, true);
-    const size = records * 3 * n;
-    if (offset + 8 * size > buffer.byteLength) throw new Error('DE440 chunk is truncated');
-    if (records * intervalDays !== spanDays) throw new Error('DE440 chunk records do not tile');
+    const length = records * 3 * n;
+    if (offset + size * length > buffer.byteLength) throw new Error(`${name} chunk is truncated`);
+    if (records * intervalDays !== spanDays) throw new Error(`${name} chunk records do not tile`);
     // Copied through the DataView: little-endian whatever the platform, and aligned.
-    const data = new Float64Array(size);
-    for (let k = 0; k < size; k++) data[k] = view.getFloat64(offset + 8 * k, true);
+    const data = size === 8 ? new Float64Array(length) : new Float32Array(length);
+    if (size === 8)
+      for (let k = 0; k < length; k++) data[k] = view.getFloat64(offset + 8 * k, true);
+    else for (let k = 0; k < length; k++) data[k] = view.getFloat32(offset + 4 * k, true);
     blocks.set(target, { target, centre, n, records, intervalDays, data });
-    offset += 8 * size;
+    offset += size * length;
   }
-  if (offset !== buffer.byteLength) throw new Error('DE440 chunk is longer than its layout');
-  return { index, startJd, spanDays, emrat, blocks };
+  if (offset !== buffer.byteLength) throw new Error(`${name} chunk is longer than its layout`);
+  return { index, startJd, spanDays, extra, blocks };
+}
+
+/** Read an ORDE chunk, checking its layout (the pipeline's `decode` is the same). */
+export function parseDe440Chunk(buffer: ArrayBuffer): De440Chunk {
+  const chunk = parseChebyshevChunk(buffer, DE440_FORMAT);
+  return { ...chunk, emrat: chunk.extra };
 }
 
 /**
- * Write the state (km, km/s) of a stored segment from its centre into `out`, times `scale`.
+ * Write the state (km, km/s) of a block from its centre into `out`, times `scale`.
  * The fraction of the day is added last, to a number smaller than a record, as jplephem does:
  * added to thousands of days it would be rounded to 35 ns, 2 mm of Mercury's motion.
  */
-function evaluate(
-  chunk: De440Chunk,
-  target: number,
+export function evaluateBlock(
+  b: ChebyshevBlock,
+  startJd: number,
   tdb: JulianDate,
   scale: number,
   out: State6,
 ): void {
-  const b = chunk.blocks.get(target)!;
-  const whole = tdb.jd1 - chunk.startJd; // exact (Sterbenz)
+  const whole = tdb.jd1 - startJd; // exact (Sterbenz)
   const record = Math.min(
     Math.max(Math.floor((whole + tdb.jd2) / b.intervalDays), 0),
     b.records - 1,
@@ -175,19 +205,7 @@ const SOURCES = new Map<BodyId, Source>([
   ['pluto-barycentre', { centre: 'ssb', target: 9, scale: ONE }],
 ]);
 
-export interface De440Provider extends EphemerisProvider {
-  /** Make a chunk's span available; it replaces a chunk with the same index. */
-  add(chunk: De440Chunk): void;
-  /** Forget a chunk (the app keeps a few). */
-  drop(index: number): void;
-  /** Indices of the chunks held. */
-  held(): number[];
-  /**
-   * The index of the chunk an instant falls in, counted as the chunks count, once one chunk
-   * has given the layout; null before.
-   */
-  indexAt(tdb: JulianDate): number | null;
-}
+export type De440Provider = ChunkedProvider<De440Chunk>;
 
 export function createDe440Provider(): De440Provider {
   const chunks = new Map<number, De440Chunk>();
@@ -212,7 +230,13 @@ export function createDe440Provider(): De440Provider {
     state(body, tdb, out) {
       const source = SOURCES.get(body)!;
       const chunk = chunkAt(tdb)!;
-      evaluate(chunk, source.target, tdb, source.scale(chunk.emrat), out);
+      evaluateBlock(
+        chunk.blocks.get(source.target)!,
+        chunk.startJd,
+        tdb,
+        source.scale(chunk.emrat),
+        out,
+      );
     },
     add(chunk) {
       const start = chunk.startJd - chunk.index * chunk.spanDays;

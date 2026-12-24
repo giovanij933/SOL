@@ -3,7 +3,8 @@
  * keeps the code, the data, every body's first map and DE440's chunk for the present decade
  * at install, and larger maps and other decades as they are used; with the network gone a
  * reload boots and draws, finds a city, computes the Today report and places today's Moon
- * from DE440.
+ * from DE440. JPL's moons for the decade the first visit used are kept once the worker is
+ * ready (app/pwa.ts), and serve the reload.
  */
 
 import { readFileSync } from 'node:fs';
@@ -75,6 +76,11 @@ test('installable; after the first visit it works offline', async ({ page, conte
   expect(
     stored.filter((p) => /^\/assets\/ibm-plex-sans-latin-wght-.*\.woff2$/.test(p!)),
   ).toHaveLength(1);
+  // The moons' chunk the first visit loaded (2026: chunk 17), fetched before the worker took
+  // the page over, is put in the moons' cache when the worker is ready: none other.
+  await expect
+    .poll(async () => (await storedPaths()).filter((p) => p.includes('/data/moons/moons-')))
+    .toEqual([expect.stringMatching(/^orrery-moons-[0-9a-f]{12} \/data\/moons\/moons-17\.bin$/)]);
   // Larger maps only once they are used: then they are kept, in a cache named after the maps.
   expect(stored).not.toContain('/textures/mercury-2048.jpg');
   expect(await page.evaluate(() => fetch('/textures/mercury-2048.jpg').then((r) => r.ok))).toBe(
@@ -157,6 +163,19 @@ test('installable; after the first visit it works offline', async ({ page, conte
       }),
     )
     .toBe('de440');
+  // Titan from JPL's ephemerides, from the chunk the first visit kept (the view's date).
+  await page.evaluate(() => {
+    const a = window.__orrery!;
+    a.jumpTo(a.clock.instant.plusSeconds(-86_400 * 7));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const a = window.__orrery!;
+        return a.world.ephemeris.sourceOf('titan', a.clock.instant.tdb).provider;
+      }),
+    )
+    .toBe('jpl-moons');
   // The failed loads allowed: the test's own, of a file never kept, and maps wider than
   // those kept at install (1024 px), which the app asks for when a body is large on screen
   // and, offline, never had (render/textures.ts falls back to the widest it holds; the

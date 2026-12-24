@@ -13,9 +13,10 @@ gives each upgrade's reason, work and proof; in order:
 1. **Real devices, then quality tiers**: iOS Safari, Android Chrome, desktop Safari and
    Firefox, with a screen reader on each; quality tiers and the first-frame budget from
    what they measure; a runner with a GPU so the rendering suite runs on every push.
-2. **The moons at JPL's precision**: JPL's satellite ephemerides (jup365, sat441, …) cut
-   into chunks like DE440's; the loader and evaluator carry over. The Galilean moons are
-   210–670 km off now.
+2. ~~**The moons at JPL's precision**~~: done 2026-12-24 (PROGRESS.md, ADR-0018) for the
+   moons of Jupiter, Saturn and Uranus, within 0.8 km of jup365, sat441 and ura111. Left:
+   Mars's moons (their theory is within 25 km of mar097, measured), Triton and Charon (no copy of
+   nep097 or plu060 was reachable), and a smaller format (55 MiB now).
 3. **Asteroids and comets at JPL's precision**: JPL's own solutions, non-gravitational
    forces included, fetched from Horizons by the monthly refresh and fitted with Chebyshev
    series in DE440's chunk format (replaces the cut n-body item; see Cuts).
@@ -140,8 +141,10 @@ Exit: P-tier tests within 1 m of DE440: met 2026-12-13 (PROGRESS.md).
 - **3I/ATLAS elements are provisional** (recalled, not read from JPL's SBDB, which was
   unreachable); a test checks them against its reported approaches to Mars, Earth and
   Jupiter.
-- **Moon theories** (TASS 1.7, GUST86, Mars satellites) are proven equal to their original
-  code, but not yet compared with Horizons here.
+- **Moon theories** (L1.2, TASS 1.7, GUST86, Mars satellites) are proven equal to their
+  original code and measured against JPL (tests/accuracy/moons.test.ts): hundreds to
+  thousands of km for the first three, which JPL's chunks replace where held; offline in a
+  decade not yet visited, they stand in.
 - **Charon** is placed by Pluto's rotation model without a calibration against JPL (no
   Horizons Pluto-centred vectors were available offline).
 - **Raw-data provenance**: the files fetched before the fetch log was made durable carry

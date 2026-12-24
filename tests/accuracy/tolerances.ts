@@ -9,6 +9,35 @@
 const ARCSEC_RAD = Math.PI / 648000;
 const MAS_RAD = ARCSEC_RAD / 1000;
 
+/**
+ * Theory vs JPL, by moon (km): see TOL.jplMoons.theoryKm. Measured maxima, 168 epochs (152 for
+ * Uranus's): Io 487 · Europa 292 · Ganymede 321 · Callisto 707 · Mimas 3760 · Enceladus 1473 ·
+ * Tethys 612 · Dione 713 · Rhea 819 · Titan 615 · Hyperion 12 080 · Iapetus 1702 · Ariel 961 ·
+ * Umbriel 2336 · Titania 1982 · Oberon 2284 · Miranda 1045. Mars's moons (theory kept; 118
+ * epochs of mar097, 1900–2100): Phobos 17.7 · Deimos 25.0.
+ */
+const THEORY = {
+  io: 520,
+  europa: 320,
+  ganymede: 350,
+  callisto: 750,
+  mimas: 4_000,
+  enceladus: 1_600,
+  tethys: 650,
+  dione: 750,
+  rhea: 900,
+  titan: 650,
+  hyperion: 13_000,
+  iapetus: 1_800,
+  ariel: 1_000,
+  umbriel: 2_500,
+  titania: 2_100,
+  oberon: 2_400,
+  miranda: 1_100,
+  phobos: 20,
+  deimos: 28,
+} as const;
+
 export const TOL = {
   time: {
     /** TAI−UTC vs ERFA iauDat: table lookup must be exact (incl. 1960s drift). Measured: 0. */
@@ -552,6 +581,26 @@ export const TOL = {
      * most places (its stated uncertainty), and local crustal anomalies can add degrees.
      */
     declinationDeg: 1e-4,
+  },
+  jplMoons: {
+    /**
+     * Chunks vs JPL's own positions (moons/jpl.json, 2786 samples), per axis: the pipeline
+     * fits each interval to 1 km, its float32 rounding included, checked on 4N points (its
+     * worst, 0.999 km, is in the manifest). Measured here 0.80 km (Iapetus); chunks meet
+     * within 0.44 km.
+     */
+    fitKm: 1.0,
+    /**
+     * Velocity vs the central difference of positions 30 s apart. Measured 1.4e-5 km/s: the
+     * difference's own error (float32 coefficients over 60 s), not the derivative's.
+     */
+    velocityKmS: 1e-4,
+    /**
+     * The theories that stand in without a chunk (L1.2, TASS 1.7, GUST86) vs JPL, 1890–2101
+     * (1900–2091 for Uranus's moons). Not an error of this code: the ports equal the
+     * original programs (moonPort). Tolerance = measured, rounded up, so a change shows.
+     */
+    theoryKm: THEORY,
   },
 } as const;
 
