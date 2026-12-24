@@ -69,7 +69,7 @@ const BUDGETS: readonly Budget[] = [
     files: precached,
     limitKiB: 11 * 1024,
     gzip: false,
-    why: '10.5 MiB on 2026-12-13, 0.7 of it DE440 for the present decade: what a first visit fetches in the background',
+    why: '10.5 MiB on 2026-12-13, 0.7 of it DE440 for the present decade and 0.1 the small bodies for it: what a first visit fetches in the background',
   },
 ];
 

@@ -24,3 +24,4 @@ To change a decision, write a new ADR that supersedes the old one — never rewr
 | [0016](0016-natal-readings.md)      | Natal readings at the user's request: the tradition's meanings, labelled as such         | Accepted |
 | [0017](0017-phone-pointing.md)      | Pointing the phone at the sky, from true north (the World Magnetic Model)                | Accepted |
 | [0018](0018-jpl-moons.md)           | The moons at JPL's precision: Chebyshev fits to jup365, sat441, ura111, beside DE440     | Accepted |
+| [0019](0019-jpl-small-bodies.md)    | Asteroids and comets at JPL's precision: Chebyshev fits to Horizons, segmented, float64  | Accepted |

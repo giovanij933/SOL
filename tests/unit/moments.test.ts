@@ -13,6 +13,10 @@ import { geodeticToItrs, observerState, toHorizontal } from '@/core/frames/topoc
 import { CityIndex, type CitiesDocument } from '@/core/place';
 import { Instant } from '@/core/time';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
+import {
+  createJplSmallBodyProvider,
+  parseSmallBodyChunk,
+} from '@/ephemeris/providers/jplSmallBodies';
 import { nextLocalSolarEclipse } from '@/events/eclipses';
 import { closestApproaches, separationDeg } from '@/events/planets';
 import { horizontal } from '@/events/sky';
@@ -174,12 +178,22 @@ describe('Hale–Bopp, 1997', () => {
 });
 
 describe('3I/ATLAS passes Mars, 2025', () => {
+  // As the app shows it: JPL Horizons' integration (the decade's small-body chunk, kept at
+  // install), not the two-body orbit from elements osculating 14 months later, past Jupiter.
+  const sb = createJplSmallBodyProvider();
+  const chunk = readFileSync(new URL('../../public/data/smallbodies/sb-17.bin', import.meta.url));
+  sb.add(
+    parseSmallBodyChunk(chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength)),
+  );
+  const precise = new World(catalog, createEphemeris(catalog, { precision: [sb] }));
+
   it('passes 29 million km from Mars at the moment', () => {
     const { t } = moment('3i-atlas-mars-2025');
+    expect(precise.ephemeris.sourceOf('3i-atlas', t.tdb).provider).toBe('jpl-small-bodies');
     let best = { km: Infinity, h: 0 };
     for (let h = -5 * 24; h <= 5 * 24; h++) {
-      world.update(t.plusSeconds(h * 3600));
-      const km = world.distanceKm('3i-atlas', 'mars');
+      precise.update(t.plusSeconds(h * 3600));
+      const km = precise.distanceKm('3i-atlas', 'mars');
       if (km < best.km) best = { km, h };
     }
     expect(Math.abs(best.h)).toBeLessThanOrEqual(1);

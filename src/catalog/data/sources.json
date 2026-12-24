@@ -86,8 +86,8 @@
     "title": "Mallama & Hilton (2018), Computing apparent planetary magnitudes for The Astronomical Almanac, Astron. Comput. 25:10",
     "url": "https://doi.org/10.1016/j.ascom.2018.08.002"
   },
-  "sbdb-pending": {
-    "title": "Comet elements entered from memory of JPL SBDB solutions; flagged provisional until the pipeline refreshes them from SBDB",
+  "sbdb": {
+    "title": "JPL Small-Body Database (SBDB) orbit solution, read from its API at full precision (solution named in the note)",
     "url": "https://ssd-api.jpl.nasa.gov/doc/sbdb.html"
   },
   "illustrative": {

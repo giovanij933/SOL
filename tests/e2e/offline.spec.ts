@@ -3,8 +3,9 @@
  * keeps the code, the data, every body's first map and DE440's chunk for the present decade
  * at install, and larger maps and other decades as they are used; with the network gone a
  * reload boots and draws, finds a city, computes the Today report and places today's Moon
- * from DE440. JPL's moons for the decade the first visit used are kept once the worker is
- * ready (app/pwa.ts), and serve the reload.
+ * from DE440 and Ceres from JPL Horizons (the small bodies' present decade is kept at install
+ * too). JPL's moons for the decade the first visit used are kept once the worker is ready
+ * (app/pwa.ts), and serve the reload.
  */
 
 import { readFileSync } from 'node:fs';
@@ -17,6 +18,14 @@ const de440 = JSON.parse(
   readFileSync(new URL('../../public/data/de440/manifest.json', import.meta.url), 'utf8'),
 ) as { spanDays: number; chunks: { file: string; startJd: number; endJd: number }[] };
 const jdNow = Date.now() / 86_400_000 + 2440587.5;
+// Likewise the small bodies' (data/smallbodies/, the same layout of decades).
+const sb = JSON.parse(
+  readFileSync(new URL('../../public/data/smallbodies/manifest.json', import.meta.url), 'utf8'),
+) as typeof de440;
+const presentSb = sb.chunks
+  .filter((c) => c.startJd <= jdNow + 0.02 * sb.spanDays)
+  .filter((c) => jdNow - 0.02 * sb.spanDays < c.endJd)
+  .map((c) => `/data/smallbodies/${c.file}`);
 const presentChunks = de440.chunks
   .filter((c) => c.startJd <= jdNow + 0.02 * de440.spanDays)
   .filter((c) => jdNow - 0.02 * de440.spanDays < c.endJd)
@@ -72,6 +81,10 @@ test('installable; after the first visit it works offline', async ({ page, conte
   expect([...new Set(stored.filter((p) => /^\/data\/de440\/de440-\d+\.bin$/.test(p!)))]).toEqual(
     presentChunks,
   );
+  // The asteroids' and comets' chunk for the present decade, and no other, at install.
+  expect([...new Set(stored.filter((p) => /^\/data\/smallbodies\/sb-\d+\.bin$/.test(p!)))]).toEqual(
+    presentSb,
+  );
   // The interface's own fonts.
   expect(
     stored.filter((p) => /^\/assets\/ibm-plex-sans-latin-wght-.*\.woff2$/.test(p!)),
@@ -81,6 +94,11 @@ test('installable; after the first visit it works offline', async ({ page, conte
   await expect
     .poll(async () => (await storedPaths()).filter((p) => p.includes('/data/moons/moons-')))
     .toEqual([expect.stringMatching(/^orrery-moons-[0-9a-f]{12} \/data\/moons\/moons-17\.bin$/)]);
+  // Likewise the small bodies' (app/pwa.ts), though the install keeps the present decade's:
+  // a first visit through a link to another decade keeps that one.
+  await expect
+    .poll(async () => (await storedPaths()).filter((p) => p.startsWith('orrery-sb-')))
+    .toEqual([expect.stringMatching(/^orrery-sb-[0-9a-f]{12} \/data\/smallbodies\/sb-17\.bin$/)]);
   // Larger maps only once they are used: then they are kept, in a cache named after the maps.
   expect(stored).not.toContain('/textures/mercury-2048.jpg');
   expect(await page.evaluate(() => fetch('/textures/mercury-2048.jpg').then((r) => r.ok))).toBe(
@@ -163,6 +181,13 @@ test('installable; after the first visit it works offline', async ({ page, conte
       }),
     )
     .toBe('de440');
+  // Ceres from JPL Horizons today: the present decade's chunk came with the install.
+  expect(
+    await page.evaluate(() => {
+      const a = window.__orrery!;
+      return a.world.ephemeris.sourceOf('ceres', a.clock.instant.tdb).provider;
+    }),
+  ).toBe('jpl-small-bodies');
   // Titan from JPL's ephemerides, from the chunk the first visit kept (the view's date).
   await page.evaluate(() => {
     const a = window.__orrery!;

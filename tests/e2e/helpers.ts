@@ -117,6 +117,8 @@ export interface DebugApp {
   precision: { settled: boolean; heldChunks(): number[] };
   /** JPL's moons, chunk for chunk with DE440's (app/precision.ts). */
   moonPrecision: { settled: boolean; heldChunks(): number[] };
+  /** JPL Horizons' asteroids and comets, likewise. */
+  smallBodyPrecision: { settled: boolean; heldChunks(): number[] };
   scale: { displayPos: Float64Array; radiusScale: Float64Array };
   scene: {
     /** Per-body apparent magnitude from the camera (sim/photometry.ts), by world index. */
@@ -248,13 +250,16 @@ export async function openApp(page: Page, query: string, minFrames = 3): Promise
   await page.goto(`/${query}${sep}debug=1`);
   await waitFrames(page, minFrames, 90_000);
   // The sky tables change the air's light when they land, a DE440 chunk every body's place
-  // (by up to a few arcseconds) and a moon chunk the moons' (by up to 12 000 km): let them
-  // land first.
+  // (by up to a few arcseconds), a moon chunk the moons' (by up to 12 000 km) and a
+  // small-body chunk the asteroids' and comets': let them land first.
   await page.waitForFunction(() => window.__orrery?.scene?.skyTablesSettled === true, undefined, {
     timeout: 30_000,
   });
   await page.waitForFunction(
-    () => window.__orrery?.precision.settled === true && window.__orrery.moonPrecision.settled,
+    () =>
+      window.__orrery?.precision.settled === true &&
+      window.__orrery.moonPrecision.settled &&
+      window.__orrery.smallBodyPrecision.settled,
     undefined,
     { timeout: 30_000 },
   );

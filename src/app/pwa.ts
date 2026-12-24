@@ -47,9 +47,9 @@ export function registerPwa(store: AppStore, keep: readonly KeepOnReady[] = []):
 }
 
 /**
- * The worker keeps large maps, DE440's and the moons' chunks in caches named after their contents
- * (vite.config.ts): once a build with changed ones runs, the caches of earlier ones are dead
- * weight.
+ * The worker keeps large maps and the chunks of DE440, the moons and the small bodies in
+ * caches named after their contents (vite.config.ts): once a build with changed ones runs,
+ * the caches of earlier ones are dead weight.
  */
 async function dropOldMapCaches(): Promise<void> {
   if (!('caches' in window)) return;
@@ -58,6 +58,7 @@ async function dropOldMapCaches(): Promise<void> {
       if (name.startsWith('orrery-maps') && name !== __MAPS_CACHE__) await caches.delete(name);
       if (name.startsWith('orrery-de440') && name !== __DE440_CACHE__) await caches.delete(name);
       if (name.startsWith('orrery-moons') && name !== __MOONS_CACHE__) await caches.delete(name);
+      if (name.startsWith('orrery-sb-') && name !== __SB_CACHE__) await caches.delete(name);
     }
   } catch {
     // Storage can be refused (private browsing, quotas): nothing to tidy then.
@@ -71,7 +72,8 @@ async function keepFiles(keep: readonly KeepOnReady[]): Promise<void> {
       const c = await caches.open(cache);
       for (const url of urls()) if (!(await c.match(url))) await c.add(url);
     } catch {
-      // Offline already, or storage refused: the theories stand in for that decade.
+      // Offline already, or storage refused: the lower tiers stand in for that decade (the
+      // moons' theories, the small bodies' two-body orbits).
     }
   }
 }

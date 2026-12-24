@@ -48,6 +48,15 @@ const de440Cache = `orrery-de440-${createHash('sha256').update(de440List).digest
 const moonList = readFileSync(new URL('./public/data/moons/manifest.json', import.meta.url));
 const moonCache = `orrery-moons-${createHash('sha256').update(moonList).digest('hex').slice(0, 12)}`;
 
+// JPL Horizons' asteroids and comets (data/smallbodies/, ADR-0019): a few tens of kB a decade,
+// kept at install for the present as DE440's are; others are kept once used.
+const sbList = readFileSync(new URL('./public/data/smallbodies/manifest.json', import.meta.url));
+const sbLayout = JSON.parse(sbList.toString()) as typeof de440Layout;
+const sbNow = sbLayout.chunks.filter(
+  (c) => c.startJd <= jdNow + de440Ahead && jdNow - de440Ahead < c.endJd,
+);
+const sbCache = `orrery-sb-${createHash('sha256').update(sbList).digest('hex').slice(0, 12)}`;
+
 export default defineConfig({
   base,
   plugins: [
@@ -87,13 +96,15 @@ export default defineConfig({
       includeManifestIcons: false,
       workbox: {
         // Kept at install: the code, its fonts, the data (the city list and the belts
-        // included), every body's first map (1024 px wide or less) and the DE440 chunk for
-        // the present, about 11 MB.
+        // included), every body's first map (1024 px wide or less) and the DE440 and
+        // small-body chunks for the present, about 11 MB.
         globPatterns: [
           '**/*.{js,css,html,svg,woff2}',
           'data/*',
           'data/de440/manifest.json',
           'data/moons/manifest.json',
+          'data/smallbodies/manifest.json',
+          ...sbNow.map((c) => `data/smallbodies/${c.file}`),
           ...de440Now.map((c) => `data/de440/${c.file}`),
           'textures/manifest.json',
           'textures/*-{720,1024}.jpg',
@@ -116,6 +127,11 @@ export default defineConfig({
             options: { cacheName: de440Cache, expiration: { maxEntries: 32 } },
           },
           {
+            urlPattern: /\/data\/smallbodies\/sb-\d+\.bin$/,
+            handler: 'CacheFirst',
+            options: { cacheName: sbCache, expiration: { maxEntries: 32 } },
+          },
+          {
             urlPattern: /\/data\/moons\/moons-\d+\.bin$/,
             handler: 'CacheFirst',
             options: { cacheName: moonCache, expiration: { maxEntries: 8 } },
@@ -132,6 +148,7 @@ export default defineConfig({
     __MAPS_CACHE__: JSON.stringify(mapsCache),
     __DE440_CACHE__: JSON.stringify(de440Cache),
     __MOONS_CACHE__: JSON.stringify(moonCache),
+    __SB_CACHE__: JSON.stringify(sbCache),
   },
   worker: { format: 'es' },
   build: {

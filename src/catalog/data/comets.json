@@ -128,17 +128,16 @@
         "kind": "kepler",
         "elements": {
           "centre": "sun",
-          "qAu": 1.3564,
-          "e": 6.139,
-          "iDeg": 175.113,
-          "nodeDeg": 322.157,
-          "periDeg": 128.01,
-          "tpJdTdb": 2460977.98,
-          "epochJdTdb": 2460977.98,
-          "gm": 132712440041.279419,
-          "source": "sbdb-pending",
-          "provisional": true,
-          "note": "Recalled JPL solution, not read from SBDB. Checked against the reported approaches: Mars 0.19 AU (2025-10-03), Earth 1.8 AU (2025-12-19), Jupiter 0.36 AU (2026-03-16). Refresh from SBDB when the pipeline has network access."
+          "qAu": 1.351998619400212,
+          "e": 6.123467394525528,
+          "iDeg": 175.2403121571192,
+          "nodeDeg": 323.0251782090054,
+          "periDeg": 128.7969426041922,
+          "tpJdTdb": 2460977.941795881,
+          "epochJdTdb": 2461340.5,
+          "gm": 132712440041.27942,
+          "source": "sbdb",
+          "note": "JPL SBDB solution 55 (2026-10-21; data arc 2025-10-03 to 2026-10-16), osculating at the epoch; its non-gravitational terms are left out here. Where a chunk is held the app uses JPL Horizons' integration of the solution instead (tier P, ADR-0019)."
         }
       },
       "render": { "color": "#cfe3f2", "albedo": 0.04, "material": "comet" },

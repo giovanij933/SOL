@@ -582,6 +582,45 @@ export const TOL = {
      */
     declinationDeg: 1e-4,
   },
+  jplSmallBodies: {
+    /**
+     * Fit vs JPL Horizons at 2578 instants the fit never saw (chunk edges, seeded instants,
+     * hourly windows near perihelia and close passes), per axis. Measured 0.418 km (Halley);
+     * segment and chunk joins 0.86 km (3D, two fits' errors); the pipeline fits each record to
+     * 0.5 km on its samples.
+     */
+    fitKm: 1.0,
+    /** Measured 2.5e-6 km/s against a 60 s central difference. */
+    velocityKmS: 1e-5,
+    /**
+     * The two-body orbits (tier K) that stand in without a chunk, vs the same positions, 3D,
+     * 1890–2101 (km): what the chunks are for. Measured: Ceres 3.19e7 · Pallas 1.19e8 · Juno
+     * 6.11e7 · Vesta 3.88e7 · Bennu 3.38e8 · Eris 6.21e5 · Haumea 6.42e5 · Makemake 3.49e5 ·
+     * Halley 5.51e8 · Hale–Bopp 4.26e8 · Hyakutake 2.54e8 · NEOWISE 2.36e8 · ʻOumuamua 1.88e9 ·
+     * Borisov 6.08e9 · 3I/ATLAS 4.90e8. Far from their elements' epoch they ignore a century
+     * of planetary pulls; the interstellar objects are 10¹⁰–10¹¹ km out in 1890. 3I/ATLAS's
+     * elements (SBDB, osculating in December 2026) come after Jupiter's pull in March 2026,
+     * and run back to 1890 they miss its inbound path by about 0.1 km/s: 1.55e8 with the
+     * provisional elements, which osculated before it.
+     */
+    twoBodyKm: {
+      ceres: 3.5e7,
+      pallas: 1.3e8,
+      juno: 6.7e7,
+      vesta: 4.3e7,
+      bennu: 3.7e8,
+      eris: 6.9e5,
+      haumea: 7.1e5,
+      makemake: 3.9e5,
+      halley: 6.1e8,
+      'hale-bopp': 4.7e8,
+      hyakutake: 2.8e8,
+      neowise: 2.6e8,
+      oumuamua: 2.1e9,
+      borisov: 6.7e9,
+      '3i-atlas': 5.4e8,
+    },
+  },
   jplMoons: {
     /**
      * Chunks vs JPL's own positions (moons/jpl.json, 2786 samples), per axis: the pipeline

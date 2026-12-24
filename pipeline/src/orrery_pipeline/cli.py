@@ -29,6 +29,10 @@ COMMANDS: dict[str, tuple[str, str]] = {
         "orrery_pipeline.de.moons",
         "Fit JPL's satellite ephemerides into chunks for the precision tier (fetches slices)",
     ),
+    "smallbodies": (
+        "orrery_pipeline.de.smallbodies",
+        "Fit JPL Horizons' asteroids and comets into chunks for the precision tier",
+    ),
 }
 
 

@@ -23,6 +23,7 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
 | Pipeline: regenerate fixtures | `cd pipeline && uv run orrery-pipeline fixtures`                             |
 | Pipeline: DE440 chunks        | `cd pipeline && uv run orrery-pipeline de` (needs `.cache/raw/de440s.bsp`)   |
 | Pipeline: JPL moon chunks     | `cd pipeline && uv run orrery-pipeline moons` (fetches ~400 MB of slices)    |
+| Pipeline: small-body chunks   | `cd pipeline && uv run orrery-pipeline smallbodies` (asks JPL Horizons)      |
 | Pipeline checks               | `cd pipeline && uv run ruff check && uv run mypy src tests && uv run pytest` |
 
 ## Invariants — never break these
@@ -203,16 +204,20 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   over the Moon and Earth's limb. Dim text drawn over the scene without a panel uses
   `--ink-2`; `--ink-3` is for panels.
 - Positions come from DE440 (tier P) only where its chunk for that decade is held
-  (`app/precision.ts`), and the moons of Jupiter, Saturn and Uranus from JPL's only where
-  theirs is (`app.moonPrecision`; the theories are up to 12,000 km off). Before DE440's
-  arrives, astronomy-engine's places differ by up to 2,900 km from the barycentre (Earth
-  and the Moon together) and, seen from Earth, up to 21.5″ (Saturn). `openApp` waits for
-  both loaders to settle; a test that jumps in time and measures
-  positions waits for it again. The orbit worker and the events worker have no chunks:
-  orbit paths and the Today report stay on the B tier. A test that compares where a planet
-  appears with astronomy-engine to arcseconds moves astronomy-engine's place to DE440's
-  first (`expectedFromDe440`, tests/e2e/sky.spec.ts): its Saturn is 10.5″ from DE440's on
-  that test's evening.
+  (`app/precision.ts`), the moons of Jupiter, Saturn and Uranus from JPL's only where
+  theirs is (`app.moonPrecision`; the theories are up to 12,000 km off), and the asteroids
+  and comets from JPL Horizons only where theirs is (`app.smallBodyPrecision`; the two-body
+  orbits are up to tens of AU off a century from their epoch). Before DE440's arrives,
+  astronomy-engine's places differ by up to 2,900 km from the barycentre (Earth and the
+  Moon together) and, seen from Earth, up to 21.5″ (Saturn). `openApp` waits for all three
+  loaders to settle; a test that jumps in time and measures positions waits for them
+  again. The orbit worker and the events worker have no chunks: orbit paths and the Today
+  report stay on the B tier, except that a small body placed from a chunk is drawn on its
+  osculating conic through that place (`OrbitJob.conicOnly`, sim/orbits.ts): its two-body
+  elements can be AUs away, and the body's own place is inserted into its line. A test
+  that compares where a planet appears with astronomy-engine to arcseconds moves
+  astronomy-engine's place to DE440's first (`expectedFromDe440`, tests/e2e/sky.spec.ts):
+  its Saturn is 10.5″ from DE440's on that test's evening.
 - Generated text files carry the date they were generated, and keep it when a rebuild
   changes nothing else (`pipeline/src/orrery_pipeline/stable.py`). A new generator writes
   through `tsgen.write`, `write_fixture` or `stable.write_text`, or the monthly refresh

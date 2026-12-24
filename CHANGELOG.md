@@ -5,6 +5,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — asteroids and comets at JPL's precision
+
+- The fifteen asteroids, dwarf planets and comets now come from JPL Horizons, each body's
+  own orbit solution integrated with the planets (and a comet's outgassing), fitted to
+  within 1 km and fetched a decade at a time; the present decade's comes with the install.
+  The two-body orbits they replace were off by up to 0.8 AU for the large asteroids, 3.7 AU
+  for Halley and 41 AU for Borisov far from their epochs, now measured in the accuracy
+  tests. The information panel says "JPL Horizons (orbit solution integrated)", and their
+  orbit lines are the osculating orbits through JPL's places. The monthly data refresh
+  asks Horizons again.
+- 3I/ATLAS's elements are JPL's (SBDB solution 55), no longer provisional.
+
 ### Added — the moons at JPL's precision
 
 - Jupiter's four large moons, Saturn's eight and Uranus's five now come from JPL's own

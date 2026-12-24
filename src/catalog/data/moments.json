@@ -31,8 +31,7 @@
       "when": "3 October 2025",
       "summary": "The third interstellar object known crosses the inner Solar System on a hyperbolic path, passing 29 million km from Mars.",
       "view": "t=2025-10-03T05:00:00Z&paused=1&focus=3i-atlas&mode=orbit&scale=readable&view=235,80,4.2e8&hide=belts",
-      "source": "sbdb-pending",
-      "provisional": true
+      "source": "sbdb"
     },
     {
       "id": "great-conjunction-2020",

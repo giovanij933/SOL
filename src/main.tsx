@@ -38,8 +38,13 @@ const start: StartOptions = {
 };
 syncUrl(app);
 // The present decade's moons are not kept at install (2.7 MB; vite.config.ts): keep the
-// first visit's.
-registerPwa(app.store, [{ cache: __MOONS_CACHE__, urls: () => app.moonPrecision.wantedUrls() }]);
+// first visit's. The small bodies' present decade is, but a first visit through a link to
+// another decade keeps that one too: without it, offline, its comets would be two-body,
+// AUs off there.
+registerPwa(app.store, [
+  { cache: __MOONS_CACHE__, urls: () => app.moonPrecision.wantedUrls() },
+  { cache: __SB_CACHE__, urls: () => app.smallBodyPrecision.wantedUrls() },
+]);
 
 if (params.get('debug') === '1' || import.meta.env.DEV) {
   (window as unknown as { __orrery: OrreryApp }).__orrery = app;

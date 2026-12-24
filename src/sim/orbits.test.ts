@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { getCatalog } from '@/catalog';
-import { Instant } from '@/core/time';
+import { addDays, Instant } from '@/core/time';
 import { AU_KM } from '@/core/units/constants';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
+import {
+  createJplSmallBodyProvider,
+  parseSmallBodyChunk,
+} from '@/ephemeris/providers/jplSmallBodies';
 import { evaluateOrbitSamples, type OrbitJob } from './orbitJob';
 import { eccentricAnomalyAtNormal, normalAngleAt, OrbitSampler } from './orbits';
 import { World } from './world';
@@ -183,5 +188,56 @@ describe('normal-angle sampling', () => {
       prev = dir;
     }
     expect((maxTurn * 180) / Math.PI).toBeLessThan(1.3);
+  });
+});
+
+describe('small bodies placed from JPL Horizons’ chunks (ADR-0019)', () => {
+  // Halley at its 1910 perihelion, where its two-body elements (osculating in 1986) put it
+  // 1.8 AU from where Horizons does: sampled from them, its line spiked out to the comet.
+  const t = Instant.fromIso('1910-04-20T12:00:00Z');
+  const sb = createJplSmallBodyProvider();
+  const chunk = readFileSync(new URL('../../public/data/smallbodies/sb-05.bin', import.meta.url));
+  sb.add(
+    parseSmallBodyChunk(chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength)),
+  );
+  const eph = createEphemeris(catalog, { precision: [sb] });
+  const w = new World(catalog, eph);
+  w.update(t);
+  const s = new OrbitSampler(w, createEphemeris(catalog));
+  s.sampleAll(t);
+  const halley = s.paths.find((p) => p.body.id === 'halley')!;
+
+  it('follow the osculating orbit through where the chunk puts them', () => {
+    expect(eph.sourceOf('halley', t.tdb).provider).toBe('jpl-small-bodies');
+    expect(halley.conicOnly).toBe(true);
+    expect(s.conicPaths.has('halley')).toBe(false);
+    const N = halley.count - 1;
+    const here = eph.relativeState('halley', 'sun', t.tdb);
+    for (let j = 0; j < 3; j++) expect(halley.rel[3 * N + j]).toBeCloseTo(here[j]!, 3);
+    // Along the trail near the comet the line stays on Horizons' path: the planets barely
+    // move the orbit in a few days (measured 6e-8 of its distance from the Sun, 5 km).
+    const r = Math.hypot(here[0]!, here[1]!, here[2]!);
+    let worst = 0;
+    for (let k = N - 10; k < N; k++) {
+      const there = eph.relativeState('halley', 'sun', addDays(t.tdb, halley.t[k]!));
+      const d = Math.hypot(
+        halley.rel[3 * k]! - there[0]!,
+        halley.rel[3 * k + 1]! - there[1]!,
+        halley.rel[3 * k + 2]! - there[2]!,
+      );
+      worst = Math.max(worst, d / r);
+    }
+    expect(worst).toBeLessThan(1e-6);
+  });
+
+  it('is replanned as the clock moves either way, and planets keep their sampled paths', () => {
+    expect(s.paths.find((p) => p.body.id === 'jupiter')!.conicOnly).toBe(false);
+    // Back along the trail by a whole spacing: a conic path is replanned, unlike the others.
+    const back = t.plusSeconds(-1.01 * halley.spacingDays * 86400);
+    w.update(back);
+    const before = halley.anchor;
+    s.work(back, 50);
+    while (halley.pending) s.work(back, 50);
+    expect(halley.anchor).not.toBe(before);
   });
 });

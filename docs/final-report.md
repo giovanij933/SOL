@@ -154,6 +154,11 @@ self-hosted machine.
 
 ### 2. The moons at JPL's precision
 
+> **Done 2026-12-24** (PROGRESS.md, ADR-0018): the moons of Jupiter, Saturn and Uranus
+> within 0.8 km of JPL's satellite ephemerides, 1890–2101. Mars's moons keep their theory
+> (within 25 km of mar097, measured); Triton and Charon keep theirs (no copy of nep097 or
+> plu060 was reachable).
+
 **Why:** with DE440 placing the planets and the Moon to the metre, the other planets'
 moons are now the largest errors among the major bodies.
 
@@ -178,6 +183,12 @@ major moons or a shorter span.
 against Horizons. The existing shadow tests on Jupiter then check the drawing.
 
 ### 3. Asteroids and comets at JPL's precision
+
+> **Done 2026-12-24** (PROGRESS.md, ADR-0019): the fifteen named small bodies within
+> 0.42 km of JPL Horizons, 1890–2101 (Bennu from 1900), asked again by the monthly refresh;
+> 3I/ATLAS's elements are now JPL's. The belts' dots stay two-body. Far from a comet's
+> observed arc its solution is Horizons' extrapolation: faithful to JPL, not proven against
+> the sky.
 
 **Why:** two-body orbits are the largest error left anywhere in the app, degrees over
 decades. Comets also need the non-gravitational forces that only JPL's own solutions
@@ -228,6 +239,10 @@ The physical exposure decides where any of it shows, as for the stars now.
 
 ### 5. Pointing the phone at the sky
 
+> **Done 2026-12-24** (PROGRESS.md, ADR-0017): the sky view follows the phone's
+> orientation, with true north from the World Magnetic Model 2025. Not yet tried on a real
+> phone.
+
 **Why:** the sky view already shows the sky from your place to about an arcsecond,
 through the air. On a phone, following the device's orientation turns it into the tool
 people reach for to answer "what is that?". It is the first item of the roadmap's
@@ -256,5 +271,5 @@ step from orientation to view, with emulated sensors, but not the sensors themse
 2. **Allow the refresh to open pull requests** (the setting above), then run it once
    from the Actions tab (Refresh data → Run workflow) rather than waiting for the 3rd of
    the month.
-3. **Choose the next upgrade.** Upgrade 1 needs devices. Without them, upgrade 2 is the
-   natural start: it reuses everything M5 built and has the clearest proof.
+3. **Upgrade 1 is the one left**, and it needs devices: upgrades 2 to 5 are done. Pointing
+   the phone at the sky (upgrade 5) is the first thing to try on one.

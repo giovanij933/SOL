@@ -8,7 +8,8 @@
 #   scripts/fetch-assets --force         fetch everything again (picks up new IERS data)
 #   scripts/fetch-assets --only iers     only sources whose name starts with "iers"
 #   scripts/fetch-assets --regenerate    then rebuild tables, fixtures, star data,
-#                                        textures and DE440 chunks, and list what changed
+#                                        textures, DE440 and small-body chunks, and list
+#                                        what changed
 #
 # Needs uv (https://docs.astral.sh/uv/). The raw inputs take about 270 MB and are never
 # committed; .cache/raw/fetch-log.json records which URL each file came from.
@@ -20,14 +21,15 @@
 
 set -euo pipefail
 
-usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; }
 
 regenerate=false
 fetch_args=()
+force=()
 while (($#)); do
   case "$1" in
     --regenerate) regenerate=true ;;
-    --force) fetch_args+=(--force) ;;
+    --force) fetch_args+=(--force) force=(--force) ;;
     --only)
       shift
       [[ $# -gt 0 && $1 != --* ]] || { echo "--only needs at least one name" >&2; exit 2; }
@@ -61,6 +63,10 @@ if $regenerate; then
     echo "Regenerating: $step"
     uv run orrery-pipeline "$step"
   done
+  # JPL Horizons' asteroids and comets: solutions change as observations come in. With
+  # --force the answers kept in .cache/raw/horizons-sb/ are asked for again (about 200 MB).
+  echo "Regenerating: smallbodies"
+  uv run orrery-pipeline smallbodies ${force[@]+"${force[@]}"}
   cd "$root"
   changed="$(git status --porcelain -- src tests/fixtures public/data public/textures)"
   if [[ -z $changed ]]; then

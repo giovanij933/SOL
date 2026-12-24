@@ -1,0 +1,374 @@
+{
+  "format": "orrery-smallbodies",
+  "version": 1,
+  "note": "Chebyshev fits to JPL Horizons' Sun-centred ICRF positions (TDB, km) of each body's own orbit solution; see pipeline/src/orrery_pipeline/de/smallbodies.py.",
+  "toleranceKm": 1.0,
+  "fitMaxErrorKm": 0.4179,
+  "sources": [
+    {
+      "id": "ceres",
+      "spkid": 20000001,
+      "target": "1 Ceres (A801 AA)",
+      "record": "1",
+      "solution": "2021-Apr-13 11:04:44",
+      "source": "JPL#48",
+      "hourlyWindows": []
+    },
+    {
+      "id": "pallas",
+      "spkid": 20000002,
+      "target": "2 Pallas (A802 FA)",
+      "record": "2",
+      "solution": "2026-Jun-05 03:03:25",
+      "source": "JPL#74",
+      "hourlyWindows": []
+    },
+    {
+      "id": "juno",
+      "spkid": 20000003,
+      "target": "3 Juno (A804 RA)",
+      "record": "3",
+      "solution": "2026-Jun-05 03:03:21",
+      "source": "JPL#144",
+      "hourlyWindows": []
+    },
+    {
+      "id": "vesta",
+      "spkid": 20000004,
+      "target": "4 Vesta (A807 FA)",
+      "record": "4",
+      "solution": "2021-Apr-13 11:15:57",
+      "source": "JPL#36",
+      "hourlyWindows": []
+    },
+    {
+      "id": "bennu",
+      "spkid": 20101955,
+      "solution": "2021-Jan-07 11:18:06",
+      "source": "ORX_merged_DE424",
+      "notInChunks": [
+        4
+      ],
+      "hourlyWindows": [
+        [
+          2419289.5,
+          2419318.5
+        ],
+        [
+          2473707.5,
+          2473736.5
+        ],
+        [
+          2473720.5,
+          2473730.5
+        ],
+        [
+          2481021.5,
+          2481050.5
+        ]
+      ]
+    },
+    {
+      "id": "eris",
+      "spkid": 20136199,
+      "target": "136199 Eris (2003 UB313)",
+      "record": "136199",
+      "solution": "2026-Jun-06 21:06:42",
+      "source": "JPL#103",
+      "hourlyWindows": []
+    },
+    {
+      "id": "haumea",
+      "spkid": 20136108,
+      "target": "136108 Haumea (2003 EL61)",
+      "record": "136108",
+      "solution": "2026-Jun-06 21:06:04",
+      "source": "JPL#132",
+      "hourlyWindows": []
+    },
+    {
+      "id": "makemake",
+      "spkid": 20136472,
+      "target": "136472 Makemake (2005 FY9)",
+      "record": "136472",
+      "solution": "2026-Jun-06 21:09:02",
+      "source": "JPL#130",
+      "hourlyWindows": []
+    },
+    {
+      "id": "halley",
+      "spkid": 1000036,
+      "target": "1P/Halley",
+      "record": "90000030",
+      "solution": "2025-Nov-21 15:57:34",
+      "arc": "1835-08-21 to 1994-01-11",
+      "source": "JPL#75",
+      "hourlyWindows": [
+        [
+          2418767.5,
+          2418796.5
+        ],
+        [
+          2446456.5,
+          2446485.5
+        ],
+        [
+          2474020.5,
+          2474048.5
+        ],
+        [
+          2474052.5,
+          2474081.5
+        ]
+      ]
+    },
+    {
+      "id": "hale-bopp",
+      "spkid": 1000132,
+      "target": "Hale-Bopp (C/1995 O1)",
+      "record": "90002260",
+      "solution": "2022-Aug-01 01:56:46",
+      "arc": "1993-04-27 to 2022-07-09",
+      "source": "JPL#226",
+      "hourlyWindows": []
+    },
+    {
+      "id": "hyakutake",
+      "spkid": 1000131,
+      "target": "Hyakutake (C/1996 B2)",
+      "record": "90002266",
+      "solution": "2021-Apr-15 23:29:47",
+      "arc": "1996-01-01 to 1996-11-02",
+      "source": "JPL#73",
+      "hourlyWindows": [
+        [
+          2450182.5,
+          2450226.5
+        ]
+      ]
+    },
+    {
+      "id": "neowise",
+      "spkid": 1003667,
+      "target": "NEOWISE (C/2020 F3)",
+      "record": "90004603",
+      "solution": "2024-Jul-30 14:57:24",
+      "arc": "2020-03-27 to 2021-06-08",
+      "source": "JPL#31",
+      "hourlyWindows": [
+        [
+          2459011.5,
+          2459056.5
+        ]
+      ]
+    },
+    {
+      "id": "oumuamua",
+      "spkid": 50788063,
+      "target": "1I/'Oumuamua (A/2017 U1)",
+      "record": "50326710",
+      "solution": "2018-Jun-26 12:17:57",
+      "source": "JPL#16",
+      "hourlyWindows": [
+        [
+          2457985.5,
+          2458026.5
+        ]
+      ]
+    },
+    {
+      "id": "borisov",
+      "spkid": 1003639,
+      "target": "Borisov (C/2019 Q4)",
+      "record": "90004572",
+      "solution": "2024-Jun-24 15:49:04",
+      "arc": "2019-02-24 to 2020-09-30",
+      "source": "JPL#54",
+      "hourlyWindows": []
+    },
+    {
+      "id": "3i-atlas",
+      "spkid": 1004083,
+      "target": "ATLAS (C/2025 N1)",
+      "record": "90004939",
+      "solution": "2026-Oct-21 09:51:09",
+      "arc": "2025-10-03 to 2026-10-16",
+      "source": "JPL#55",
+      "hourlyWindows": []
+    }
+  ],
+  "generator": "orrery-pipeline smallbodies",
+  "generated": "2026-12-24",
+  "startJd": 2396752.5,
+  "spanDays": 3680.0,
+  "chunks": [
+    {
+      "index": 4,
+      "file": "sb-04.bin",
+      "startJd": 2411472.5,
+      "endJd": 2415152.5,
+      "bytes": 94568,
+      "sha256": "babfdaf401965d173054374a545f791383cfbae581f1aa12e8bd5a5a4bb88748"
+    },
+    {
+      "index": 5,
+      "file": "sb-05.bin",
+      "startJd": 2415152.5,
+      "endJd": 2418832.5,
+      "bytes": 112216,
+      "sha256": "313c018b95f4d2b3505345d98d0a69e6dacd372af440b3e6b831c8cb973d2d06"
+    },
+    {
+      "index": 6,
+      "file": "sb-06.bin",
+      "startJd": 2418832.5,
+      "endJd": 2422512.5,
+      "bytes": 107224,
+      "sha256": "001fac963f2b9aa90b3f8da91916a4c51774d56aa5d47d049ae03e3de35c68c2"
+    },
+    {
+      "index": 7,
+      "file": "sb-07.bin",
+      "startJd": 2422512.5,
+      "endJd": 2426192.5,
+      "bytes": 104232,
+      "sha256": "89ff0acf2effc01f1eca4e2c08555ba1763d938c2c11a36644fa0d8b29bdad41"
+    },
+    {
+      "index": 8,
+      "file": "sb-08.bin",
+      "startJd": 2426192.5,
+      "endJd": 2429872.5,
+      "bytes": 104584,
+      "sha256": "ddb1e484f09f45d03866eef4b8fc50ad1881d54f48b3a47eef22ec409f7acf05"
+    },
+    {
+      "index": 9,
+      "file": "sb-09.bin",
+      "startJd": 2429872.5,
+      "endJd": 2433552.5,
+      "bytes": 104232,
+      "sha256": "f1dbe87ce45f961b0eb50ac8e05e11acc9840736499ad7ecb7ca9a66226202e5"
+    },
+    {
+      "index": 10,
+      "file": "sb-10.bin",
+      "startJd": 2433552.5,
+      "endJd": 2437232.5,
+      "bytes": 104232,
+      "sha256": "5de9d26ec68803109b54bb11435f929adb7c2a64bbd2485ee0ef7d427ec27067"
+    },
+    {
+      "index": 11,
+      "file": "sb-11.bin",
+      "startJd": 2437232.5,
+      "endJd": 2440912.5,
+      "bytes": 110216,
+      "sha256": "5912b340941da76e240c14b7449744286bc29c5d2b8d22129bb895621831dcf6"
+    },
+    {
+      "index": 12,
+      "file": "sb-12.bin",
+      "startJd": 2440912.5,
+      "endJd": 2444592.5,
+      "bytes": 104584,
+      "sha256": "3db3f4eec7bb18c8971a39e4ad9452fa6f3da9ea56e2aec546839af57f3b2e85"
+    },
+    {
+      "index": 13,
+      "file": "sb-13.bin",
+      "startJd": 2444592.5,
+      "endJd": 2448272.5,
+      "bytes": 109816,
+      "sha256": "e58b1bae4c975bd1e8b60374f75cc76de8cb6acf5eace70f8620e93f536f4203"
+    },
+    {
+      "index": 14,
+      "file": "sb-14.bin",
+      "startJd": 2448272.5,
+      "endJd": 2451952.5,
+      "bytes": 113256,
+      "sha256": "d4fc5b4f09f8ad733902bc8da70a7aac1d822040b96bc4504179d555028afbde"
+    },
+    {
+      "index": 15,
+      "file": "sb-15.bin",
+      "startJd": 2451952.5,
+      "endJd": 2455632.5,
+      "bytes": 108584,
+      "sha256": "a5899e7ce4c71bfc26bd6d05a4eacb102e96e556b7a697d23985477887fe7fd5"
+    },
+    {
+      "index": 16,
+      "file": "sb-16.bin",
+      "startJd": 2455632.5,
+      "endJd": 2459312.5,
+      "bytes": 109032,
+      "sha256": "1c98969f7a1d77c91f328c786d9de56b6752a76cd271b8fdb94f041511ea0dbf"
+    },
+    {
+      "index": 17,
+      "file": "sb-17.bin",
+      "startJd": 2459312.5,
+      "endJd": 2462992.5,
+      "bytes": 110344,
+      "sha256": "836d58a51f601f252868b488e275aba9d1d1719be28f44b05a4325610a74ef42"
+    },
+    {
+      "index": 18,
+      "file": "sb-18.bin",
+      "startJd": 2462992.5,
+      "endJd": 2466672.5,
+      "bytes": 104232,
+      "sha256": "a25e33a52d5f4cae734b0b4b2520c29fd17d27441cc689fe4d5f46d6c093edd9"
+    },
+    {
+      "index": 19,
+      "file": "sb-19.bin",
+      "startJd": 2466672.5,
+      "endJd": 2470352.5,
+      "bytes": 104232,
+      "sha256": "27d4a7cccca55164a2c5a5a55ab6ae784f8431582a6985e9929afda42ac40d2f"
+    },
+    {
+      "index": 20,
+      "file": "sb-20.bin",
+      "startJd": 2470352.5,
+      "endJd": 2474032.5,
+      "bytes": 113544,
+      "sha256": "e6315f3c13f2ab2dd777f0a2bf3c852c069c7946c1fb9c544298727a0e200faa"
+    },
+    {
+      "index": 21,
+      "file": "sb-21.bin",
+      "startJd": 2474032.5,
+      "endJd": 2477712.5,
+      "bytes": 106344,
+      "sha256": "4a23725a6a4d70ec69cd212c55b77f47b5bd5957d88b6fd7223adbee026c13c3"
+    },
+    {
+      "index": 22,
+      "file": "sb-22.bin",
+      "startJd": 2477712.5,
+      "endJd": 2481392.5,
+      "bytes": 105160,
+      "sha256": "17e9e76bff24af39e5e76b897032e3ac30a9b093195c1dc0ab5912bf4d2cb6e4"
+    },
+    {
+      "index": 23,
+      "file": "sb-23.bin",
+      "startJd": 2481392.5,
+      "endJd": 2485072.5,
+      "bytes": 104904,
+      "sha256": "7221b209712f471811d90e1e3f14a8e47028a9fe4350b55fb1381d1658af007c"
+    },
+    {
+      "index": 24,
+      "file": "sb-24.bin",
+      "startJd": 2485072.5,
+      "endJd": 2488752.5,
+      "bytes": 104232,
+      "sha256": "a8da02fef4cf127e5f47e92825e3ef22932b2420de6cc5f7e963f42d848e89e6"
+    }
+  ]
+}

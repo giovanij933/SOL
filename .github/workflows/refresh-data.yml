@@ -34,7 +34,9 @@ jobs:
   refresh:
     name: Fetch, regenerate, check, propose
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Asking JPL Horizons again for the small bodies (about 140 queries) and fitting them takes
+    # about 10 minutes of it.
+    timeout-minutes: 90
     env:
       BRANCH: data-refresh
       # The branch the run is for: the default branch on schedule (whose event carries no

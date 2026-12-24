@@ -17,9 +17,10 @@ gives each upgrade's reason, work and proof; in order:
    moons of Jupiter, Saturn and Uranus, within 0.8 km of jup365, sat441 and ura111. Left:
    Mars's moons (their theory is within 25 km of mar097, measured), Triton and Charon (no copy of
    nep097 or plu060 was reachable), and a smaller format (55 MiB now).
-3. **Asteroids and comets at JPL's precision**: JPL's own solutions, non-gravitational
-   forces included, fetched from Horizons by the monthly refresh and fitted with Chebyshev
-   series in DE440's chunk format (replaces the cut n-body item; see Cuts).
+3. ~~**Asteroids and comets at JPL's precision**~~: done 2026-12-24 (PROGRESS.md,
+   ADR-0019): the fifteen named small bodies within 0.42 km of JPL Horizons, 1890–2101
+   (Bennu from 1900), refreshed monthly. Left: the belts' 623,669 dots stay two-body
+   (Known issues).
 4. ~~**The night sky's missing light**~~: done 2026-12-18 (PROGRESS.md, ADR-0014). Left:
    the zodiacal light away from Earth's orbit, earthlight's colour, and why Pioneer's
    Large Magellanic Cloud holds twice HyperLeda's light (Known issues).
@@ -125,22 +126,21 @@ Exit: P-tier tests within 1 m of DE440: met 2026-12-13 (PROGRESS.md).
   3.5 m for the Moon; tolerances to match (`tests/accuracy/tolerances.ts`).
 - Scheduled data refresh: done (`.github/workflows/refresh-data.yml`, monthly). Not yet
   run: its first run on GitHub will show whether every primary source answers there.
-- n-body-integrated orbits for named small bodies: cut from M5 (see Cuts).
+- n-body-integrated orbits for named small bodies: cut from M5 (see Cuts); JPL Horizons'
+  own integrations replace them since upgrade 3 (ADR-0019).
 
 ## Known issues
 
-- **Two-body orbits drift**: asteroid and comet positions are good to about 1′ within a
-  year of their elements' epoch and degrade to degrees over decades (planetary
-  perturbations). The monthly refresh refetches their elements, which keeps the epochs
-  recent where the source updates them; chunks of JPL's own solutions would fix it (Cuts).
+- **Two-body orbits drift** where no small-body chunk is held (offline, in a decade not yet
+  visited, and Bennu before 1900): asteroid and comet positions are good to about 1′ within
+  a year of their elements' epoch and are off by up to tens of AU over a century
+  (tests/accuracy/smallBodies.test.ts). JPL Horizons' chunks (ADR-0019) replace them
+  elsewhere.
 - **Belt dots are two-body from 2013 elements** (ADR-0012). A main-belt dot is degrees off
   a decade or more from 2013. The Trojans do not librate, so their swarms' centres drift up
   to 12.6° from L4 and L5 by 1900. The catalogue holds the 623,669 orbits known in 2013;
   about 1.4 million are known now. A fresh astorb or MPCORB, fetched where the network
   allows, plus secular perturbations would fix both.
-- **3I/ATLAS elements are provisional** (recalled, not read from JPL's SBDB, which was
-  unreachable); a test checks them against its reported approaches to Mars, Earth and
-  Jupiter.
 - **Moon theories** (L1.2, TASS 1.7, GUST86, Mars satellites) are proven equal to their
   original code and measured against JPL (tests/accuracy/moons.test.ts): hundreds to
   thousands of km for the first three, which JPL's chunks replace where held; offline in a
@@ -247,7 +247,7 @@ Titan and the giants (see Cuts).
   non-gravitational forces, which only JPL's own solutions carry, and the sandbox this was
   built in could not reach Horizons for more. Re-packing JPL's own small-body solutions
   into chunks like DE440's, fetched by the refresh workflow, would be simpler and more
-  accurate. Until then named small bodies stay two-body (Known issues).
+  accurate: done as upgrade 3 (ADR-0019).
 - **Atmospheres for Venus, Mars and Titan** (planned for M2) are moved past v1. Venus's
   and Titan's visible surfaces are their cloud and haze tops, which the albedo-calibrated
   disks already show (ADR-0010). A single-scattering shell on top would count their light

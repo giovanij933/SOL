@@ -223,3 +223,62 @@ test('the moons come from JPL’s ephemerides, from the decade’s chunk, as the
   }
   expect(app.problems).toEqual([]);
 });
+
+/** JPL Horizons' positions of the small bodies (pipeline: de/smallbodies.py), from the Sun. */
+const horizonsSb = JSON.parse(
+  readFileSync(new URL('../fixtures/smallbodies/horizons.json', import.meta.url), 'utf8'),
+) as { samples: Record<string, [number, number, number, number, number][]> };
+
+test('asteroids and comets come from JPL Horizons, from the decade’s chunk, as the panel says', async ({
+  page,
+}) => {
+  const files: string[] = [];
+  page.on('request', (r) => {
+    const m = /\/data\/smallbodies\/([^/]+)$/.exec(new URL(r.url()).pathname);
+    if (m) files.push(m[1]!);
+  });
+  // Hyakutake at its perihelion, where the chunk's records are hours long.
+  const T = '1996-05-01T09:00:00Z';
+  const app = await openApp(page, `?gl=1&t=${T}&focus=hyakutake`);
+  const chunk = chunkAt(jdOf(T));
+  expect(files).toEqual(['manifest.json', `sb-${String(chunk.index).padStart(2, '0')}.bin`]);
+  expect(await page.evaluate(() => window.__orrery!.smallBodyPrecision.heldChunks())).toEqual([
+    chunk.index,
+  ]);
+  await expect(page.locator('[data-tm="info-tier"]')).toHaveText(
+    'JPL Horizons (orbit solution integrated)',
+  );
+  await expect(page.locator('[data-tm="info-tier-level"]')).toHaveText(
+    'Tier P · numerical integration',
+  );
+
+  const ids = ['ceres', 'bennu', 'eris', 'halley', 'hale-bopp', 'hyakutake'];
+  const rows = ids.map((id) => ({
+    id,
+    rows: horizonsSb.samples[id]!.filter(([a, b]) => chunk.startJd <= a + b && a + b < chunk.endJd),
+  }));
+  const errors = await page.evaluate((rows) => {
+    const eph = window.__orrery!.world.ephemeris as unknown as {
+      baryState(b: string, t: { jd1: number; jd2: number }): Float64Array;
+      sourceOf(b: string, t: { jd1: number; jd2: number }): { provider: string };
+    };
+    return rows.map(({ id, rows }) => {
+      let km = 0;
+      const sources = new Set<string>();
+      for (const [jd1, jd2, x, y, z] of rows) {
+        const t = { jd1, jd2 };
+        const b = eph.baryState(id, t);
+        const s = eph.baryState('sun', t);
+        km = Math.max(km, Math.hypot(b[0]! - s[0]! - x, b[1]! - s[1]! - y, b[2]! - s[2]! - z));
+        sources.add(eph.sourceOf(id, t).provider);
+      }
+      return { id, n: rows.length, km, sources: [...sources] };
+    });
+  }, rows);
+  for (const e of errors) {
+    expect.soft(e.n, e.id).toBeGreaterThanOrEqual(6);
+    expect.soft(e.sources, e.id).toEqual(['jpl-small-bodies']);
+    expect.soft(e.km, e.id).toBeLessThan(Math.sqrt(3) * TOL.jplSmallBodies.fitKm);
+  }
+  expect(app.problems).toEqual([]);
+});

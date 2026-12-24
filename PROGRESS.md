@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016) · upgrade 5, point the phone at the sky, done 2026-12-24 (below; ADR-0017) · upgrade 2, the moons at JPL's precision, done 2026-12-24 (below; ADR-0018)
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016) · upgrade 5, point the phone at the sky, done 2026-12-24 (below; ADR-0017) · upgrade 2, the moons at JPL's precision, done 2026-12-24 (below; ADR-0018) · upgrade 3, asteroids and comets at JPL's precision, done 2026-12-24 (below; ADR-0019)
 
 ### M1 exit criteria
 
@@ -1092,6 +1092,41 @@ tradition; the reading says so too.
   the night sky's layers, past its limit; marked slow. Headless Chromium now has
   `DeviceOrientationEvent.requestPermission` and refuses unless the sensor permissions are
   granted; the pointing test grants them.
+
+## Upgrade 3: asteroids and comets at JPL's precision — done 2026-12-24
+
+- **Network**: JPL's and the Minor Planet Center's hosts were added for this repository
+  (a personal cloud environment named after it, approved by the owner); the Horizons API
+  (`ssd.jpl.nasa.gov/api/horizons.api`) and SBDB (`ssd-api.jpl.nasa.gov/sbdb.api`) answer.
+- **Measured first**: the two-body orbits against Horizons over 1890–2101 were off by
+  0.2–0.8 AU (Ceres to Pallas), 2.3 AU (Bennu), 3.7 AU (Halley), up to 41 AU (Borisov).
+- **Data** (`pipeline/…/de/smallbodies.py`): Sun-centred ICRF positions from Horizons,
+  daily, hourly near small perihelia and close passes (found by timescale, and wherever a
+  23-day segment would not fit: Bennu's and Halley's Earth passes); least-squares
+  Chebyshev records in segments that tile each DE440 chunk, float64, to 0.5 km on the
+  samples. Checked at 2578 other instants: 0.418 km at worst (Halley). 21 chunks, 2.2 MB;
+  Bennu from 1900 (its trajectory's start); every source's solution is in the manifest.
+- **App** (`ephemeris/providers/jplSmallBodies.ts`, a third `PrecisionLoader`): tier P
+  before the two-body orbits; the present decade's chunk is kept at install (offline
+  budget 11,087 of 11,264 KiB). The panel says "JPL Horizons (orbit solution integrated)".
+- **Orbit lines**: sampled from the two-body elements, a line missed its body by up to
+  1.8 AU (Halley at its 1910 perihelion; Bennu and the large asteroids by 2–160% of their
+  distance far from their epochs) and spiked out to it, since the body's place is a vertex
+  of its line. Where a chunk places a small body, the line is now the osculating conic
+  through that place (`OrbitJob.conicOnly`), within 5 km of Horizons' path near Halley
+  (src/sim/orbits.test.ts).
+- **Refresh**: `scripts/fetch-assets --force --regenerate` (the monthly workflow) asks
+  Horizons again.
+- 3I/ATLAS's elements are SBDB's solution 55 (full precision), no longer provisional; its
+  Mars moment is checked against the Horizons chunk (29 million km, as it says).
+- **CI**: the moons commit's run failed one e2e test on a slow runner (every test 1.7 times
+  its last time): `views.spec.ts` "a moment opens with its own place", 3.1 minutes of its 3
+  on both tries (2.2 the run before). It and `place.spec.ts`'s typed coordinates (2.8 of 3)
+  now have the slow budget, and the e2e jobs may run 60 minutes (that shard took 37.1).
+- Tests: `tests/accuracy/smallBodies.test.ts` (21: fit, joins, velocities, refusals,
+  fallbacks, the two-body orbits' errors as tolerances); 6 pipeline tests; the e2e test in
+  `ephemeris.spec.ts` (Hyakutake's perihelion decade) and the offline test (Ceres from the
+  install's chunk).
 
 ## Environment notes
 

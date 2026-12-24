@@ -1,7 +1,8 @@
 /**
- * Sanity checks for hand-entered (provisional) elements. These are *not* accuracy tests:
- * they check that remembered elements reproduce widely reported circumstances, so a typo
- * cannot slip through. Replace with SBDB-derived elements when the pipeline has network.
+ * Sanity checks for 3I/ATLAS's two-body elements (JPL SBDB solution 55, entered by hand in
+ * comets.json). These are *not* accuracy tests (tests/accuracy/smallBodies.test.ts measures
+ * them against Horizons): they check that the elements reproduce widely reported
+ * circumstances, so a typo cannot slip through.
  *
  * Reported values: NASA "Comet 3I/ATLAS" facts (science.nasa.gov, 2025): closest to Mars
  * 0.19 AU on 2025-10-03, to Earth 1.8 AU on 2025-12-19; JPL: Jupiter 0.36 AU on 2026-03-16.
@@ -25,7 +26,7 @@ function closest(target: string, centreJd: number, spanDays: number): { au: numb
   return best;
 }
 
-describe('3I/ATLAS provisional elements', () => {
+describe('3I/ATLAS elements (SBDB)', () => {
   it.each([
     ['mars', 2460951.5, 0.19, 0.01, 1.5],
     ['earth', 2461028.5, 1.8, 0.02, 3],

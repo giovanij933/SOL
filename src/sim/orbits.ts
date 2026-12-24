@@ -47,6 +47,8 @@ export interface OrbitPath {
   spacingDays: number;
   /** Set while samples are being (re)computed in slices; the old path stays drawn. */
   pending: PendingPlan | null;
+  /** The samples follow the osculating conic through the body (`OrbitJob.conicOnly`). */
+  conicOnly: boolean;
   /** Largest and smallest sample distance from the centre (km). */
   maxRadiusKm: number;
   minRadiusKm: number;
@@ -88,7 +90,7 @@ export class OrbitSampler {
   private gen = 0;
 
   constructor(
-    world: World,
+    private readonly world: World,
     /** A separate instance from the world's: sampling jumps around in time. */
     private readonly ephemeris: CompositeEphemeris,
     private readonly opts: OrbitOptions = DEFAULTS,
@@ -110,6 +112,7 @@ export class OrbitSampler {
         anchor: null,
         spacingDays: Infinity,
         pending: null,
+        conicOnly: false,
         maxRadiusKm: 0,
         minRadiusKm: 0,
       });
@@ -211,6 +214,13 @@ export class OrbitSampler {
   private isStale(p: OrbitPath, tdb: JulianDate): boolean {
     if (!p.anchor) return true;
     const dt = tdb.jd1 - p.anchor.jd1 + (tdb.jd2 - p.anchor.jd2);
+    // A path that follows the conic through the body's place, or that should start to (a
+    // chunk arrived) or stop (none is held now): its trail is the osculating orbit, which
+    // the body leaves as perturbations add up, so it is replanned within half a spacing
+    // either way. Conics are cheap.
+    const conic = this.conicOnly(p, tdb);
+    if (conic !== p.conicOnly) return true;
+    if (conic) return Math.abs(dt) > 0.5 * p.spacingDays;
     if (p.closed) {
       // Forward: past the newest sample by half a spacing. Backward: along the existing
       // trail is fine until a tenth of the period.
@@ -301,6 +311,7 @@ export class OrbitSampler {
       plan,
       state0,
       mu,
+      conicOnly: this.conicOnly(p, tdb),
     };
     p.pending = {
       job,
@@ -325,9 +336,24 @@ export class OrbitSampler {
     return done;
   }
 
+  /**
+   * Whether the path follows the osculating conic through the world's state alone. The
+   * sampler's ephemeris holds no chunks. A body the catalogue gives two-body elements for,
+   * placed by the world from a precision chunk (JPL Horizons, ADR-0019), can be AUs from
+   * where those elements put it far from their epoch (Halley in 1910 by 1.8 AU): sampled
+   * from them, its line would spike out to it. The osculating orbit through its place is
+   * the line to draw. Planets' and moons' paths stay sampled from their theories, within
+   * 2,900 and 12,000 km of their chunks, and closer to the real path than a conic.
+   */
+  private conicOnly(p: OrbitPath, tdb: JulianDate): boolean {
+    if (p.subject.body.ephemeris.kind !== 'kepler') return false;
+    return this.world.ephemeris.sourceOf(p.subject.id, tdb).tier === 'P';
+  }
+
   private commit(p: OrbitPath, pending: PendingPlan, rel: Float64Array): void {
     const { job } = pending;
     const N = job.plan.length - 1;
+    p.conicOnly = job.conicOnly;
     p.rel.set(rel);
     p.t.set(job.plan);
     p.count = N + 1;
