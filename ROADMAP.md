@@ -194,9 +194,10 @@ Exit: P-tier tests within 1 m of DE440: met 2026-12-13 (PROGRESS.md).
   the Sun too.
 - **Comets' tails have no structure**: no outbursts, jets, striae, neck-lines or ion-tail
   disconnections, and no grains that radiation pressure pushes harder than gravity pulls
-  (β > 1). 3I/ATLAS has no magnitude law in the catalogue, so it has no head or tail;
-  ʻOumuamua showed none. At the eye's exposure, NEOWISE's and Halley's tails are faint, as
-  they were to the eye.
+  (β > 1). ʻOumuamua showed none. 3I/ATLAS's law is the Minor Planet Center's
+  (provisional), which its total magnitudes ran 0.8 mag fainter than before perihelion and
+  up to 2.8 mag brighter than after it. At the eye's exposure, NEOWISE's and Halley's tails
+  are faint, as they were to the eye.
 - **Sky cost**: the light pass ray-marches 20 steps per pixel. On the software renderer
   CI uses, a view filled with sky doubles the frame time (2.4 s against 1.2 s at
   1200 × 800); on phones a full-screen sky may need half resolution (M4, measured on

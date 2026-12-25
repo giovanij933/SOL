@@ -139,9 +139,14 @@ Option 2 (`src/sim/comets.ts`), drawn as physical Gaussian splats (`src/render/s
   - **The law is extrapolated.** Far from the Sun it is applied as fitted, so a faint
     residual coma remains. It is invisible except very close.
   - **Which comets have heads.** Those whose catalogue entry has a total-magnitude law:
-    Halley, Hale–Bopp, Hyakutake, NEOWISE and Borisov. Borisov's head never reaches
-    magnitude 13 at Δ = 1 au, so it has no tails. ʻOumuamua showed no coma and has an
-    asteroid's magnitude law. 3I/ATLAS has no magnitude law in the catalogue, and none could
-    be read from a primary source here, so it has no head and no tail.
+    Halley, Hale–Bopp, Hyakutake, NEOWISE, Borisov and 3I/ATLAS. Borisov's head never
+    reaches magnitude 13 at Δ = 1 au, so it has no tails. ʻOumuamua showed no coma and has
+    an asteroid's magnitude law.
+  - **3I/ATLAS's law** (added 2026-12-25, provisional) is the Minor Planet Center's, H = 8.0
+    with its usual assumed slope n = 4. The 87 total magnitudes reported to the MPC ran 0.8
+    mag fainter than it before perihelion and 1.6 to 2.8 mag brighter after it. JPL's SBDB
+    has a fainter automatic fit (M1 = 11.8, K1 = 7.5), 1.6 to 5.3 mag fainter than those
+    reports; the same fitter reads 5 to 6 mag too faint at perihelion for Hale–Bopp and
+    NEOWISE, whose peaks were well observed.
   - **No exposure control.** At the eye's exposure, faint tails stay faint. A user-set
     exposure compensation, a long exposure, would show them, and is on the roadmap.

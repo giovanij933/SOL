@@ -90,6 +90,11 @@
     "title": "JPL Small-Body Database (SBDB) orbit solution, read from its API at full precision (solution named in the note)",
     "url": "https://ssd-api.jpl.nasa.gov/doc/sbdb.html"
   },
+  "mpc-cometels": {
+    "title": "Minor Planet Center, orbital elements of comets (CometEls.txt): absolute magnitude and slope, read 2026-12-25",
+    "url": "https://minorplanetcenter.net/iau/MPCORB/CometEls.txt",
+    "license": "MPC data: free use with acknowledgement"
+  },
   "illustrative": {
     "title": "No published model exists; an illustrative value is used for rendering only and is not shown as data"
   },

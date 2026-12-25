@@ -16,6 +16,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   orbit lines are the osculating orbits through JPL's places. The monthly data refresh
   asks Horizons again.
 - 3I/ATLAS's elements are JPL's (SBDB solution 55), no longer provisional.
+- 3I/ATLAS has a coma and tails, from the Minor Planet Center's magnitude law
+  (provisional). It was a point before, for want of a law. JPL's own automatic fit reads
+  1.6 to 5.3 magnitudes fainter than the total magnitudes reported to the MPC, so the MPC's
+  is used (ADR-0013).
 
 ### Added — the moons at JPL's precision
 

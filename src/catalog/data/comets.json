@@ -140,6 +140,14 @@
           "note": "JPL SBDB solution 55 (2026-10-21; data arc 2025-10-03 to 2026-10-16), osculating at the epoch; its non-gravitational terms are left out here. Where a chunk is held the app uses JPL Horizons' integration of the solution instead (tier P, ADR-0019)."
         }
       },
+      "magnitude": {
+        "model": "comet",
+        "M1": 8.0,
+        "K1": 10,
+        "source": "mpc-cometels",
+        "provisional": true,
+        "note": "The Minor Planet Center's absolute magnitude H = 8.0 and slope n = 4.0 (K1 = 2.5n), n = 4 being its usual assumed slope. Against the 87 total magnitudes (band T) reported to the MPC, with r and Δ from JPL Horizons, the comet ran 0.8 mag fainter than this law before perihelion and 1.6 to 2.8 mag brighter after it. JPL's SBDB gives M1 = 11.8, K1 = 7.5 (automatic fit autocmod 3.0g, solution 55), 1.6 to 5.3 mag fainter than those reports; the same fitter's laws read 5 to 6 mag too faint at perihelion for Hale–Bopp and NEOWISE."
+      },
       "render": { "color": "#cfe3f2", "albedo": 0.04, "material": "comet" },
       "summary": "The third interstellar object (2025), arriving at 58 km/s on a retrograde, hyperbolic path."
     }
