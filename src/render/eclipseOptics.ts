@@ -15,6 +15,11 @@
  * near 1 would lose 3·10⁻⁴ rad in float32, 8 % of the Sun's radius. The direction across
  * the limb is made perpendicular to the Sun twice, as in the twin (on the shadow's axis it
  * is rounding noise).
+ *
+ * Earth's air bends sunlight into its umbra (`bentLight`, ADR-0020; twin:
+ * ShadowPlan.refractedAt): the same reduction for that occulter gives the depth in the
+ * shadow, x = d − b, and the receiver's table (`buildUmbraTable`, a half-float RGBA strip,
+ * linear) the light there in three channels.
  */
 
 import {
@@ -24,6 +29,8 @@ import {
   HalfFloatType,
   LinearFilter,
   RedFormat,
+  RGBAFormat,
+  Vector2,
   Vector3,
   Vector4,
 } from 'three';
@@ -37,6 +44,7 @@ import {
   length,
   max,
   min,
+  normalize,
   select,
   sign,
   sqrt,
@@ -48,6 +56,7 @@ import {
 } from 'three/tsl';
 import { IDENTITY, type Mat3 } from '@/core/math/mat3';
 import { buildVisibleFractionTable, SHADOW_TABLE } from '@/core/optics/shadow';
+import { UMBRA_MODEL, type UmbraTable } from '@/core/optics/umbra';
 import { MAX_OCCULTERS, type ShadowPlan } from '@/sim/shadows';
 import type { BodyRuntime, World } from '@/sim/world';
 
@@ -73,6 +82,42 @@ function shadowTable(): DataTexture {
   return tex;
 }
 
+/** A strip for one table of bent light: RGBA half floats, linear, clamped. */
+function bentStrip(): DataTexture {
+  const n = UMBRA_MODEL.samples;
+  const tex = new DataTexture(new Uint16Array(4 * n), n, 1, RGBAFormat, HalfFloatType);
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearFilter;
+  tex.generateMipmaps = false;
+  tex.wrapS = ClampToEdgeWrapping;
+  tex.wrapT = ClampToEdgeWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+let bentPlaceholder: DataTexture | null = null;
+
+/**
+ * Per shadow plan and receiver: the strip its materials read, and the table it holds. A
+ * material's texture node is built on a shared empty strip with the same sampler (on WebGPU
+ * a texture node keeps the sampler it was built with) and pointed at its receiver's.
+ */
+const bentStrips = new WeakMap<ShadowPlan, Map<number, { tex: DataTexture; table: UmbraTable }>>();
+
+function bentStripFor(plan: ShadowPlan, i: number, table: UmbraTable): DataTexture {
+  let strips = bentStrips.get(plan);
+  if (!strips)
+    bentStrips.set(plan, (strips = new Map<number, { tex: DataTexture; table: UmbraTable }>()));
+  let s = strips.get(i);
+  if (!s) strips.set(i, (s = { tex: bentStrip(), table }));
+  else if (s.table === table) return s.tex;
+  s.table = table;
+  const data = s.tex.image.data as Uint16Array;
+  for (let j = 0; j < data.length; j++) data[j] = DataUtils.toHalfFloat(table.powLight[j]!);
+  s.tex.needsUpdate = true;
+  return s.tex;
+}
+
 /**
  * A material's occulters: `count` in use; the Sun's centre (`sun`) and each occulter's
  * (`centres`, xyz) relative to the receiver's centre, receiver body frame, true km; three
@@ -93,6 +138,18 @@ export function createEclipseUniforms() {
       Array.from({ length: 3 * MAX_OCCULTERS }, () => new Vector4(0, 0, 0, 0)),
       'vec4',
     ),
+    /**
+     * Light bent through the refractor's air (`bentLight`): 1 while the refractor shadows
+     * the receiver; its centre and rows as above; k = R/(R + top); the table's x span (rad).
+     */
+    bent: uniform(0),
+    bentCentre: uniform(new Vector3()),
+    bentRow0: uniform(new Vector3(1, 0, 0)),
+    bentRow1: uniform(new Vector3(0, 1, 0)),
+    bentRow2: uniform(new Vector3(0, 0, 1)),
+    bentK: uniform(1),
+    bentSpan: uniform(new Vector2(0, 1)),
+    bentTable: texture((bentPlaceholder ??= bentStrip())),
   };
 }
 
@@ -164,6 +221,39 @@ export function sunLeft(e: EclipseUniforms, pDisplay: V3): F {
 }
 
 /**
+ * Sunlight bent into the point `pDisplay` (receiver body frame, displayed km) through the
+ * refractor's air, per channel, relative to the unobstructed Sun's: the twin of
+ * ShadowPlan.refractedAt. Must be called inside a TSL `Fn`.
+ */
+export function bentLight(e: EclipseUniforms, pDisplay: V3): V3 {
+  const n = UMBRA_MODEL.samples;
+  const out = vec3(0, 0, 0).toVar();
+  If(e.bent.greaterThan(0), () => {
+    const p = pDisplay.mul(e.toTrue);
+    const s = normalize(e.sun.sub(p));
+    const toUnit = (v: V3): V3 => vec3(dot(e.bentRow0, v), dot(e.bentRow1, v), dot(e.bentRow2, v));
+    const pp = toUnit(p.sub(e.bentCentre));
+    const qq = toUnit(s);
+    const pr = length(pp);
+    const qr = length(qq);
+    const d = asin(min(length(qq.div(qr).add(pp.div(pr))).mul(0.5), 1)).mul(2);
+    const x = d.sub(asin(min(e.bentK.div(pr), 1)));
+    const span = e.bentSpan;
+    const u = max(x.sub(span.x).div(span.y.sub(span.x)), 0);
+    const uv = vec2(
+      min(u, 1)
+        .mul(n - 1)
+        .add(0.5)
+        .div(n),
+      0.5,
+    );
+    const q = e.bentTable.sample(uv).level(float(0)).rgb;
+    out.assign(select(x.lessThan(span.y).and(pr.greaterThan(1)), q.mul(sqrt(q)), vec3(0, 0, 0)));
+  });
+  return out;
+}
+
+/**
  * Load receiver `rt`'s occulters from this frame's plan into `u`. `S` is the receiver's
  * display magnification.
  */
@@ -177,6 +267,8 @@ export function setEclipse(
   const rec = plan.receivers[rt.index]!;
   const n = rec.occulters.length;
   u.count.value = n;
+  const table = plan.umbraTable(rt.index);
+  u.bent.value = table ? 1 : 0;
   if (n === 0) return;
   const R: Mat3 = rt.icrfToBody ?? IDENTITY;
   const sun = mul(R, rec.sun);
@@ -186,9 +278,10 @@ export function setEclipse(
   for (let k = 0; k < n; k++) {
     const occ = world.bodies[rec.occulters[k]!]!;
     const Ro: Mat3 = occ.icrfToBody ?? IDENTITY;
-    const radii = occ.radiiKm!;
+    const radii = plan.occulterRadiiKm(occ.index);
     const c = mul(R, rec.offsets[k]!);
     (u.centres.array[k] as Vector4).set(c[0], c[1], c[2], 0);
+    if (table && k === rec.refractor) u.bentCentre.value.set(c[0], c[1], c[2]);
     // Row i of diag(1/radii)·Ro·Rᵀ.
     for (let i = 0; i < 3; i++) {
       const row = [0, 0, 0];
@@ -200,7 +293,14 @@ export function setEclipse(
           radii[i]!;
       }
       (u.rows.array[3 * k + i] as Vector4).set(row[0]!, row[1]!, row[2]!, 0);
+      if (table && k === rec.refractor)
+        [u.bentRow0, u.bentRow1, u.bentRow2][i]!.value.set(row[0]!, row[1]!, row[2]);
     }
+  }
+  if (table) {
+    u.bentK.value = plan.refractorK;
+    u.bentSpan.value.set(table.xMin, table.xMax);
+    u.bentTable.value = bentStripFor(plan, rt.index, table);
   }
 }
 

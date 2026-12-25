@@ -14,6 +14,14 @@
       "source": "eclipsewise-local"
     },
     {
+      "id": "copper-moon-2025",
+      "title": "Total lunar eclipse",
+      "when": "7 September 2025",
+      "summary": "The Moon wholly inside Earth's shadow for 82 minutes, lit only by the sunlight Earth's air bends into it: some ten thousand times dimmer, and copper.",
+      "view": "t=2025-09-07T18:12:00Z&paused=1&focus=moon&mode=lock&scale=readable&view=355.9,0.1,6000",
+      "source": "espenak-lunar"
+    },
+    {
       "id": "hale-bopp-1997",
       "title": "Hale–Bopp at perihelion",
       "when": "1 April 1997",

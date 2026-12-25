@@ -103,14 +103,16 @@ Option 3.
       light taken within 1.1·10⁻⁴, the centroid within 0.04 px, on WebGL 2 and WebGPU;
     - the 2024 eclipse's dark core on Earth, through the air and clouds: within 0.5 % of
       the model's size and 0.13 px (0.6 km) of its centre;
-    - the Moon black in Earth's umbra on 2025-03-14, as a disk and as a point.
+    - the Moon in Earth's umbra on 2025-03-14, as a disk and as a point: black until
+      2026-12-25, copper since (ADR-0020).
 - **Cost.** Per pixel and occulter: about ten dot products, three arcsines, a square root
   and one texture fetch. The air evaluates it at each of its 20 samples per ray, so an
   eclipse on Earth costs the sky about twenty times what it costs the ground. Building the
   table takes 23 ms in Node.
 - **Limitations.**
-  - No refraction through the occulter's air: the Moon in Earth's umbra is black, not
-    copper, and Earth's limb does not soften or redden Earth's shadow.
+  - Earth's air bends and reddens the sunlight it passes into its umbra since ADR-0020
+    (the copper Moon; Earth occults with 80 km of air). Other occulters' air neither bends
+    nor dims the light.
   - Rings neither cast these shadows nor receive them. Saturn's shadow on its rings and
     theirs on Saturn are separate (`ringOptics.ts`).
   - Occulters multiply, so where two overlap in front of the Sun the overlap counts twice.

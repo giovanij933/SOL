@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016) · upgrade 5, point the phone at the sky, done 2026-12-24 (below; ADR-0017) · upgrade 2, the moons at JPL's precision, done 2026-12-24 (below; ADR-0018) · upgrade 3, asteroids and comets at JPL's precision, done 2026-12-24 (below; ADR-0019)
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016) · upgrade 5, point the phone at the sky, done 2026-12-24 (below; ADR-0017) · upgrade 2, the moons at JPL's precision, done 2026-12-24 (below; ADR-0018) · upgrade 3, asteroids and comets at JPL's precision, done 2026-12-24 (below; ADR-0019) · the copper Moon in lunar eclipses, done 2026-12-25 (below; ADR-0020)
 
 ### M1 exit criteria
 
@@ -1127,6 +1127,26 @@ tradition; the reading says so too.
   fallbacks, the two-body orbits' errors as tolerances); 6 pipeline tests; the e2e test in
   `ephemeris.spec.ts` (Hyakutake's perihelion decade) and the offline test (Ceres from the
   install's chunk).
+
+## The copper Moon — done 2026-12-25
+
+- **Model** (`core/optics/umbra.ts`, ADR-0020): rays grazing Earth traced through the US
+  Standard Atmosphere 1976 with Edlén's refractivity (66′ of bending at the ground), dimmed
+  by the catalogue's molecules, aerosol and ozone plus a background stratospheric aerosol
+  and a cloud screen (both provisional); the light at each depth in the shadow integrated
+  over the ring of air and the Sun's limb-darkened disk. Earth occults with 80 km of air.
+- **App**: `bentLight` in the body shader, a 512-sample table per receiver built on
+  demand; points take the bent light's magnitude and colour. A curated moment: the total
+  lunar eclipse of 7 September 2025.
+- **Measured**: the Moon's centre at greatest eclipse gets 2.8·10⁻⁵ to 2.7·10⁻⁴ of
+  sunlight over NASA's 166 totals of 1901–2100 (9 to 11.5 magnitudes below the full Moon),
+  red over green 6 to 30; the umbra's visible edge 1/57 of its radius outside the plain
+  one (eclipse timings: 1/85 to 1/50). Not modelled: volcanic aerosol, which darkens real
+  eclipses up to a hundredfold.
+- Tests: `core/optics/umbra.test.ts` (13: the standard atmosphere, refractivity, bending,
+  energy, the airless limit, the cutoff, colours, the edge, the table); the accuracy test
+  over NASA's totals; the moment's claims; the e2e test of 2025-03-14 (pixels against the
+  twin, the point's magnitude).
 
 ## Environment notes
 

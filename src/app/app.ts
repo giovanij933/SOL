@@ -961,7 +961,17 @@ export class OrreryApp {
         dE >= 1e7 ? formatDistance(dE, units, 'km') : `${sig(dE / AU_KM, 4)} AU`,
       );
       t.set('info-light-earth', formatLightTime(dE));
-      t.set('info-mag-earth', sun ? formatMagnitude(apparentMagnitude(b, sun, earth.state)) : '—');
+      // Dimmed by any shadow falling on it, plus in Earth's umbra the light its air bends in
+      // (ADR-0020), as its point is drawn.
+      const shadows = this.scene?.shadows;
+      const lit = shadows
+        ? shadows.centreLight[b.index]! + shadows.centreRefractedLuminance(b.index)
+        : 1;
+      const eclipsed = lit < 1 ? -2.5 * Math.log10(lit) : 0;
+      t.set(
+        'info-mag-earth',
+        sun ? formatMagnitude(apparentMagnitude(b, sun, earth.state) + eclipsed) : '—',
+      );
     } else {
       for (const k of [
         'info-dist-earth',

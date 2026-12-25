@@ -5,6 +5,22 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — the copper Moon
+
+- In a total lunar eclipse the Moon is copper, not black: sunlight bent into Earth's
+  shadow by its air, reddened on the way and with a bluish rim from ozone at the shadow's
+  edge. Rays grazing Earth are traced through the US Standard Atmosphere 1976 with
+  Edlén's refractivity and the sky's own optical depths, and the light reaching each depth
+  in the shadow is integrated over the Sun's limb-darkened disk. At mid-eclipse the Moon is
+  some 10 magnitudes below the full Moon (9 to 11.5 over NASA's 166 totals of 1901–2100),
+  darker and redder the deeper the eclipse. Earth now casts its shadow with 80 km of air,
+  which puts the umbra's visible edge 1/57 of its radius outside the plain one (eclipse
+  timings: 1/85 to 1/50). Volcanic aerosol is not modelled, and the clouds along the limb
+  are an estimate (ADR-0020).
+- A curated moment: the total lunar eclipse of 7 September 2025.
+- The info panel's magnitude from Earth counts eclipses, as the bodies' points already
+  did: the Moon at mid-eclipse on 7 September 2025 reads −2.7, not the full Moon's −12.8.
+
 ### Added — asteroids and comets at JPL's precision
 
 - The fifteen asteroids, dwarf planets and comets now come from JPL Horizons, each body's

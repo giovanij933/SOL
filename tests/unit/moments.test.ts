@@ -21,6 +21,7 @@ import { nextLocalSolarEclipse } from '@/events/eclipses';
 import { closestApproaches, separationDeg } from '@/events/planets';
 import { horizontal } from '@/events/sky';
 import { FULL_ACCURACY_RANGE } from '@/sim/clock';
+import { ShadowPlan } from '@/sim/shadows';
 import { MOMENTS, momentView, type Moment } from '@/sim/moments';
 import { decodeView, type ViewState } from '@/sim/viewState';
 import { World } from '@/sim/world';
@@ -152,6 +153,57 @@ describe('the 2024 total eclipse', () => {
     for (const place of [mazatlan, niagaraFallsOntario]) {
       expect(nextLocalSolarEclipse(place, t.plusDays(-1)).kind).toBe('total');
     }
+  });
+});
+
+describe('the 2025 total lunar eclipse', () => {
+  interface LunarRow {
+    ut: string;
+    type: string;
+    umbralMag: number;
+    totalSemiDurationMin: number | null;
+  }
+  const rows = loadFixture<{ rows: LunarRow[] }>('eclipses/lunar.json').rows;
+
+  it('is total, the whole Moon in the umbra for 82 minutes, at greatest eclipse (NASA)', () => {
+    const { t } = moment('copper-moon-2025');
+    const row = rows.find((r) => Math.abs(Instant.fromIso(r.ut).secondsSince(t)) <= 60)!;
+    expect(row.type).toBe('T');
+    expect(row.umbralMag).toBeGreaterThan(1);
+    expect(2 * row.totalSemiDurationMin!).toBe(82);
+  });
+
+  it('lights the Moon only through Earth’s air, some 10⁴ times dimmer, copper; the view faces it', () => {
+    const { v, t } = moment('copper-moon-2025');
+    world.update(t);
+    const plan = new ShadowPlan(world);
+    plan.update();
+    const moon = world.get('moon');
+    expect(plan.centreLight[moon.index]).toBe(0);
+    const y = plan.centreRefractedLuminance(moon.index);
+    expect(y).toBeGreaterThan(0.5e-4);
+    expect(y).toBeLessThan(2e-4);
+    const c = plan.centreRefracted(moon.index);
+    expect(c[0]! / c[1]!).toBeGreaterThan(4);
+    expect(c[2]! / c[1]!).toBeLessThan(0.1);
+    // In lock mode the camera's azimuth and elevation are the Moon's own longitude and
+    // latitude: it looks down on the sunward (Earth-facing) side, within a degree of the
+    // point under the Sun.
+    expect(v.focus).toBe('moon');
+    expect(v.mode).toBe('lock');
+    const m = world.positionOf('moon');
+    const s = world.positionOf('sun');
+    const R = moon.icrfToBody!;
+    const toSun: [number, number, number] = [s[0] - m[0], s[1] - m[1], s[2] - m[2]];
+    const b = [0, 1, 2].map(
+      (i) => R[3 * i]! * toSun[0] + R[3 * i + 1]! * toSun[1] + R[3 * i + 2]! * toSun[2],
+    );
+    const DEG = Math.PI / 180;
+    const az = v.view!.azDeg * DEG;
+    const el = v.view!.elDeg * DEG;
+    const look = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+    const cos = (look[0]! * b[0]! + look[1]! * b[1]! + look[2]! * b[2]!) / Math.hypot(...b);
+    expect(Math.acos(Math.min(cos, 1)) / DEG).toBeLessThan(1);
   });
 });
 

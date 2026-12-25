@@ -176,6 +176,12 @@ export interface DebugApp {
       }[];
       /** Per body index: the light reaching its centre (1 unshadowed). */
       centreLight: Float64Array;
+      /** Body `k`'s ellipsoid as an occulter (km): Earth's with its air. */
+      occulterRadiiKm(k: number): readonly [number, number, number];
+      /** Sunlight bent through Earth's air into `p` (ICRF km from body `i`'s centre), per channel. */
+      refractedAt(i: number, p: [number, number, number]): number[];
+      /** The light bent into body `i`'s centre, as one luminance. */
+      centreRefractedLuminance(i: number): number;
     };
   } | null;
   clock: {

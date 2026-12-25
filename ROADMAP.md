@@ -45,10 +45,10 @@ backlog for after v1's milestones, in order of value.
 - Faint rings for Jupiter, Uranus and Neptune (narrow and dark; each needs its own radial
   profile). Saturn's rings are done (PROGRESS.md); still to add there: the opposition
   surge, planetshine on the rings and ringshine on the planet's night side.
-- Total lunar eclipses in copper: sunlight refracted and reddened through Earth's air into
-  the umbra (the eclipsed Moon is black now). Rings as occulters: Saturn's rings shadowing
-  its moons, and the moons' shadows on the rings. Eclipse shadows are done (ADR-0011,
-  PROGRESS.md).
+- Rings as occulters: Saturn's rings shadowing its moons, and the moons' shadows on the
+  rings. Eclipse shadows are done (ADR-0011), and the copper Moon in Earth's umbra
+  (ADR-0020). Still to add there: volcanic aerosol after an eruption (it darkens a lunar
+  eclipse up to a hundredfold), and the actual clouds along the terminator.
 - Photometric shading for airless bodies (Lommel–Seeliger or lunar-Lambert with an
   opposition surge). Disks are Lambert spheres now, which matches the point photometry for
   the planets but not the H, G phase curves of the Moon-like bodies: at a 10° phase angle
@@ -182,11 +182,14 @@ Exit: P-tier tests within 1 m of DE440: met 2026-12-13 (PROGRESS.md).
   real ocean turns bright with the reflected sky.
 - **City lights use a display gain**, not a calibrated radiance; the night map is a
   composite image, not a radiometric product.
-- **Eclipse shadows** (ADR-0011): the Moon in Earth's umbra is black, not copper (no
-  refraction through the air); rings neither cast nor receive them; the sky inside the
+- **Eclipse shadows** (ADR-0011): rings neither cast nor receive them; the sky inside the
   umbra is black where a real one glows at the horizon (single scattering); a body drawn
   as a point takes the light at its centre; where two occulters overlap in front of the
   Sun, the overlap counts twice.
+- **The copper Moon** (ADR-0020) is a clean stratosphere's, Danjon L = 2 to 3: no volcanic
+  aerosol (after a large eruption a real eclipse is ten to a hundred times darker), one
+  fixed cloud screen and a background stratospheric aerosol (both provisional), dry air
+  the same all round the limb, three wavelengths.
 - **Comets' brightness is an estimate** (ADR-0013), good to a factor of a few. It is tied
   to each comet's measured total-magnitude law but rests on stated assumptions: the head's
   light is all dust, made at a steady rate; a fixed size distribution; no phase function;
@@ -228,7 +231,9 @@ Exit: P-tier tests within 1 m of DE440: met 2026-12-13 (PROGRESS.md).
   would see beside it. The airglow is one typical night's
   (provisional values, unchecked against the papers): it does not change with the solar
   cycle, the season or the hour, has no waves, and its light is not scattered by the air
-  below it. Moonlight has no opposition surge, and the eclipsed Moon sends no copper light.
+  below it. Moonlight has no opposition surge,
+  and the eclipsed Moon's copper light does not light Earth's sky (10⁻⁴ of the full
+  Moon's).
   The Moon burns out white until it is some 40 px across, as in a photograph of the night
   sky (it is metered apart from the sky, ADR-0010).
 

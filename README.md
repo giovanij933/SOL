@@ -79,7 +79,9 @@ on the present moment and shows where everything is, to stated and tested tolera
   scale. Tests check them against NASA's catalogues: the shadow's axis meets the ground
   within 11 km of greatest eclipse for the 264 central solar eclipses of 1901–2100 with
   the Sun at least 20° up. In the browser, Jupiter's shadowed pixels match the exact model
-  to within 1 of 255 levels.
+  to within 1 of 255 levels. In a total lunar eclipse the Moon is copper: sunlight bent
+  and reddened by Earth's air, traced through a standard atmosphere, some 10 magnitudes
+  below the full Moon.
 - **The asteroid and Kuiper belts:** 150,000 real minor planets from Lowell Observatory's
   astorb catalogue, each moved along its own orbit on the GPU. The structure Jupiter
   carves shows: the Kirkwood gaps, and the Trojans in two swarms 60° ahead of and behind

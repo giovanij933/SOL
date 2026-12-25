@@ -154,6 +154,12 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
   a whole space frame on the software GPU (0.35 frames/s at 1280 × 800, against 2.2 in
   space). e2e tests of the sky's geometry hide both (`geometryOnly` in
   `tests/e2e/sky.spec.ts`) and use an 800 × 500 window; one test draws everything.
+- Earth occults with its ellipsoid plus 80 km of air (`ShadowPlan.occulterRadiiKm`, not
+  `radiiKm`), and the light below that height is bent into its umbra (ADR-0020):
+  `centreLight` is the direct light alone, and a twin of a body in Earth's shadow adds
+  `refractedAt` (or `centreRefracted` for a point). Tables of bent light are built on
+  demand, a twentieth of a second each: a test that loops over many eclipses and reads
+  only the direct light does not build them.
 - Comets' comae and tails (`render/comets.ts`, `render/splats.ts`, ADR-0013) are physical
   light, written through `expose()`, but kept out of the meter (`overlayBlending(m, 'keep')`
   and `overlayAlpha('keep')`): metered, a comet's few bright core pixels would set the

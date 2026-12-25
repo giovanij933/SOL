@@ -9,7 +9,7 @@
 import { BoxGeometry, Color, Group, Mesh } from 'three';
 import { IDENTITY, type Mat3 } from '@/core/math/mat3';
 import type { CameraPose } from '@/sim/camera';
-import type { ShadowPlan } from '@/sim/shadows';
+import { REFRACTOR_ID, type ShadowPlan } from '@/sim/shadows';
 import { SUN_CENTRE_LUMINANCE } from '@/sim/exposure';
 import { lambertAlbedo } from '@/sim/photometry';
 import { planetshineOn } from '@/sim/planetshine';
@@ -113,6 +113,7 @@ export class BodyLayer {
         ocean: !!ocean,
         clouds: !!clouds,
         planetshine: !emissive && orbitsPlanet(world, rt),
+        bentLight: !emissive && world.has(REFRACTOR_ID) && rt.body.id !== REFRACTOR_ID,
         optics,
       });
       // Brightness: a Lambert sphere of the catalogue's geometric albedo, so the disk

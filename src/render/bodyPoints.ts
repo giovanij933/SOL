@@ -76,9 +76,12 @@ export class BodyPointLayer {
       const R = this.scale.displayRadius(i);
       const diskPx = R > 0 && dist > R ? Math.asin(R / dist) * pxPerRad : R > 0 ? 1e9 : 0;
       this.diskPx[i] = diskPx;
+      // Sunlight past the occulters, and in Earth's umbra what its air bends in (ADR-0020).
       const light = this.shadows.centreLight[i]!;
+      const bent = this.shadows.centreRefractedLuminance(i);
+      const total = light + bent;
       const m0 = this.sun ? apparentMagnitude(b, this.sun, cam) : NaN;
-      const m = light < 1 ? m0 - 2.5 * Math.log10(light) : m0;
+      const m = total < 1 ? m0 - 2.5 * Math.log10(total) : m0;
       this.magnitude[i] = m;
       // Fade the point as the disk takes over (fully gone at 4 px radius).
       const fade = 1 - smoothstep(1.2, 4, diskPx);
@@ -96,9 +99,12 @@ export class BodyPointLayer {
       const gain = Math.max(style.gain, isSun ? 1 : 0.45) * fade;
       const radius = isSun ? Math.max(style.radiusPx, 3) : Math.max(style.radiusPx, 1.1);
       const c = this.colors[k]!;
-      styles[4 * n] = c.r * gain;
-      styles[4 * n + 1] = c.g * gain;
-      styles[4 * n + 2] = c.b * gain;
+      // The bent light's colour, weighted with the direct light's, at the same luminance.
+      const cr = this.shadows.centreRefracted(i);
+      const tint = bent > 0 ? 1 / total : 0;
+      styles[4 * n] = c.r * gain * (tint > 0 ? (light + cr[0]!) * tint : 1);
+      styles[4 * n + 1] = c.g * gain * (tint > 0 ? (light + cr[1]!) * tint : 1);
+      styles[4 * n + 2] = c.b * gain * (tint > 0 ? (light + cr[2]!) * tint : 1);
       styles[4 * n + 3] = radius;
       n++;
     }

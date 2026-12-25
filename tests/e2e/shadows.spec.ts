@@ -105,7 +105,8 @@ async function readScene(page: Page, id: string): Promise<ShadowScene> {
           id: o.body.id,
           offset: v3(rec.offsets[m]!),
           R: [...o.icrfToBody!],
-          radii: v3(o.radiiKm!),
+          // Earth's with its air (the light below its top is bent, not blocked).
+          radii: v3(plan.occulterRadiiKm(k)),
         };
       }),
       frame: [...a.camera.modeFrame(b)],
@@ -428,64 +429,144 @@ test('the Moon’s shadow on Earth on 2024-04-08 has the model’s core, through
   expectNoProblems(app);
 });
 
-test('the Moon goes dark in Earth’s umbra, as a disk and as a point (2025-03-14)', async ({
-  page,
-}) => {
-  // Mid-totality, 06:58:43 UTC.
-  const app = await openApp(page, '?gl=1&t=2025-03-14T06:58:43Z&focus=moon');
-  await clearScreen(page, { orbits: false, stars: false });
-  await hideInterface(page);
-  await page.evaluate(() => {
-    const a = window.__orrery!;
-    a.clock.pause();
-    // On the sunward side, 9000 km up: the near side fills the middle of the frame.
-    a.camera.frameSunlit(0, 0);
-    a.camera.setView({ altitudeKm: 9_000 });
-  });
-  await waitFrames(page, 2);
-  const shot = await shootShadows(page, 50);
-  const region = { x: 500, y: 300, w: 200, h: 200 };
-  let brightWithout = 0;
-  let brightest = 0;
-  for (let y = region.y; y < region.y + region.h; y++) {
-    for (let x = region.x; x < region.x + region.w; x++) {
-      const i = 3 * (y * VIEW.width + x);
-      brightWithout = Math.max(brightWithout, shot.without.value[y * VIEW.width + x]!);
-      brightest = Math.max(
-        brightest,
-        shot.with.rgb[i]!,
-        shot.with.rgb[i + 1]!,
-        shot.with.rgb[i + 2]!,
-      );
-    }
-  }
-  expect(brightWithout, 'lit without the shadow').toBeGreaterThan(100);
-  expect(brightest, 'black in the umbra').toBe(0);
+for (const backend of ['webgl2', 'webgpu'] as const) {
+  const tag = backend === 'webgpu' ? '@webgpu ' : '';
+  const gl = backend === 'webgl2' ? 'gl=1&' : '';
 
-  // Far away, drawn as a point (30° from the Sun, so Earth is not in front of it): its
-  // magnitude from the light at its centre (none).
-  const mags = await page.evaluate(async () => {
-    const a = window.__orrery!;
-    a.camera.frameSunlit(30, 0);
-    a.camera.setView({ altitudeKm: 5e6 });
-    const moon = a.world.get('moon');
-    const wait = (n: number) =>
-      new Promise<void>((r) => {
-        const f0 = a.frames;
-        const tick = () => (a.frames >= f0 + n ? r() : requestAnimationFrame(tick));
-        tick();
-      });
-    await wait(3);
-    const dark = a.scene!.points.magnitude[moon.index]!;
-    const light = a.scene!.shadows.centreLight[moon.index]!;
-    a.scene!.shadows.enabled = false;
-    await wait(3);
-    const lit = a.scene!.points.magnitude[moon.index]!;
-    a.scene!.shadows.enabled = true;
-    return { dark, lit, light };
+  test(`${tag}the Moon turns copper in Earth’s umbra, as a disk and as a point (2025-03-14)`, async ({
+    page,
+  }) => {
+    if (backend === 'webgpu') test.slow();
+    // Mid-totality, 06:58:43 UTC: the whole Moon in the umbra, lit only by the sunlight
+    // Earth's air bends in (core/optics/umbra.ts, ADR-0020).
+    const app = await openApp(page, `?${gl}t=2025-03-14T06:58:43Z&focus=moon`);
+    await clearScreen(page, { orbits: false, stars: false });
+    await hideInterface(page);
+    await page.evaluate(() => {
+      const a = window.__orrery!;
+      a.clock.pause();
+      // On the sunward side, 9000 km up: the near side fills the middle of the frame.
+      a.camera.frameSunlit(0, 0);
+      a.camera.setView({ altitudeKm: 9_000 });
+    });
+    await waitFrames(page, 2);
+    const region = { x: 500, y: 300, w: 200, h: 200 };
+    const shoot = async (exposure: number, shadows: boolean, name: string) => {
+      await page.evaluate(
+        ({ e, s }) => {
+          const a = window.__orrery!;
+          a.engine!.hdr.fixedExposure = e;
+          a.engine!.hdr.dither = false;
+          a.engine!.toneMapped = false;
+          a.scene!.shadows.enabled = s;
+        },
+        { e: exposure, s: shadows },
+      );
+      await waitFrames(page, 3);
+      const png = await page.screenshot();
+      await test.info().attach(name, { body: png, contentType: 'image/png' });
+      return decode(page, png, region);
+    };
+    // Without the shadows at an exposure for sunlight; in the umbra at one 2000 times longer.
+    const LIT = 5;
+    const GAIN = 2000;
+    const without = await shoot(LIT, false, 'without the shadows');
+    const within = await shoot(LIT * GAIN, true, 'in the umbra');
+    await page.evaluate(() => {
+      window.__orrery!.scene!.shadows.enabled = true;
+    });
+
+    // The model at every fourth pixel: the frame without the shadows times the bent light at
+    // the pixel's surface point (the plan's twin of the shader) and the exposures' ratio.
+    const sc = await readScene(page, 'moon');
+    const cast = surfaceCaster(sc);
+    const pixels: { i: number; p: V3 }[] = [];
+    for (let y = 0; y < region.h; y += 4) {
+      for (let x = 0; x < region.w; x += 4) {
+        const p = cast.at(region.x + x + 0.5, region.y + y + 0.5);
+        if (p) pixels.push({ i: y * region.w + x, p });
+      }
+    }
+    const bent = await page.evaluate(
+      (pts) => {
+        const a = window.__orrery!;
+        const moon = a.world.get('moon');
+        return pts.map((p) => [...a.scene!.shadows.refractedAt(moon.index, p)]);
+      },
+      pixels.map((q) => q.p),
+    );
+    const linear = (v: number) => {
+      const s = v / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    const got = [0, 0, 0];
+    const want = [0, 0, 0];
+    let used = 0;
+    pixels.forEach((q, n) => {
+      const w = without.rgb.slice(3 * q.i, 3 * q.i + 3);
+      const u = within.rgb.slice(3 * q.i, 3 * q.i + 3);
+      // Pixels clipped in either frame, or too dark to measure, say nothing.
+      if (Math.max(...w, ...u) >= 250 || Math.min(...w) < 40) return;
+      used++;
+      for (let c = 0; c < 3; c++) {
+        got[c] = got[c]! + linear(u[c]!);
+        want[c] = want[c]! + linear(w[c]!) * GAIN * bent[n]![c]!;
+      }
+    });
+    expect(used, 'pixels measured').toBeGreaterThan(1500);
+    // Red and green to 3 %; the blue, a hundredth of the red and a few levels of the 8-bit
+    // frame, to 15 %.
+    expect(Math.abs(got[0]! / want[0]! - 1), 'red').toBeLessThan(0.03);
+    expect(Math.abs(got[1]! / want[1]! - 1), 'green').toBeLessThan(0.03);
+    expect(Math.abs(got[2]! / want[2]! - 1), 'blue').toBeLessThan(0.15);
+    // Copper: red well above green, hardly any blue.
+    expect(got[0]! / got[1]!).toBeGreaterThan(4);
+    expect(got[2]! / got[1]!).toBeLessThan(0.2);
+
+    // Far away, drawn as a point (30° from the Sun, so Earth is not in front of it): its
+    // magnitude from the light at its centre, all of it bent through the air.
+    const mags = await page.evaluate(async () => {
+      const a = window.__orrery!;
+      a.camera.frameSunlit(30, 0);
+      a.camera.setView({ altitudeKm: 5e6 });
+      const moon = a.world.get('moon');
+      const wait = (n: number) =>
+        new Promise<void>((r) => {
+          const f0 = a.frames;
+          const tick = () => (a.frames >= f0 + n ? r() : requestAnimationFrame(tick));
+          tick();
+        });
+      await wait(3);
+      const plan = a.scene!.shadows;
+      const dark = a.scene!.points.magnitude[moon.index]!;
+      const light = plan.centreLight[moon.index]!;
+      const bentLight = plan.centreRefractedLuminance(moon.index);
+      plan.enabled = false;
+      await wait(3);
+      const lit = a.scene!.points.magnitude[moon.index]!;
+      plan.enabled = true;
+      return { dark, lit, light, bentLight };
+    });
+    expect(mags.light, 'no direct sunlight').toBe(0);
+    expect(mags.lit, 'a bright point without the shadow').toBeLessThan(0);
+    expect(mags.dark - mags.lit, 'some ten magnitudes fainter').toBeGreaterThan(8.5);
+    expect(mags.dark - mags.lit).toBeLessThan(11.5);
+    expect(mags.dark - mags.lit).toBeCloseTo(-2.5 * Math.log10(mags.bentLight), 3);
+
+    // The info panel's magnitude from Earth takes the same light (to its one decimal).
+    await page.evaluate(() => {
+      const a = window.__orrery!;
+      a.store.setState({ panels: { ...a.store.getState().panels, info: true }, infoTab: 'body' });
+    });
+    const panel = page.locator('[data-tm="info-mag-earth"]');
+    const panelMag = async () => Number((await panel.textContent())!.replace('\u2212', '-'));
+    await expect.poll(panelMag, { timeout: 30_000 }).toBeGreaterThan(-8);
+    const eclipsed = await panelMag();
+    await page.evaluate(() => (window.__orrery!.scene!.shadows.enabled = false));
+    await expect.poll(panelMag, { timeout: 30_000 }).toBeLessThan(-10);
+    const full = await panelMag();
+    await page.evaluate(() => (window.__orrery!.scene!.shadows.enabled = true));
+    expect(Math.abs(eclipsed - full + 2.5 * Math.log10(mags.bentLight))).toBeLessThan(0.1 + 1e-9);
+    expectNoProblems(app);
   });
-  expect(mags.light).toBe(0);
-  expect(mags.lit, 'a bright point without the shadow').toBeLessThan(0);
-  expect(mags.dark, 'none with it').toBeGreaterThan(30);
-  expectNoProblems(app);
-});
+}

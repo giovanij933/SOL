@@ -77,7 +77,7 @@ import {
   moonTransmittance,
   sunTransmittance,
 } from './atmosphereOptics';
-import { createEclipseUniforms, type EclipseUniforms, sunLeft } from './eclipseOptics';
+import { bentLight, createEclipseUniforms, type EclipseUniforms, sunLeft } from './eclipseOptics';
 import { equirectUv, sampleEquirect } from './equirect';
 import { expose } from './hdr';
 import { muClamp, ringTau } from './ringOptics';
@@ -218,6 +218,8 @@ export interface BodyMaterialOptions {
   readonly clouds?: boolean;
   /** A moon: its planet's light falls on it (sim/planetshine.ts; earthshine on the Moon). */
   readonly planetshine?: boolean;
+  /** Sunlight bent through Earth's air can reach it, in Earth's umbra (`bentLight`, ADR-0020). */
+  readonly bentLight?: boolean;
   /** The sky view's refraction: rays are un-refracted where `refracts` is 1. */
   readonly optics?: SkyOptics;
 }
@@ -379,8 +381,11 @@ export function createBodyMaterial(opts: BodyMaterialOptions): BodyMaterial {
         return float(1).sub(u.cloudAlbedo.mul(cover));
       };
       if (opts.clouds) direct = direct.mul(cloudShadow(u.sunDir));
-      // Other bodies' shadows: the part of the Sun's disk they leave.
-      direct = direct.mul(sunLeft(eclipse, pBody));
+      // Other bodies' shadows: the part of the Sun's disk they leave, and in Earth's umbra
+      // the sunlight its air bends in, from directions within a degree of the Sun's.
+      direct = opts.bentLight
+        ? direct.mul(vec3(sunLeft(eclipse, pBody)).add(bentLight(eclipse, pBody)))
+        : direct.mul(sunLeft(eclipse, pBody));
       rgb = albedo.mul(direct.mul(max(ndl, 0)).add(u.ambient));
       if (opts.planetshine) {
         // The planet's light, from its centre (twin: planetshineOn): earthshine on the Moon.

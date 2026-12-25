@@ -2,7 +2,7 @@
  * Eclipse geometry vs NASA's catalogues (Espenak): the shadows the renderer draws come from
  * `ShadowPlan` (sim/shadows.ts), so its light-time corrected positions are checked here
  * against every central solar eclipse and every total and penumbral lunar eclipse of
- * 1901–2100.
+ * 1901–2100, and the light Earth's air bends onto the Moon in a sample of the totals.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -177,5 +177,35 @@ describe('lunar eclipses vs NASA’s catalogue', () => {
       expect(f, `${r.ut} penumbral`).toBeGreaterThan(0);
       expect(f, `${r.ut} penumbral`).toBeLessThan(1);
     }
+  });
+
+  it('lights the Moon’s centre copper in total eclipses, darker and redder the deeper', () => {
+    // Earth's air bends sunlight into its umbra (ADR-0020). A sample spread over the umbral
+    // magnitude (each table of bent light takes a twentieth of a second). Without volcanic
+    // aerosol in the model, real eclipses can be far darker (Danjon L = 0, as in 1982).
+    const sample = [...totals]
+      .sort((p, q) => p.umbralMag - q.umbralMag)
+      .filter((_, k) => k % 6 === 0);
+    const seen = sample.map((r) => {
+      world.update(Instant.fromIso(r.ut));
+      plan.update();
+      const c = plan.centreRefracted(moon.index);
+      const y = plan.centreRefractedLuminance(moon.index);
+      // 9 to 11.5 magnitudes below the full Moon over all 166 (2.8·10⁻⁵ to 2.7·10⁻⁴ of
+      // sunlight); red, with little blue.
+      expect(y, r.ut).toBeGreaterThan(1.5e-5);
+      expect(y, r.ut).toBeLessThan(1e-3);
+      expect(c[0]! / c[1]!, r.ut).toBeGreaterThan(3);
+      expect(c[2]! / c[1]!, r.ut).toBeLessThan(0.3);
+      return { mag: r.umbralMag, y, red: c[0]! / c[1]! };
+    });
+    const mean = (rows: typeof seen, f: (s: (typeof seen)[number]) => number) =>
+      rows.reduce((s, r) => s + f(r), 0) / rows.length;
+    const shallow = seen.filter((s) => s.mag < 1.15);
+    const deep = seen.filter((s) => s.mag > 1.5);
+    expect(shallow.length).toBeGreaterThan(3);
+    expect(deep.length).toBeGreaterThan(3);
+    expect(mean(shallow, (s) => s.y)).toBeGreaterThan(2 * mean(deep, (s) => s.y));
+    expect(mean(shallow, (s) => s.red)).toBeLessThan(mean(deep, (s) => s.red));
   });
 });
