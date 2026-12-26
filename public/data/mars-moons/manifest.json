@@ -1,0 +1,236 @@
+{
+  "format": "ORMN",
+  "version": 1,
+  "sources": [
+    {
+      "name": "mar099",
+      "reference": "JPL mar099 (JPL Solar System Dynamics, 2025)",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/mar099.bsp",
+      "bytes": 1227574272,
+      "checksum": "md5:46f5740f86ec78b978ab96a82f0e42b7"
+    }
+  ],
+  "note": "Moon minus planet centre, ICRF km, TDB; Chebyshev fits, float32",
+  "toleranceKm": 1.0,
+  "fitMaxErrorKm": {
+    "401": 0.7882,
+    "402": 0.6746
+  },
+  "notInChunks": {},
+  "generator": "pipeline/src/orrery_pipeline/de/moons.py",
+  "generated": "2026-12-26",
+  "startJd": 2396752.5,
+  "spanDays": 3680.0,
+  "chunks": [
+    {
+      "index": 4,
+      "file": "mars-moons-04.bin",
+      "startJd": 2411472.5,
+      "endJd": 2415152.5,
+      "from": "1890-04-15",
+      "to": "1900-05-13",
+      "bytes": 1505944,
+      "sha256": "24bfb07fb24d019581ed46984ae849d3b7666cd52d9272bc7c528a149491cdb3"
+    },
+    {
+      "index": 5,
+      "file": "mars-moons-05.bin",
+      "startJd": 2415152.5,
+      "endJd": 2418832.5,
+      "from": "1900-05-13",
+      "to": "1910-06-10",
+      "bytes": 1505944,
+      "sha256": "41fa9eec98ded0a373cfdb025e73181400f2998566d2fc26e825557e236552d7"
+    },
+    {
+      "index": 6,
+      "file": "mars-moons-06.bin",
+      "startJd": 2418832.5,
+      "endJd": 2422512.5,
+      "from": "1910-06-10",
+      "to": "1920-07-07",
+      "bytes": 1505944,
+      "sha256": "aab6fffe3581ad0379e8b53b7bcd946d50bfe40e5de55ffba3f9cddf95b00c2f"
+    },
+    {
+      "index": 7,
+      "file": "mars-moons-07.bin",
+      "startJd": 2422512.5,
+      "endJd": 2426192.5,
+      "from": "1920-07-07",
+      "to": "1930-08-04",
+      "bytes": 1505944,
+      "sha256": "69501cd2eddf49a852dfbd7d4deea0a0e720e48be7fcd55f5b1a5e68c10c2f45"
+    },
+    {
+      "index": 8,
+      "file": "mars-moons-08.bin",
+      "startJd": 2426192.5,
+      "endJd": 2429872.5,
+      "from": "1930-08-04",
+      "to": "1940-08-31",
+      "bytes": 1505944,
+      "sha256": "eea8bb21909e64874628095440fd39946c2eecc4b51a842e82845c04ef0005d4"
+    },
+    {
+      "index": 9,
+      "file": "mars-moons-09.bin",
+      "startJd": 2429872.5,
+      "endJd": 2433552.5,
+      "from": "1940-08-31",
+      "to": "1950-09-28",
+      "bytes": 1505944,
+      "sha256": "5dfb62cad9a3e09f88f57778be3433c68e70e04c56a4f44d696f087dcda9ea9e"
+    },
+    {
+      "index": 10,
+      "file": "mars-moons-10.bin",
+      "startJd": 2433552.5,
+      "endJd": 2437232.5,
+      "from": "1950-09-28",
+      "to": "1960-10-25",
+      "bytes": 1505944,
+      "sha256": "fb58581d2bce9ad93098a676aff2a4dd03347951f226b0af4be05c374e66b44c"
+    },
+    {
+      "index": 11,
+      "file": "mars-moons-11.bin",
+      "startJd": 2437232.5,
+      "endJd": 2440912.5,
+      "from": "1960-10-25",
+      "to": "1970-11-22",
+      "bytes": 1505944,
+      "sha256": "6e48d2adec7a4c6ff9003c6a10ced84ae8b048169aa1c72a0e2a532d09f9ace7"
+    },
+    {
+      "index": 12,
+      "file": "mars-moons-12.bin",
+      "startJd": 2440912.5,
+      "endJd": 2444592.5,
+      "from": "1970-11-22",
+      "to": "1980-12-19",
+      "bytes": 1505944,
+      "sha256": "0b4e1c5dec13a6f98fdb49b095e67f07d1756dbf29d0180e619ed79dc0b74474"
+    },
+    {
+      "index": 13,
+      "file": "mars-moons-13.bin",
+      "startJd": 2444592.5,
+      "endJd": 2448272.5,
+      "from": "1980-12-19",
+      "to": "1991-01-16",
+      "bytes": 1505944,
+      "sha256": "c1c2c62f17640c7e3b696c50f9cfedb7699801629feff62c2ed37b2ded2ebdea"
+    },
+    {
+      "index": 14,
+      "file": "mars-moons-14.bin",
+      "startJd": 2448272.5,
+      "endJd": 2451952.5,
+      "from": "1991-01-16",
+      "to": "2001-02-12",
+      "bytes": 1505944,
+      "sha256": "e3eca081f1b35f6bd007b9e26e3ccfae706a04f865d4f88f13ed960f86a9409d"
+    },
+    {
+      "index": 15,
+      "file": "mars-moons-15.bin",
+      "startJd": 2451952.5,
+      "endJd": 2455632.5,
+      "from": "2001-02-12",
+      "to": "2011-03-12",
+      "bytes": 1505944,
+      "sha256": "4936807e536444b091305409d375cf4c22b182475b5d6c519a98eb6a346e05e8"
+    },
+    {
+      "index": 16,
+      "file": "mars-moons-16.bin",
+      "startJd": 2455632.5,
+      "endJd": 2459312.5,
+      "from": "2011-03-12",
+      "to": "2021-04-08",
+      "bytes": 1505944,
+      "sha256": "16ac9a5b6caa2742435ec31e0fddc4b7f83a0b8c15b474f5e758770d9906dd1f"
+    },
+    {
+      "index": 17,
+      "file": "mars-moons-17.bin",
+      "startJd": 2459312.5,
+      "endJd": 2462992.5,
+      "from": "2021-04-08",
+      "to": "2031-05-06",
+      "bytes": 1505944,
+      "sha256": "6adea2ecd0906196add65e05ffacc30cd763e46c385200d28a6f654827d7e473"
+    },
+    {
+      "index": 18,
+      "file": "mars-moons-18.bin",
+      "startJd": 2462992.5,
+      "endJd": 2466672.5,
+      "from": "2031-05-06",
+      "to": "2041-06-02",
+      "bytes": 1505944,
+      "sha256": "2e8b03289f56ef249d87551fb497b465bff11d1d806fd8a3d35c755e90d4fa26"
+    },
+    {
+      "index": 19,
+      "file": "mars-moons-19.bin",
+      "startJd": 2466672.5,
+      "endJd": 2470352.5,
+      "from": "2041-06-02",
+      "to": "2051-06-30",
+      "bytes": 1505944,
+      "sha256": "a54ceb036ff787be1411b06ebce8f6214cf98daf32cf8b0331a49ffd49b423e5"
+    },
+    {
+      "index": 20,
+      "file": "mars-moons-20.bin",
+      "startJd": 2470352.5,
+      "endJd": 2474032.5,
+      "from": "2051-06-30",
+      "to": "2061-07-27",
+      "bytes": 1505944,
+      "sha256": "5c4c2839ba720e8bac525c015b56070ba5d672d1f4136962130f68f50b95d3eb"
+    },
+    {
+      "index": 21,
+      "file": "mars-moons-21.bin",
+      "startJd": 2474032.5,
+      "endJd": 2477712.5,
+      "from": "2061-07-27",
+      "to": "2071-08-24",
+      "bytes": 1505944,
+      "sha256": "2e6897948dc6dbe839c7a27a7a08dcacfb03e506f904050393c0618da79ef08c"
+    },
+    {
+      "index": 22,
+      "file": "mars-moons-22.bin",
+      "startJd": 2477712.5,
+      "endJd": 2481392.5,
+      "from": "2071-08-24",
+      "to": "2081-09-20",
+      "bytes": 1505944,
+      "sha256": "683a1f940c15f54f92c6282c63ac9dbf21bea4810d232edd8853373d5213f904"
+    },
+    {
+      "index": 23,
+      "file": "mars-moons-23.bin",
+      "startJd": 2481392.5,
+      "endJd": 2485072.5,
+      "from": "2081-09-20",
+      "to": "2091-10-18",
+      "bytes": 1505944,
+      "sha256": "9fcba12f4733d7c6a459bb5091314e2bcad21d38364c4804c3be3791b89d4d21"
+    },
+    {
+      "index": 24,
+      "file": "mars-moons-24.bin",
+      "startJd": 2485072.5,
+      "endJd": 2488752.5,
+      "from": "2091-10-18",
+      "to": "2101-11-15",
+      "bytes": 1505944,
+      "sha256": "c97ebb74917958e55ae3a0e8b2fd0e65f148b8fa37920906e25e79afd8044e99"
+    }
+  ]
+}

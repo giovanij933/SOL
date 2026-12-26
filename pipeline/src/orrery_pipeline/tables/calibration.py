@@ -7,8 +7,13 @@ Neptune's reflex motion in Horizons) the model leads by a near-constant ~2.7°. 
 measures that offset on **1900–2000 only**; tests/accuracy/satellites.test.ts checks the
 calibrated model on 2000–2100, so the validation is out of sample.
 
-Output: printed offset and residuals; ``check()`` (used by pytest) asserts that the value
-stored in src/catalog/data/neptune-pluto.json matches what this step computes.
+Charon follows Pluto's prime meridian, the mean sub-Charon meridian by the IAU's definition;
+against JPL's plu060 (the moons fixture, moons/jpl.json) it trails by ~1.4°, measured the
+same way on 1900–2000 and checked on 2000–2100 (tests/accuracy/moons.test.ts). These models
+stand in only where JPL's chunks are not held: before 1890, after 2101, and while they load.
+
+Output: printed offsets and residuals; pytest asserts that the values stored in
+src/catalog/data/neptune-pluto.json match what this step computes.
 """
 
 from __future__ import annotations
@@ -21,10 +26,12 @@ import numpy as np
 from jplephem.spk import SPK
 
 from .. import horizons
-from ..paths import RAW_DIR, SRC_DIR
+from ..paths import FIXTURES_DIR, RAW_DIR, SRC_DIR
 
 DAY_S = 86_400.0
 TRAIN_END_JD = 2451544.5  # 2000-01-01
+TRAIN_START_JD = 2415020.5  # 1900-01-01 (Charon's samples start in 1890)
+MOONS_FIXTURE = FIXTURES_DIR / "moons" / "jpl.json"
 
 
 def _rot_x(a: float) -> np.ndarray:
@@ -81,9 +88,33 @@ def triton_offsets() -> list[tuple[float, float]]:
     return out
 
 
-def calibrate() -> dict[str, float]:
-    rows = triton_offsets()
-    train = [a for jd, a in rows if jd < TRAIN_END_JD]
+def _bodies() -> list[dict[str, Any]]:
+    data = json.loads((SRC_DIR / "catalog/data/neptune-pluto.json").read_text())
+    bodies: list[dict[str, Any]] = data["bodies"]
+    return bodies
+
+
+def charon_offsets() -> list[tuple[float, float]]:
+    """(JD TDB, angle about Pluto's pole from the IAU-model place of Charon to plu060's), deg."""
+    bodies = _bodies()
+    pluto = next(b for b in bodies if b["id"] == "pluto")
+    charon = next(b for b in bodies if b["id"] == "charon")
+    sign = charon["ephemeris"]["sign"]
+    out = []
+    for jd1, jd2, x, y, z in json.loads(MOONS_FIXTURE.read_text())["samples"]["901"]:
+        d = (jd1 - 2451545.0) + jd2
+        pole, pm = orientation(pluto["rotation"], d)
+        jpl = np.array([x, y, z]) / math.hypot(x, y, z)
+        ours = sign * pm
+        ang = math.atan2(float(np.dot(np.cross(ours, jpl), pole)), float(np.dot(ours, jpl)))
+        out.append((jd1 + jd2, math.degrees(ang)))
+    return out
+
+
+def calibrate(rows: list[tuple[float, float]] | None = None) -> dict[str, float]:
+    """The offset (deg) on 1900–2000 and how it holds on 2000–2100; Triton's by default."""
+    rows = triton_offsets() if rows is None else rows
+    train = [a for jd, a in rows if TRAIN_START_JD <= jd < TRAIN_END_JD]
     test = [a for jd, a in rows if jd >= TRAIN_END_JD]
     offset = float(np.mean(train))
     return {
@@ -95,22 +126,23 @@ def calibrate() -> dict[str, float]:
     }
 
 
-def stored_offset() -> float:
-    bodies = json.loads((SRC_DIR / "catalog/data/neptune-pluto.json").read_text())["bodies"]
-    triton = next(b for b in bodies if b["id"] == "triton")
-    return float(triton["ephemeris"]["phaseOffsetDeg"]["value"])
+def stored_offset(body: str = "triton") -> float:
+    found = next(b for b in _bodies() if b["id"] == body)
+    return float(found["ephemeris"]["phaseOffsetDeg"]["value"])
 
 
 def main() -> None:
-    result = calibrate()
-    print(f"Triton W offset vs JPL nep097 (trained 1900–2000): {result}")
-    stored = stored_offset() if _has_stored() else None
-    print(f"catalogue value: {stored}")
+    for body, label, rows in (
+        ("triton", "Triton W offset vs JPL nep097", None),
+        ("charon", "Charon W offset vs JPL plu060", charon_offsets()),
+    ):
+        print(f"{label} (trained 1900–2000): {calibrate(rows)}")
+        print(f"catalogue value: {stored_offset(body) if _has_stored(body) else None}")
 
 
-def _has_stored() -> bool:
+def _has_stored(body: str) -> bool:
     try:
-        stored_offset()
+        stored_offset(body)
     except (KeyError, StopIteration):
         return False
     return True

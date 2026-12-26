@@ -1,18 +1,24 @@
-"""JPL's satellite ephemerides for the precision tier: Jupiter's, Saturn's and Uranus's moons.
+"""JPL's satellite ephemerides for the precision tier: the moons of Mars to Pluto.
 
 The analytical theories the app falls back to (astronomy-engine's L1.2 for the Galilean
-moons, TASS 1.7, GUST86) are off by hundreds to thousands of kilometres over 1900–2100
-(Hyperion by 12 000 km; tests/accuracy/moons.test.ts). JPL's numerical ephemerides, fitted
-to spacecraft and ground observations, are the reference:
+moons, TASS 1.7, GUST86, the Mars satellites' theory, Triton's and Charon's rotation models)
+are off by tens to thousands of kilometres over 1900–2100 (Hyperion by 12 000 km;
+tests/accuracy/moons.test.ts). JPL's numerical ephemerides, fitted to spacecraft and ground
+observations, are the reference:
 
+- ``mar099.bsp`` (2025): Phobos, Deimos and Mars's centre;
 - ``jup365.bsp`` (Jacobson 2021): Io, Europa, Ganymede, Callisto and Jupiter's centre;
 - ``sat441.bsp`` (Jacobson 2022): Mimas to Iapetus and Saturn's centre;
-- ``ura111.bsp`` (Jacobson 2014): Ariel, Umbriel, Titania, Oberon, Miranda, Uranus's centre.
+- ``ura111.bsp`` (Jacobson 2014): Ariel, Umbriel, Titania, Oberon, Miranda, Uranus's centre;
+- ``nep098_part-1.bsp`` (2026): Triton and Neptune's centre;
+- ``plu060.bsp`` (2024): Charon and Pluto's centre.
 
 Each is hundreds of megabytes; only the segments and records over 1890–2101 are fetched,
-by range requests, into sparse copies (``spk_slice.py``), from mirrors pinned by commit whose
-Git LFS pointers give each file's size and SHA-256. Mars's moons stay on their theory
-(within 25 km of mar097); no copy of nep097 or plu060 was found for Triton and Charon.
+by range requests, into sparse copies (``spk_slice.py``): Jupiter's to Uranus's from mirrors
+pinned by commit, whose Git LFS pointers give each file's size and SHA-256 (checked against
+Horizons for jup365); Mars's, Neptune's and Pluto's from NAIF itself, which publishes each
+file's MD5. A sparse copy cannot be hashed whole, so the moons of the NAIF files are checked
+against JPL Horizons, which uses the same files, at a dozen epochs.
 
 A moon's position from its planet's centre (moon − planet, both from the system
 barycentre) is fitted, for each DE440 chunk (``chunks.py``: 3680 days, so the app fetches a
@@ -35,11 +41,13 @@ import datetime as dt
 import hashlib
 import json
 import random
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+import requests
 from jplephem.spk import SPK
 from numpy.polynomial import chebyshev as cheb
 from numpy.typing import NDArray
@@ -52,7 +60,6 @@ from .spk_slice import fetch_slice
 
 F = NDArray[np.float64]
 
-OUT_DIR = PUBLIC_DATA_DIR / "moons"
 SLICE_DIR = RAW_DIR / "spk"
 HORIZONS_GALILEANS = FIXTURES_DIR / "horizons" / "jupiterMoons.json"
 
@@ -68,8 +75,9 @@ class Kernel:
     name: str
     url: str
     size: int
-    #: SHA-256 of the whole file, from its Git LFS pointer.
-    sha256: str
+    #: The whole file's checksum as its publisher gives it: "sha256:…" from a mirror's Git
+    #: LFS pointer, "md5:…" from NAIF's aa_checksums.txt.
+    checksum: str
     reference: str
     barycentre: int
     planet: int
@@ -79,14 +87,30 @@ class Kernel:
 
 
 _MEDIA = "https://media.githubusercontent.com/media"
+_NAIF = "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites"
 
-KERNELS: tuple[Kernel, ...] = (
+#: Phobos's 7.7-hour orbit, eccentric enough that its third harmonic is near the tolerance,
+#: needs 30 coefficients a day: 1.2 MB a decade, against 0.25 MB for Triton, Charon and the
+#: rest together. Its theory is within 20 km, which shows only near Mars, so Mars's moons
+#: are a set of their own, fetched only while the view is in Mars's system.
+MARS = Kernel(
+    "mar099",
+    f"{_NAIF}/mar099.bsp",
+    1_227_574_272,
+    "md5:46f5740f86ec78b978ab96a82f0e42b7",
+    "JPL mar099 (JPL Solar System Dynamics, 2025)",
+    4,
+    499,
+    ((401, 1.25, 36), (402, 10.0, 53)),
+)
+
+OUTER: tuple[Kernel, ...] = (
     Kernel(
         "jup365",
         f"{_MEDIA}/MichyPortu08/Orbite-satelliti-medicei-github/"
         "6d8c20f33d8c8abe2496128603bac173f91e1d96/Orbite%20medicee/Kernel%20NASA/jup365.bsp",
         1_136_581_632,
-        "dbf016c01ba4d022154838000cf3f06962cf958ddc503a366f7fe8f81495c5cb",
+        "sha256:dbf016c01ba4d022154838000cf3f06962cf958ddc503a366f7fe8f81495c5cb",
         "JPL jup365 (R. A. Jacobson 2021)",
         5,
         599,
@@ -97,7 +121,7 @@ KERNELS: tuple[Kernel, ...] = (
         f"{_MEDIA}/nrubbrecht/EnceladusRainbows/"
         "7b472101a877e15fc47a0ab50bb81c98b3ad4603/data/kernels/spk/sat441.bsp",
         661_592_064,
-        "d7e444a9ba7a52b8f448ff0747030789524d2f0c1212e4e2bd7f5fc3c96444d5",
+        "sha256:d7e444a9ba7a52b8f448ff0747030789524d2f0c1212e4e2bd7f5fc3c96444d5",
         "JPL sat441 (R. A. Jacobson 2022)",
         6,
         699,
@@ -117,26 +141,47 @@ KERNELS: tuple[Kernel, ...] = (
         f"{_MEDIA}/BrenoRaiher/PHAROS/"
         "6283a028e357e508a67bdb2d6cb15e6509326e3d/Content/SPICEKernels/ura111.bsp",
         160_854_016,
-        "df9479a905e6d426732cd6d4b5b9c61c3fadf02831502761f6b2d8d0bb0e62ad",
+        "sha256:df9479a905e6d426732cd6d4b5b9c61c3fadf02831502761f6b2d8d0bb0e62ad",
         "JPL ura111 (R. A. Jacobson 2014)",
         7,
         799,
         ((701, 16.0, 54), (702, 20.0, 52), (703, 40.0, 59), (704, 40.0, 56), (705, 10.0, 59)),
     ),
+    # Horizons' Triton since 2026 (nep097 before: up to 730 km from it over 1890–2101). The
+    # three parts split the moons, not the time: part 1 holds Triton and Neptune's centre.
+    Kernel(
+        "nep098",
+        f"{_NAIF}/nep098_part-1.bsp",
+        821_838_848,
+        "md5:e83c4bf7d362822d35fd6159f4f3a319",
+        "JPL nep098 (JPL Solar System Dynamics, 2026)",
+        8,
+        899,
+        ((801, 40.0, 51),),
+    ),
+    Kernel(
+        "plu060",
+        f"{_NAIF}/plu060.bsp",
+        135_207_936,
+        "md5:9e8d40339d583273feb94bbf8c95cae4",
+        "JPL plu060 (JPL Solar System Dynamics, 2024)",
+        9,
+        999,
+        ((901, 40.0, 41),),
+    ),
 )
 
-#: Sampled for the fixture only, to measure the theory that stays (Phobos and Deimos): the
-#: 470 MB file is fetched only around the sample epochs.
-SAMPLED_ONLY = Kernel(
-    "mar097",
-    f"{_MEDIA}/ButteredFire/Astrocelerate/afaca86acd4fc0b311d46cae5e926ecf49deac0c/kernels/mar097.bsp",
-    469_902_336,
-    "18af4611f536b1bccc07be6bce304b47cf8a829536023972e90097b5cefd902c",
-    "JPL mar097 (R. A. Jacobson)",
-    4,
-    499,
-    ((401, 0.0, 0), (402, 0.0, 0)),
-)
+KERNELS: tuple[Kernel, ...] = (MARS, *OUTER)
+#: The chunk sets: folder under public/data/ (also the files' prefix) and their kernels.
+SETS: tuple[tuple[str, tuple[Kernel, ...]], ...] = (("moons", OUTER), ("mars-moons", (MARS,)))
+#: Planets whose centre the fixture also gives from their system barycentre (the reflex the
+#: app derives from the moons and their masses): Neptune's 74 km and Pluto's 2,100 km.
+REFLEX = (899, 999)
+
+#: Horizons' API, for checking the moons of the files fetched from NAIF.
+HORIZONS_API = "https://ssd.jpl.nasa.gov/api/horizons.api"
+#: Epochs per moon in that check, seeded, over the chunks' span.
+HORIZONS_EPOCHS = 12
 
 #: Samples per moon per chunk in the fixture, at seeded epochs, besides the chunk's edges.
 SAMPLES = 6
@@ -283,41 +328,6 @@ def slices(start_jd: float, end_jd: float) -> dict[str, Path]:
     return paths
 
 
-def sample_mars(origin: float) -> dict[str, list[list[float]]]:
-    """Phobos and Deimos from Mars's centre at seeded epochs in every chunk (fixture only)."""
-    k = SAMPLED_ONLY
-    rng = random.Random(4097)
-    epochs: list[tuple[float, float]] = []
-    for index in range(de.FIRST, de.LAST + 1):
-        start = origin + index * de.SPAN_DAYS
-        for _ in range(SAMPLES):
-            o = rng.random() * de.SPAN_DAYS
-            epochs.append((start + float(np.floor(o)), o - float(np.floor(o))))
-    # mar097 runs 1900–2100.
-    epochs = [(a, b) for a, b in epochs if 2415020.5 < a + b < 2488069.5]
-    windows = [
-        ((a + b - J2000) * 86400.0 - 3600.0, (a + b - J2000) * 86400.0 + 3600.0) for a, b in epochs
-    ]
-    dest = SLICE_DIR / f"{k.name}.bsp"
-    record = dest.with_name(dest.name + ".slices.json")
-    bodies = {m for m, _, _ in k.moons} | {k.planet}
-    meta = json.loads(record.read_text()) if record.exists() else {}
-    fresh = meta.get("url") == k.url and meta.get("windows") == [list(w) for w in windows]
-    if not (dest.exists() and fresh):
-        print(f"fetching the records of {k.name}.bsp around {len(epochs)} epochs")
-        fetch_slice(k.url, dest, bodies, windows, size=k.size)
-    eph = Ephemeris(dest, k.barycentre)
-    try:
-        out: dict[str, list[list[float]]] = {}
-        for moon, _, _ in k.moons:
-            for jd1, jd2 in epochs:
-                p = eph.relative(moon, k.planet, jd1, np.array([jd2]))[:, 0]
-                out.setdefault(str(moon), []).append([jd1, jd2, *(round(float(v), 6) for v in p)])
-        return out
-    finally:
-        eph.close()
-
-
 def check_galileans(eph: Ephemeris) -> float:
     """Largest difference (km) from Horizons' jup365 states (the fixture's rounding: 1e-4 km)."""
     data = json.loads(HORIZONS_GALILEANS.read_text())
@@ -328,6 +338,157 @@ def check_galileans(eph: Ephemeris) -> float:
             got = eph.relative(target, 599, jd1, np.array([jd2]))[:, 0]
             worst = max(worst, float(np.abs(got - np.array(pos)).max()))
     return worst
+
+
+def check_horizons(eph: Ephemeris, k: Kernel, first_jd: float, last_jd: float) -> float:
+    """Largest difference (km) between a NAIF file's moons and Horizons, which uses it."""
+    rng = random.Random(f"{k.name}-horizons")
+    epochs = sorted(first_jd + rng.random() * (last_jd - first_jd) for _ in range(HORIZONS_EPOCHS))
+    worst = 0.0
+    for moon, _, _ in k.moons:
+        params = {
+            "format": "json",
+            "COMMAND": f"'{moon}'",
+            "OBJ_DATA": "NO",
+            "MAKE_EPHEM": "YES",
+            "EPHEM_TYPE": "VECTORS",
+            "CENTER": f"'500@{k.planet}'",
+            "REF_PLANE": "FRAME",
+            "REF_SYSTEM": "ICRF",
+            "VEC_TABLE": "1",
+            "VEC_CORR": "NONE",
+            "OUT_UNITS": "KM-S",
+            "CSV_FORMAT": "YES",
+            "VEC_LABELS": "NO",
+            "TIME_TYPE": "TDB",
+            "TLIST_TYPE": "JD",
+            "TLIST": " ".join(f"'{e:.9f}'" for e in epochs),
+        }
+        r = requests.get(HORIZONS_API, params=params, timeout=300)
+        r.raise_for_status()
+        text = str(r.json().get("result", ""))
+        source = re.search(r"Target body name:.*?\{source:\s*([^}]+)\}", text)
+        i, j = text.find("$$SOE"), text.find("$$EOE")
+        if i < 0 or j < 0 or source is None:
+            raise RuntimeError(f"Horizons gave no table for NAIF {moon}: {text[:400]}")
+        if not source[1].startswith(k.name):
+            raise ValueError(f"Horizons places NAIF {moon} from {source[1]}, not {k.name}")
+        rows = [row.split(",") for row in text[i + 5 : j].strip().splitlines() if row.strip()]
+        if len(rows) != len(epochs):
+            raise RuntimeError(f"Horizons answered {len(rows)} of {len(epochs)} epochs")
+        for row in rows:
+            jd = float(row[0])
+            got = eph.relative(
+                moon,
+                k.planet,
+                np.floor(jd - 0.5) + 0.5,
+                np.array([jd - (np.floor(jd - 0.5) + 0.5)]),
+            )[:, 0]
+            want = np.array([float(row[2]), float(row[3]), float(row[4])])
+            worst = max(worst, float(np.abs(got - want).max()))
+    return worst
+
+
+def write_set(
+    name: str,
+    kernels: tuple[Kernel, ...],
+    ephs: dict[str, Ephemeris],
+    origin: float,
+    samples: dict[str, list[list[float]]],
+    reflex: dict[str, list[list[float]]],
+) -> tuple[int, int, float]:
+    """One chunk set and its manifest; the samples go into `samples` and `reflex`."""
+    out_dir = PUBLIC_DATA_DIR / name
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for stale in out_dir.glob(f"{name}-*.bin"):
+        stale.unlink()
+    # Each moon its own seeded epochs, so adding a moon leaves the others' samples alone.
+    rngs = {moon: random.Random(f"{moon}") for k in kernels for moon, _, _ in k.moons}
+    files: list[dict[str, Any]] = []
+    worst: dict[int, float] = {}
+    missing: dict[str, list[int]] = {}
+    for index in range(de.FIRST, de.LAST + 1):
+        start = origin + index * de.SPAN_DAYS
+        blocks = []
+        for k in kernels:
+            eph = ephs[k.name]
+            for moon, interval, n in k.moons:
+                if not (
+                    eph.covers(moon, start, start + de.SPAN_DAYS)
+                    and eph.covers(k.planet, start, start + de.SPAN_DAYS)
+                ):
+                    # ura111 runs 1900–2100: its moons are left out of the first and
+                    # last chunks, where the theory stands in.
+                    missing.setdefault(str(moon), []).append(index)
+                    continue
+                # The table's length is enough for most decades; one that needs more gets
+                # it (each block carries its own).
+                c, err = fit(eph, moon, k.planet, start, interval, n)
+                while err > TOLERANCE_KM:
+                    if c.shape[2] >= n + 12:
+                        raise ValueError(f"NAIF {moon}, chunk {index}: fit off by {err:.3f} km")
+                    c, err = fit(eph, moon, k.planet, start, interval, c.shape[2] + 2)
+                worst[moon] = max(worst.get(moon, 0.0), err)
+                blocks.append((moon, k.planet, interval, c))
+                # Seeded epochs, and both edges of the chunk.
+                rng = rngs[moon]
+                offsets = [0.0, de.SPAN_DAYS] + [
+                    rng.random() * de.SPAN_DAYS for _ in range(SAMPLES)
+                ]
+                whole = np.floor(np.array(offsets))
+                for w, o in zip(whole, offsets, strict=True):
+                    jd1, jd2 = start + float(w), o - float(w)
+                    p = eph.relative(moon, k.planet, jd1, np.array([jd2]))[:, 0]
+                    samples.setdefault(str(moon), []).append(
+                        [jd1, jd2, *(round(float(v), 6) for v in p)]
+                    )
+                    if k.planet in REFLEX:
+                        q = eph.position(k.planet, jd1, np.array([jd2]))[:, 0]
+                        reflex.setdefault(str(k.planet), []).append(
+                            [jd1, jd2, *(round(float(v), 6) for v in q)]
+                        )
+        data = encode(index, start, blocks)
+        file = f"{name}-{index:02d}.bin"
+        (out_dir / file).write_bytes(data)
+        files.append(
+            {
+                "index": index,
+                "file": file,
+                "startJd": start,
+                "endJd": start + de.SPAN_DAYS,
+                "from": de.iso(start),
+                "to": de.iso(start + de.SPAN_DAYS),
+                "bytes": len(data),
+                "sha256": hashlib.sha256(data).hexdigest(),
+            }
+        )
+        print(f"{file} ({de.iso(start)}): {len(data) / 2**20:.2f} MiB", flush=True)
+    sources = [
+        {
+            "name": k.name,
+            "reference": k.reference,
+            "url": k.url,
+            "bytes": k.size,
+            "checksum": k.checksum,
+        }
+        for k in kernels
+    ]
+    manifest = {
+        "format": MAGIC.decode(),
+        "version": VERSION,
+        "sources": sources,
+        "note": "Moon minus planet centre, ICRF km, TDB; Chebyshev fits, float32",
+        "toleranceKm": TOLERANCE_KM,
+        "fitMaxErrorKm": {str(m): round(v, 4) for m, v in sorted(worst.items())},
+        "notInChunks": missing,
+        "generator": "pipeline/src/orrery_pipeline/de/moons.py",
+        "generated": dt.date.today().isoformat(),
+        "startJd": origin,
+        "spanDays": de.SPAN_DAYS,
+        "chunks": files,
+    }
+    write_text(out_dir / "manifest.json", json.dumps(manifest, indent=2) + "\n")
+    return len(files), sum(f["bytes"] for f in files), max(worst.values())
 
 
 def main(only: list[str] | None = None, force: bool = False) -> int:
@@ -343,104 +504,33 @@ def main(only: list[str] | None = None, force: bool = False) -> int:
         if horizons > 1e-3:
             raise ValueError(f"jup365 copy differs from Horizons by {horizons} km")
         print(f"jup365 copy matches Horizons within {horizons:.1e} km")
-        OUT_DIR.mkdir(parents=True, exist_ok=True)
-        for stale in OUT_DIR.glob("moons-*.bin"):
-            stale.unlink()
-        rng = random.Random(20261224)
-        files: list[dict[str, Any]] = []
-        worst: dict[int, float] = {}
+        for k in KERNELS:
+            if k.url.startswith(_NAIF):
+                diff = check_horizons(ephs[k.name], k, first_jd, last_jd)
+                if diff > 1e-3:
+                    raise ValueError(f"{k.name} copy differs from Horizons by {diff} km")
+                print(f"{k.name} copy matches Horizons within {diff:.1e} km")
         samples: dict[str, list[list[float]]] = {}
-        missing: dict[str, list[int]] = {}
-        for index in range(de.FIRST, de.LAST + 1):
-            start = origin + index * de.SPAN_DAYS
-            blocks = []
-            for k in KERNELS:
-                eph = ephs[k.name]
-                for moon, interval, n in k.moons:
-                    if not (
-                        eph.covers(moon, start, start + de.SPAN_DAYS)
-                        and eph.covers(k.planet, start, start + de.SPAN_DAYS)
-                    ):
-                        # ura111 runs 1900–2100: its moons are left out of the first and
-                        # last chunks, where the theory stands in.
-                        missing.setdefault(str(moon), []).append(index)
-                        continue
-                    # The table's length is enough for most decades; one that needs more gets
-                    # it (each block carries its own).
-                    c, err = fit(eph, moon, k.planet, start, interval, n)
-                    while err > TOLERANCE_KM:
-                        if c.shape[2] >= n + 12:
-                            raise ValueError(f"NAIF {moon}, chunk {index}: fit off by {err:.3f} km")
-                        c, err = fit(eph, moon, k.planet, start, interval, c.shape[2] + 2)
-                    worst[moon] = max(worst.get(moon, 0.0), err)
-                    blocks.append((moon, k.planet, interval, c))
-                    # Seeded epochs, and both edges of the chunk.
-                    offsets = [0.0, de.SPAN_DAYS] + [
-                        rng.random() * de.SPAN_DAYS for _ in range(SAMPLES)
-                    ]
-                    whole = np.floor(np.array(offsets))
-                    for w, o in zip(whole, offsets, strict=True):
-                        jd1, jd2 = start + float(w), o - float(w)
-                        p = eph.relative(moon, k.planet, jd1, np.array([jd2]))[:, 0]
-                        samples.setdefault(str(moon), []).append(
-                            [jd1, jd2, *(round(float(v), 6) for v in p)]
-                        )
-            data = encode(index, start, blocks)
-            name = f"moons-{index:02d}.bin"
-            (OUT_DIR / name).write_bytes(data)
-            files.append(
-                {
-                    "index": index,
-                    "file": name,
-                    "startJd": start,
-                    "endJd": start + de.SPAN_DAYS,
-                    "from": de.iso(start),
-                    "to": de.iso(start + de.SPAN_DAYS),
-                    "bytes": len(data),
-                    "sha256": hashlib.sha256(data).hexdigest(),
-                }
-            )
-            print(f"chunk {index} ({de.iso(start)}): {len(data) / 2**20:.2f} MiB", flush=True)
+        reflex: dict[str, list[list[float]]] = {}
+        totals = []
+        for name, kernels in SETS:
+            totals.append(write_set(name, kernels, ephs, origin, samples, reflex))
     finally:
         for e in ephs.values():
             e.close()
-    samples.update(sample_mars(origin))
-    sources = [
-        {
-            "name": k.name,
-            "reference": k.reference,
-            "url": k.url,
-            "bytes": k.size,
-            "sha256": k.sha256,
-        }
-        for k in KERNELS
-    ]
-    manifest = {
-        "format": MAGIC.decode(),
-        "version": VERSION,
-        "sources": sources,
-        "note": "Moon minus planet centre, ICRF km, TDB; Chebyshev fits, float32",
-        "toleranceKm": TOLERANCE_KM,
-        "fitMaxErrorKm": {str(k): round(v, 4) for k, v in sorted(worst.items())},
-        "notInChunks": missing,
-        "generator": "pipeline/src/orrery_pipeline/de/moons.py",
-        "generated": dt.date.today().isoformat(),
-        "startJd": origin,
-        "spanDays": de.SPAN_DAYS,
-        "chunks": files,
-    }
-    write_text(OUT_DIR / "manifest.json", json.dumps(manifest, indent=2) + "\n")
     write_fixture(
         "moons/jpl.json",
         {
             "generator": "pipeline/src/orrery_pipeline/de/moons.py",
-            "source": "; ".join(k.reference for k in (*KERNELS, SAMPLED_ONLY)),
-            "note": "Moon minus planet centre at TDB jd1 + jd2: [jd1, jd2, x, y, z] (km, ICRF)",
+            "source": "; ".join(k.reference for k in KERNELS),
+            "note": (
+                "samples: moon minus planet centre; reflex: planet centre minus system "
+                "barycentre; at TDB jd1 + jd2: [jd1, jd2, x, y, z] (km, ICRF)"
+            ),
             "samples": samples,
+            "reflex": reflex,
         },
     )
-    total = sum(f["bytes"] for f in files)
-    print(
-        f"wrote {len(files)} chunks, {total / 2**20:.1f} MiB; fit within {max(worst.values()):.3f} km"
-    )
+    for name, (count, total, worst) in zip((s for s, _ in SETS), totals, strict=True):
+        print(f"{name}: {count} chunks, {total / 2**20:.1f} MiB; fit within {worst:.3f} km")
     return 0

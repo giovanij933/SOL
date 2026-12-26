@@ -134,7 +134,7 @@
       "importance": 0.85,
       "ephemeris": { "kind": "system-primary" },
       "system": { "barycentre": "pluto-barycentre", "gm": { "value": 975.5, "source": "de440" } },
-      "gm": { "value": 869.96, "sigma": 0.08, "source": "horizons-physical" },
+      "gm": { "value": 869.3261, "source": "plu060" },
       "shape": {
         "meanKm": 1188.3,
         "equatorialKm": 1188.3,
@@ -163,12 +163,17 @@
         "centre": "pluto",
         "model": "centre",
         "sign": 1,
-        "distanceKm": { "value": 19596, "source": "brozovic2015" }
+        "distanceKm": { "value": 19596, "source": "brozovic2015" },
+        "phaseOffsetDeg": {
+          "value": 1.283,
+          "source": "derived",
+          "note": "Pluto's IAU prime meridian is the mean sub-Charon meridian by definition, but against JPL plu060 the model trails by this angle. Mean over 1900–2000 (RMS 0.084°; within 0.44° over 2000–2100); pipeline/src/orrery_pipeline/tables/calibration.py recomputes it."
+        }
       },
       "gm": {
-        "value": 105.54,
-        "source": "derived",
-        "note": "DE440 Pluto-system GM minus the Horizons Pluto GM (small moons < 0.01 neglected); Brozović et al. (2015) give 105.88 ± 1.0"
+        "value": 106.1011,
+        "source": "plu060",
+        "note": "Its share of the system's mass sets Pluto's centre, 2,100 km from the barycentre: the earlier 105.54 put it 11.7 km from plu060's. Brozović et al. (2015) give 105.88 ± 1.0"
       },
       "shape": { "meanKm": 606.0, "equatorialKm": 606.0, "polarKm": 606.0, "source": "wgccre2015" },
       "rotation": {

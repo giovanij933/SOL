@@ -17,8 +17,9 @@ import { decimalYear, Instant } from '@/core/time';
 import { AU_KM } from '@/core/units/constants';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
 import { createDe440Provider } from '@/ephemeris/providers/de440';
-import { createJplMoonProvider, parseMoonChunk } from '@/ephemeris/providers/jplMoons';
+import { createJplMoonProvider, MARS_MOONS, parseMoonChunk } from '@/ephemeris/providers/jplMoons';
 import type { ChebyshevChunk } from '@/ephemeris/providers/de440';
+import type { BodyId } from '@/ephemeris/types';
 import {
   createJplSmallBodyProvider,
   parseSmallBodyChunk,
@@ -85,6 +86,13 @@ export interface StartOptions extends EngineOptions {
 
 /** Telemetry refresh period (s): numbers change ~10× a second, not every frame. */
 const TELEMETRY_PERIOD = 0.1;
+/**
+ * Mars's moons have a chunk set of their own (data/mars-moons/, ADR-0018): Phobos's orbit takes
+ * 1.2 MB a decade, and its theory's 17 km shows only near Mars. It is asked for while the
+ * focus is in Mars's system.
+ */
+const MARS_SYSTEM: ReadonlySet<BodyId> = new Set(['mars', ...MARS_MOONS]);
+
 /** Display names for ephemeris providers (tiers: see ADR-0003). */
 const PROVIDER_NAMES: Record<string, string> = {
   de440: 'JPL DE440',
@@ -131,6 +139,8 @@ export class OrreryApp {
   readonly moonPrecision: PrecisionLoader<ChebyshevChunk>;
   /** JPL Horizons' asteroids and comets, chunk for chunk with DE440's (ADR-0019). */
   readonly smallBodyPrecision: PrecisionLoader<SmallBodyChunk>;
+  /** Phobos and Deimos: fetched only while the focus is in Mars's system (`MARS_SYSTEM`). */
+  readonly marsMoonPrecision: PrecisionLoader<ChebyshevChunk>;
   readonly scale: ScaleModel;
   /** The sky view's apparent places, written over the displayed positions each frame. */
   readonly apparent: ApparentPlaces;
@@ -192,8 +202,11 @@ export class OrreryApp {
     this.catalog = getCatalog();
     const de440 = createDe440Provider();
     const moons = createJplMoonProvider();
+    const marsMoons = createJplMoonProvider(MARS_MOONS);
     const smallBodies = createJplSmallBodyProvider();
-    const ephemeris = createEphemeris(this.catalog, { precision: [de440, moons, smallBodies] });
+    const ephemeris = createEphemeris(this.catalog, {
+      precision: [de440, moons, marsMoons, smallBodies],
+    });
     this.world = new World(this.catalog, ephemeris);
     this.precision = new PrecisionLoader(de440, () => ephemeris.invalidate());
     this.moonPrecision = new PrecisionLoader(
@@ -214,6 +227,13 @@ export class OrreryApp {
       undefined,
       { dir: 'smallbodies', label: 'JPL small bodies', parse: parseSmallBodyChunk },
     );
+    this.marsMoonPrecision = new PrecisionLoader(
+      marsMoons,
+      () => ephemeris.invalidate(),
+      undefined,
+      undefined,
+      { dir: 'mars-moons', label: 'JPL Mars moons', parse: parseMoonChunk },
+    );
     this.clock = new SimClock(initial.instant ? { start: initial.instant } : {});
     if (initial.rate !== undefined && initial.rate !== 1) this.clock.setRate(initial.rate);
     if (initial.paused) this.clock.pause();
@@ -229,6 +249,8 @@ export class OrreryApp {
       clock: this.clock.snapshot(),
       settings: applyLayers(DEFAULT_SETTINGS, initial.layers),
     });
+    if (MARS_SYSTEM.has(focus))
+      this.marsMoonPrecision.need(this.clock.instant.tdb, this.clock.rate);
     this.pointing = new Pointing(this.store, this.sky);
     // The user's own place, then a link's over it for this view (never stored).
     persistPlace(this.store);
@@ -310,6 +332,7 @@ export class OrreryApp {
     void this.precision.start(opts.baseUrl);
     void this.moonPrecision.start(opts.baseUrl);
     void this.smallBodyPrecision.start(opts.baseUrl);
+    void this.marsMoonPrecision.start(opts.baseUrl);
     if (opts.resolution === undefined || opts.resolution === 'auto') {
       this.dynres = new DynamicResolution();
       // A tab coming back starts afresh: its first frames are not a measure of anything.
@@ -859,6 +882,8 @@ export class OrreryApp {
     this.precision.need(instant.tdb, this.clock.rate);
     this.moonPrecision.need(instant.tdb, this.clock.rate);
     this.smallBodyPrecision.need(instant.tdb, this.clock.rate);
+    if (MARS_SYSTEM.has(this.store.getState().focus))
+      this.marsMoonPrecision.need(instant.tdb, this.clock.rate);
     this.world.update(instant);
     // Animate the true ↔ readable blend (log-space, smootherstep over 1.2 s).
     if (this.scaleT < 1) {

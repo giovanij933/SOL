@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016) · upgrade 5, point the phone at the sky, done 2026-12-24 (below; ADR-0017) · upgrade 2, the moons at JPL's precision, done 2026-12-24 (below; ADR-0018) · upgrade 3, asteroids and comets at JPL's precision, done 2026-12-24 (below; ADR-0019) · the copper Moon in lunar eclipses, done 2026-12-25 (below; ADR-0020) · the belts from the Minor Planet Center, done 2026-12-26 (below; ADR-0012)
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016) · upgrade 5, point the phone at the sky, done 2026-12-24 (below; ADR-0017) · upgrade 2, the moons at JPL's precision, done 2026-12-24 (below; ADR-0018) · upgrade 3, asteroids and comets at JPL's precision, done 2026-12-24 (below; ADR-0019) · the copper Moon in lunar eclipses, done 2026-12-25 (below; ADR-0020) · the belts from the Minor Planet Center, done 2026-12-26 (below; ADR-0012) · Mars's moons, Triton and Charon at JPL's precision, done 2026-12-26 (below; ADR-0018)
 
 ### M1 exit criteria
 
@@ -1165,6 +1165,34 @@ tradition; the reading says so too.
   629 km for the main belt now; the bound is 60,000 km (was 25,000).
 - README's two belt images retaken (1600 × 950, 2026-12-26): the Kuiper belt is visibly
   fuller.
+
+## Mars's moons, Triton and Charon at JPL's precision — done 2026-12-26
+
+- **Data**: NAIF's server is reachable now. mar099 (Phobos, Deimos), nep098 part 1
+  (Triton) and plu060 (Charon) are fetched in part by range requests (250, 73 and 21 MB),
+  pinned by size and NAIF's MD5; every range answer must give the pinned length. Each
+  file's moons match Horizons, which reads the same files, within 7.7 × 10⁻⁷ km at a dozen
+  epochs; the pipeline refuses a file more than 1 m off. mar097 is no longer used.
+- **Chunks**: Triton (40-day intervals) and Charon join the main set: 57.1 MiB, 2.1–2.8 MiB
+  a decade. Phobos needs 1.25-day intervals of 36 coefficients (its eccentric 7.7-hour
+  orbit): 1.2 MB a decade at 1 km, whatever the interval. Mars's moons are a set of their
+  own (`public/data/mars-moons/`, 30.2 MiB, 1.44 MiB a decade), fetched by a third loader
+  only while the focus is Mars, Phobos or Deimos; the service worker keeps both sets once
+  used. Fits within 0.83 km per axis (Titan) at 3761 samples of 21 moons.
+- **Masses**: the catalogue's Charon mass (105.54, derived from DE440's system and Horizons'
+  Pluto) put Pluto's centre 11.7 km from plu060's; plu060's masses bring it to 0.40 km.
+  Neptune's centre is within 0.10 km. Both are now accuracy tests.
+- **Fallbacks**: Charon's place from Pluto's rotation model trailed plu060 by 1.42°; its
+  phase is now calibrated like Triton's (1.283°, fitted on 1900–2000, RMS 0.084°, within
+  0.44° on 2000–2100; `tables/calibration.py`, checked by pytest): 588 → 150 km. Triton's
+  model, calibrated on nep097, is 949 km from nep098 at worst; its mean phase is right, so
+  a new constant would not help. Mars's theory is 17 km from mar099 (25 from mar097).
+- Tests: the accuracy suite's fit, joins, velocity and theory tests cover both sets; a test
+  that the sets share DE440's decades and refuse each other's chunks; the planet-centre
+  test; loader unit tests (a loader nothing asked is settled and fetches nothing; the Mars
+  set); the e2e moon test now flies to Phobos and checks that only then its chunk comes,
+  and compares Triton, Charon, Phobos and Deimos with JPL in the browser; pipeline tests
+  for both sets.
 
 ## Environment notes
 

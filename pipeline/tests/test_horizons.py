@@ -72,3 +72,13 @@ def test_triton_calibration_matches_catalogue() -> None:
     result = calibration.calibrate()
     assert abs(result["offsetDeg"] - calibration.stored_offset()) < 0.001
     assert result["trainRmsDeg"] < 0.05
+
+
+def test_charon_calibration_matches_catalogue() -> None:
+    """The catalogue's Charon phase offset must be what the calibration computes from plu060."""
+    from orrery_pipeline.tables import calibration
+
+    result = calibration.calibrate(calibration.charon_offsets())
+    assert abs(result["offsetDeg"] - calibration.stored_offset("charon")) < 0.001
+    assert result["trainRmsDeg"] < 0.1
+    assert result["testMaxDeg"] < 0.5

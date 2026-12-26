@@ -123,10 +123,13 @@ export class PrecisionLoader<
 
   /**
    * Nothing the clock needs is on its way: the chunk it is in is held, has failed, or does
-   * not exist. The tests wait for this before measuring.
+   * not exist, or nothing has been asked of this loader. The tests wait for this before
+   * measuring.
    */
   get settled(): boolean {
     if (this.manifestFailed) return true;
+    // Never asked (Mars's moons while the view is elsewhere): nothing is on its way.
+    if (this.last === null) return true;
     if (!this.manifest || this.current === undefined) return false;
     return this.current === null || !this.loading.has(this.current);
   }

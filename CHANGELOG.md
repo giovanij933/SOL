@@ -5,6 +5,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added — Mars's moons, Triton and Charon at JPL's precision
+
+- Phobos, Deimos, Triton and Charon now come from JPL's current satellite ephemerides
+  (mar099, nep098, plu060), fitted to within 1 km like the other moons, 1890–2101. They
+  were 17 km (Mars's moons), 950 km (Triton) and 590 km (Charon) off. Mars's two moons
+  need half as much data as the nineteen others together (Phobos circles Mars in under
+  eight hours), so theirs is fetched only while Mars, Phobos or Deimos is in focus.
+- Pluto's centre is within 0.4 km of JPL's, from 11.7 km: Charon's mass is now plu060's.
+- Where the data is not held, Charon follows Pluto's rotation model with its phase
+  calibrated against plu060, as Triton's is: 150 km off at worst, from 590.
+
 ### Changed — the belts from the Minor Planet Center
 
 - The asteroid and Kuiper belts now come from the Minor Planet Center's orbit database,

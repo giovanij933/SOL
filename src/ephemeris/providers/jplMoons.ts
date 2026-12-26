@@ -1,12 +1,14 @@
 /**
- * Precision tier (P) for the moons: JPL's satellite ephemerides (jup365, sat441, ura111), from
- * the pipeline's chunks (pipeline/src/orrery_pipeline/de/moons.py; ADR-0018).
+ * Precision tier (P) for the moons: JPL's satellite ephemerides (mar099, jup365, sat441,
+ * ura111, nep098, plu060), from the pipeline's chunks (pipeline/src/orrery_pipeline/de/moons.py;
+ * ADR-0018).
  *
- * A chunk spans DE440's chunk of the same index (3680 days) and holds, for each of the
- * Galilean moons, Saturn's eight major moons and Uranus's five, its position from its
- * planet's centre: Chebyshev series fitted to JPL's ephemeris, float32, within 1 km of it
- * (tests/accuracy/moons.test.ts). Velocities are the series' derivatives. Uranus's moons are
- * missing from the first and last chunks (ura111 covers 1900–2100).
+ * A chunk spans DE440's chunk of the same index (3680 days) and holds, for each moon, its
+ * position from its planet's centre: Chebyshev series fitted to JPL's ephemeris, float32,
+ * within 1 km of it (tests/accuracy/moons.test.ts). Velocities are the series' derivatives.
+ * Two sets: data/moons/ (Jupiter's four, Saturn's eight, Uranus's five, Triton, Charon) and
+ * data/mars-moons/ (Phobos and Deimos: 1.2 MB a decade, fetched only near Mars). Uranus's
+ * moons are missing from the first and last chunks (ura111 covers 1900–2100).
  *
  * Pure: chunks come in as bytes (`parseMoonChunk`, then `add`). The app fetches them with
  * DE440's (app/precision.ts); `covers` is false where none is held, and the satellite
@@ -32,6 +34,8 @@ export function parseMoonChunk(buffer: ArrayBuffer): ChebyshevChunk {
 
 /** Catalogue ids by NAIF id, with the planet each is reported from. */
 const MOONS: ReadonlyMap<BodyId, { naif: number; centre: BodyId }> = new Map([
+  ['phobos', { naif: 401, centre: 'mars' }],
+  ['deimos', { naif: 402, centre: 'mars' }],
   ['io', { naif: 501, centre: 'jupiter' }],
   ['europa', { naif: 502, centre: 'jupiter' }],
   ['ganymede', { naif: 503, centre: 'jupiter' }],
@@ -49,9 +53,23 @@ const MOONS: ReadonlyMap<BodyId, { naif: number; centre: BodyId }> = new Map([
   ['titania', { naif: 703, centre: 'uranus' }],
   ['oberon', { naif: 704, centre: 'uranus' }],
   ['miranda', { naif: 705, centre: 'uranus' }],
+  ['triton', { naif: 801, centre: 'neptune' }],
+  ['charon', { naif: 901, centre: 'pluto' }],
 ]);
 
-export function createJplMoonProvider(): ChunkedProvider<ChebyshevChunk> {
+/** The moons of Mars's chunk set (data/mars-moons/). */
+export const MARS_MOONS: readonly BodyId[] = ['phobos', 'deimos'];
+/** The moons of the main chunk set (data/moons/). */
+export const OUTER_MOONS: readonly BodyId[] = [...MOONS.keys()].filter(
+  (id) => !MARS_MOONS.includes(id),
+);
+
+/** A provider for one chunk set's moons: `ids`, the main set's by default. */
+export function createJplMoonProvider(
+  ids: readonly BodyId[] = OUTER_MOONS,
+): ChunkedProvider<ChebyshevChunk> {
+  const moons = new Map([...MOONS].filter(([id]) => ids.includes(id)));
+  const known = new Set([...moons.values()].map((m) => m.naif));
   const chunks = new Map<number, ChebyshevChunk>();
   let origin = NaN;
   let span = NaN;
@@ -66,14 +84,14 @@ export function createJplMoonProvider(): ChunkedProvider<ChebyshevChunk> {
   return {
     id: 'jpl-moons',
     tier: 'P',
-    centres: new Map([...MOONS].map(([id, m]) => [id, m.centre])),
+    centres: new Map([...moons].map(([id, m]) => [id, m.centre])),
     covers(body, tdb) {
-      const moon = MOONS.get(body);
+      const moon = moons.get(body);
       return moon !== undefined && chunkAt(tdb)?.blocks.has(moon.naif) === true;
     },
     state(body, tdb, out) {
       const chunk = chunkAt(tdb)!;
-      evaluateBlock(chunk.blocks.get(MOONS.get(body)!.naif)!, chunk.startJd, tdb, 1, out);
+      evaluateBlock(chunk.blocks.get(moons.get(body)!.naif)!, chunk.startJd, tdb, 1, out);
     },
     add(chunk) {
       const start = chunk.startJd - chunk.index * chunk.spanDays;
@@ -85,7 +103,6 @@ export function createJplMoonProvider(): ChunkedProvider<ChebyshevChunk> {
       }
       // A chunk may lack a moon its ephemeris does not cover throughout (ura111 runs
       // 1900–2100); nothing else may be in it.
-      const known = new Set([...MOONS.values()].map((m) => m.naif));
       for (const naif of chunk.blocks.keys()) {
         if (!known.has(naif)) throw new Error(`Moon chunk holds unknown NAIF ${naif}`);
       }

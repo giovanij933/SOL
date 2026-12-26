@@ -155,9 +155,10 @@ self-hosted machine.
 ### 2. The moons at JPL's precision
 
 > **Done 2026-12-24** (PROGRESS.md, ADR-0018): the moons of Jupiter, Saturn and Uranus
-> within 0.8 km of JPL's satellite ephemerides, 1890–2101. Mars's moons keep their theory
-> (within 25 km of mar097, measured); Triton and Charon keep theirs (no copy of nep097 or
-> plu060 was reachable).
+> within 0.8 km of JPL's satellite ephemerides, 1890–2101. Mars's moons kept their theory
+> (within 25 km of mar097, measured), and Triton and Charon theirs (no copy of nep097 or
+> plu060 was reachable), until 2026-12-26: since then mar099, nep098 and plu060 come from
+> NAIF, and all four are fitted the same way.
 
 **Why:** with DE440 placing the planets and the Moon to the metre, the other planets'
 moons are now the largest errors among the major bodies.

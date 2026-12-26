@@ -119,6 +119,7 @@ export interface DebugApp {
   moonPrecision: { settled: boolean; heldChunks(): number[] };
   /** JPL Horizons' asteroids and comets, likewise. */
   smallBodyPrecision: { settled: boolean; heldChunks(): number[] };
+  marsMoonPrecision: { settled: boolean; heldChunks(): number[] };
   scale: { displayPos: Float64Array; radiusScale: Float64Array };
   scene: {
     /** Per-body apparent magnitude from the camera (sim/photometry.ts), by world index. */
@@ -265,7 +266,8 @@ export async function openApp(page: Page, query: string, minFrames = 3): Promise
     () =>
       window.__orrery?.precision.settled === true &&
       window.__orrery.moonPrecision.settled &&
-      window.__orrery.smallBodyPrecision.settled,
+      window.__orrery.smallBodyPrecision.settled &&
+      window.__orrery.marsMoonPrecision.settled,
     undefined,
     { timeout: 30_000 },
   );

@@ -4,7 +4,7 @@ import { getCatalog } from '@/catalog';
 import { makeJD } from '@/core/time';
 import { createEphemeris } from '@/ephemeris/fromCatalog';
 import { createDe440Provider } from '@/ephemeris/providers/de440';
-import { createJplMoonProvider, parseMoonChunk } from '@/ephemeris/providers/jplMoons';
+import { createJplMoonProvider, MARS_MOONS, parseMoonChunk } from '@/ephemeris/providers/jplMoons';
 import { PrecisionLoader } from './precision';
 
 const DIR = new URL('../../public/data/de440/', import.meta.url);
@@ -153,6 +153,18 @@ describe('PrecisionLoader', () => {
     expect(none.loader.settled).toBe(true);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('no chunk list'));
   });
+
+  it('a loader nothing has asked of fetches no chunk and is settled', async () => {
+    const { loader, chunks } = setup();
+    expect(loader.settled).toBe(true);
+    await loader.start('/');
+    expect(chunks()).toEqual([]);
+    expect(loader.settled).toBe(true);
+    loader.need(at(17, 1000.25), 1);
+    expect(loader.settled).toBe(false);
+    await settled(loader);
+    expect(chunks()).toEqual(['17']);
+  });
 });
 
 describe('PrecisionLoader for the moons', () => {
@@ -186,5 +198,39 @@ describe('PrecisionLoader for the moons', () => {
     expect(loader.heldChunks()).toEqual([15]);
     expect(eph.sourceOf('titan', t)).toMatchObject({ provider: 'jpl-moons', tier: 'P' });
     expect(eph.sourceOf('io', t).provider).toBe('jpl-moons');
+    expect(eph.sourceOf('triton', t).provider).toBe('jpl-moons');
+    expect(eph.sourceOf('charon', t).provider).toBe('jpl-moons');
+    // Mars's moons are not in this set: their theory stands in.
+    expect(eph.sourceOf('phobos', t).provider).toBe('marssat');
+  });
+
+  it('fetches Mars’s moons from data/mars-moons/', async () => {
+    const MARS = new URL('../../public/data/mars-moons/', import.meta.url);
+    const urls: string[] = [];
+    const load = (url: string): Promise<ArrayBuffer> => {
+      urls.push(url);
+      const b = readFileSync(new URL(url.slice(url.lastIndexOf('/') + 1), MARS));
+      return Promise.resolve(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    };
+    const mars = createJplMoonProvider(MARS_MOONS);
+    const eph = createEphemeris(catalog, { precision: [mars] });
+    const loader = new PrecisionLoader(
+      mars,
+      () => eph.invalidate(),
+      load,
+      () => 0,
+      {
+        dir: 'mars-moons',
+        label: 'JPL Mars moons',
+        parse: parseMoonChunk,
+      },
+    );
+    const t = at(15, 100.5);
+    loader.need(t, 1);
+    await loader.start('/');
+    await vi.waitFor(() => expect(loader.settled).toBe(true));
+    expect(urls).toEqual(['/data/mars-moons/manifest.json', '/data/mars-moons/mars-moons-15.bin']);
+    expect(eph.sourceOf('phobos', t)).toMatchObject({ provider: 'jpl-moons', tier: 'P' });
+    expect(eph.sourceOf('deimos', t).provider).toBe('jpl-moons');
   });
 });

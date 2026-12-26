@@ -43,9 +43,14 @@ const de440Now = de440Layout.chunks.filter(
 );
 const de440Cache = `orrery-de440-${createHash('sha256').update(de440List).digest('hex').slice(0, 12)}`;
 
-// JPL's moons (data/moons/, ADR-0018): 2.5 MB a decade, too much to keep at install; a decade
-// is kept once it has been used, and the theories stand in offline before that.
-const moonList = readFileSync(new URL('./public/data/moons/manifest.json', import.meta.url));
+// JPL's moons (data/moons/ and data/mars-moons/, ADR-0018): 2.9 and 1.5 MB a decade, too much
+// to keep at install; a decade is kept once it has been used, and the theories stand in
+// offline before that.
+const moonList = Buffer.concat(
+  ['moons', 'mars-moons'].map((d) =>
+    readFileSync(new URL(`./public/data/${d}/manifest.json`, import.meta.url)),
+  ),
+);
 const moonCache = `orrery-moons-${createHash('sha256').update(moonList).digest('hex').slice(0, 12)}`;
 
 // JPL Horizons' asteroids and comets (data/smallbodies/, ADR-0019): a few tens of kB a decade,
@@ -103,6 +108,7 @@ export default defineConfig({
           'data/*',
           'data/de440/manifest.json',
           'data/moons/manifest.json',
+          'data/mars-moons/manifest.json',
           'data/smallbodies/manifest.json',
           ...sbNow.map((c) => `data/smallbodies/${c.file}`),
           ...de440Now.map((c) => `data/de440/${c.file}`),
@@ -132,7 +138,7 @@ export default defineConfig({
             options: { cacheName: sbCache, expiration: { maxEntries: 32 } },
           },
           {
-            urlPattern: /\/data\/moons\/moons-\d+\.bin$/,
+            urlPattern: /\/data\/(?:mars-)?moons\/(?:mars-)?moons-\d+\.bin$/,
             handler: 'CacheFirst',
             options: { cacheName: moonCache, expiration: { maxEntries: 8 } },
           },

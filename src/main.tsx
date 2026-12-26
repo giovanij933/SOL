@@ -42,7 +42,10 @@ syncUrl(app);
 // another decade keeps that one too: without it, offline, its comets would be two-body,
 // AUs off there.
 registerPwa(app.store, [
-  { cache: __MOONS_CACHE__, urls: () => app.moonPrecision.wantedUrls() },
+  {
+    cache: __MOONS_CACHE__,
+    urls: () => [...app.moonPrecision.wantedUrls(), ...app.marsMoonPrecision.wantedUrls()],
+  },
   { cache: __SB_CACHE__, urls: () => app.smallBodyPrecision.wantedUrls() },
 ]);
 

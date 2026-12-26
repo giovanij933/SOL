@@ -9,8 +9,9 @@ the comment and summary records, the trailers and the records over the wanted sp
 fetched with HTTP range requests and written at their own offsets into a sparse file of
 the original's length, which ``jplephem`` then reads as if it were whole.
 
-Each slice is checked: every fetched record's midpoint is where the trailer says. The
-ranges fetched and their SHA-256 are written beside the copy (``<name>.slices.json``).
+Each slice is checked: every answer gives the file's pinned length, and every fetched
+record's midpoint is where the trailer says. The ranges fetched and their SHA-256 are written
+beside the copy (``<name>.slices.json``).
 """
 
 from __future__ import annotations
@@ -44,13 +45,17 @@ class Segment:
     last_word: int
 
 
-def _get(url: str, first: int, last: int) -> bytes:
+def _get(url: str, first: int, last: int, size: int) -> bytes:
     r = requests.get(url, headers={"Range": f"bytes={first}-{last}"}, timeout=TIMEOUT_S)
     r.raise_for_status()
     if r.status_code != 206 or len(r.content) != last - first + 1:
         raise RuntimeError(
             f"{url}: range {first}-{last} answered {r.status_code}, {len(r.content)} bytes"
         )
+    # A sparse copy cannot be hashed whole: the file's length, in every answer, is checked.
+    total = r.headers.get("Content-Range", "").rpartition("/")[2]
+    if total != str(size):
+        raise RuntimeError(f"{url} is {total} bytes, not the {size} pinned: has it changed?")
     return r.content
 
 
@@ -83,7 +88,7 @@ def fetch_slice(
     try:
 
         def put(first: int, last: int) -> bytes:
-            data = _get(url, first, last)
+            data = _get(url, first, last, size)
             os.pwrite(fd, data, first)
             ranges.append(
                 {"first": first, "last": last, "sha256": hashlib.sha256(data).hexdigest()}
@@ -127,7 +132,7 @@ def fetch_slice(
                 checks.extend((seg, k, init, intlen, rsize) for k in range(k0, k1 + 1))
         with ThreadPoolExecutor(8) as pool:
             for (first, last), data in zip(
-                jobs, pool.map(lambda j: _get(url, *j), jobs), strict=True
+                jobs, pool.map(lambda j: _get(url, j[0], j[1], size), jobs), strict=True
             ):
                 os.pwrite(fd, data, first)
                 ranges.append(

@@ -170,14 +170,18 @@ test('the moons come from JPL’s ephemerides, from the decade’s chunk, as the
   page,
 }) => {
   const moons: string[] = [];
+  const mars: string[] = [];
   page.on('request', (r) => {
-    const m = /\/data\/moons\/([^/]+)$/.exec(new URL(r.url()).pathname);
-    if (m) moons.push(m[1]!);
+    const m = /\/data\/(mars-)?moons\/([^/]+)$/.exec(new URL(r.url()).pathname);
+    if (m) (m[1] ? mars : moons).push(m[2]!);
   });
   const T = '1997-06-01T12:00:00Z';
   const app = await openApp(page, `?gl=1&t=${T}&focus=io`);
   const chunk = chunkAt(jdOf(T));
-  expect(moons).toEqual(['manifest.json', `moons-${String(chunk.index).padStart(2, '0')}.bin`]);
+  const nn = String(chunk.index).padStart(2, '0');
+  expect(moons).toEqual(['manifest.json', `moons-${nn}.bin`]);
+  // Mars's moons have a set of their own, fetched only while the focus is in Mars's system.
+  expect(mars).toEqual(['manifest.json']);
   expect(await page.evaluate(() => window.__orrery!.moonPrecision.heldChunks())).toEqual([
     chunk.index,
   ]);
@@ -186,12 +190,24 @@ test('the moons come from JPL’s ephemerides, from the decade’s chunk, as the
     'Tier P · numerical integration',
   );
 
-  // JPL's positions in that decade, against the app's: Io, Titan, Hyperion, Oberon.
+  // Then Phobos: its decade's chunk comes in and the panel names JPL.
+  await page.evaluate(() => window.__orrery!.flyTo('phobos'));
+  await expect
+    .poll(() => page.evaluate(() => window.__orrery!.marsMoonPrecision.heldChunks()))
+    .toEqual([chunk.index]);
+  expect(mars).toEqual(['manifest.json', `mars-moons-${nn}.bin`]);
+  await expect(page.locator('[data-tm="info-tier"]')).toHaveText('JPL satellite ephemerides');
+
+  // JPL's positions in that decade, against the app's.
   const cases = [
     ['io', 'jupiter', '501'],
     ['titan', 'saturn', '606'],
     ['hyperion', 'saturn', '607'],
     ['oberon', 'uranus', '704'],
+    ['triton', 'neptune', '801'],
+    ['charon', 'pluto', '901'],
+    ['phobos', 'mars', '401'],
+    ['deimos', 'mars', '402'],
   ] as const;
   const rows = cases.map(([id, centre, naif]) => ({
     id,

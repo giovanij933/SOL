@@ -7,21 +7,35 @@
       "reference": "JPL jup365 (R. A. Jacobson 2021)",
       "url": "https://media.githubusercontent.com/media/MichyPortu08/Orbite-satelliti-medicei-github/6d8c20f33d8c8abe2496128603bac173f91e1d96/Orbite%20medicee/Kernel%20NASA/jup365.bsp",
       "bytes": 1136581632,
-      "sha256": "dbf016c01ba4d022154838000cf3f06962cf958ddc503a366f7fe8f81495c5cb"
+      "checksum": "sha256:dbf016c01ba4d022154838000cf3f06962cf958ddc503a366f7fe8f81495c5cb"
     },
     {
       "name": "sat441",
       "reference": "JPL sat441 (R. A. Jacobson 2022)",
       "url": "https://media.githubusercontent.com/media/nrubbrecht/EnceladusRainbows/7b472101a877e15fc47a0ab50bb81c98b3ad4603/data/kernels/spk/sat441.bsp",
       "bytes": 661592064,
-      "sha256": "d7e444a9ba7a52b8f448ff0747030789524d2f0c1212e4e2bd7f5fc3c96444d5"
+      "checksum": "sha256:d7e444a9ba7a52b8f448ff0747030789524d2f0c1212e4e2bd7f5fc3c96444d5"
     },
     {
       "name": "ura111",
       "reference": "JPL ura111 (R. A. Jacobson 2014)",
       "url": "https://media.githubusercontent.com/media/BrenoRaiher/PHAROS/6283a028e357e508a67bdb2d6cb15e6509326e3d/Content/SPICEKernels/ura111.bsp",
       "bytes": 160854016,
-      "sha256": "df9479a905e6d426732cd6d4b5b9c61c3fadf02831502761f6b2d8d0bb0e62ad"
+      "checksum": "sha256:df9479a905e6d426732cd6d4b5b9c61c3fadf02831502761f6b2d8d0bb0e62ad"
+    },
+    {
+      "name": "nep098",
+      "reference": "JPL nep098 (JPL Solar System Dynamics, 2026)",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/nep098_part-1.bsp",
+      "bytes": 821838848,
+      "checksum": "md5:e83c4bf7d362822d35fd6159f4f3a319"
+    },
+    {
+      "name": "plu060",
+      "reference": "JPL plu060 (JPL Solar System Dynamics, 2024)",
+      "url": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/plu060.bsp",
+      "bytes": 135207936,
+      "checksum": "md5:9e8d40339d583273feb94bbf8c95cae4"
     }
   ],
   "note": "Moon minus planet centre, ICRF km, TDB; Chebyshev fits, float32",
@@ -43,7 +57,9 @@
     "702": 0.8956,
     "703": 0.9323,
     "704": 0.7563,
-    "705": 0.8694
+    "705": 0.8694,
+    "801": 0.6485,
+    "901": 0.542
   },
   "notInChunks": {
     "701": [
@@ -68,7 +84,7 @@
     ]
   },
   "generator": "pipeline/src/orrery_pipeline/de/moons.py",
-  "generated": "2026-12-24",
+  "generated": "2026-12-26",
   "startJd": 2396752.5,
   "spanDays": 3680.0,
   "chunks": [
@@ -79,8 +95,8 @@
       "endJd": 2415152.5,
       "from": "1890-04-15",
       "to": "1900-05-13",
-      "bytes": 2150260,
-      "sha256": "38d4a50a2eced91a63f6dff8afdc76478ebc692b39b39c433668c3e7661d4ddd"
+      "bytes": 2251876,
+      "sha256": "39d593fe4faeb3304b8cf0291507cffe5fcd964bcbcbd28eb1ff1b5735f3cd03"
     },
     {
       "index": 5,
@@ -89,8 +105,8 @@
       "endJd": 2418832.5,
       "from": "1900-05-13",
       "to": "1910-06-10",
-      "bytes": 2815516,
-      "sha256": "162b0834ddbab67bdd227278dd7e432b652c84d6a92e5f86d1470609951192e9"
+      "bytes": 2917132,
+      "sha256": "867f7c71c647aa33e3fc0bde7ddbf03d7722215f36fb1bb234e1ec176a711cab"
     },
     {
       "index": 6,
@@ -99,8 +115,8 @@
       "endJd": 2422512.5,
       "from": "1910-06-10",
       "to": "1920-07-07",
-      "bytes": 2806156,
-      "sha256": "22903b311b19b88f9961901d2101c00f69fa8af7538179f0152bcf96dd1a6945"
+      "bytes": 2907772,
+      "sha256": "5ef8a756d8a711a27e49171fd6d20d4198de868523a155ea32e0af3cb89de2ab"
     },
     {
       "index": 7,
@@ -109,8 +125,8 @@
       "endJd": 2426192.5,
       "from": "1920-07-07",
       "to": "1930-08-04",
-      "bytes": 2813884,
-      "sha256": "75a99f98e49bb93eb670a8628b3055f7118c5a883f82563072dc185b2192f459"
+      "bytes": 2915500,
+      "sha256": "aad01d3ac666b791bb90504780fcd39322c8f1560036a6d6b0a24d32bdc50fdd"
     },
     {
       "index": 8,
@@ -119,8 +135,8 @@
       "endJd": 2429872.5,
       "from": "1930-08-04",
       "to": "1940-08-31",
-      "bytes": 2813884,
-      "sha256": "6276dbbb7c9b2e7b1b56ffffc22bee4ec3b71c6b1612ff966df80dfa4e503b72"
+      "bytes": 2915500,
+      "sha256": "76c5bffb1285180c815774d2546db157c2a933d657a363e9fd72997f6f833c60"
     },
     {
       "index": 9,
@@ -129,8 +145,8 @@
       "endJd": 2433552.5,
       "from": "1940-08-31",
       "to": "1950-09-28",
-      "bytes": 2817196,
-      "sha256": "be3d4418d3227448f8b60e505d104e0a1c1f59a72f4b99bd7214a10aae436a01"
+      "bytes": 2918812,
+      "sha256": "606076dd35a1233e41ca32beaa8b3b81fa5fd97acf4ff0ed88e1af84062863e5"
     },
     {
       "index": 10,
@@ -139,8 +155,8 @@
       "endJd": 2437232.5,
       "from": "1950-09-28",
       "to": "1960-10-25",
-      "bytes": 2819404,
-      "sha256": "4f75cc429675f86bbb6e17ada9d0fe354a8ce99318628a4f319062196a9dd24c"
+      "bytes": 2921020,
+      "sha256": "6aa20ac4056766d1445130aa6c768c0bf9c9c2c263dc87cf11716902d471367f"
     },
     {
       "index": 11,
@@ -149,8 +165,8 @@
       "endJd": 2440912.5,
       "from": "1960-10-25",
       "to": "1970-11-22",
-      "bytes": 2812780,
-      "sha256": "c406f793a8edf66ba0c7959b94062a14b2fb0f93f7fe4ae363830e716e61b2fb"
+      "bytes": 2914396,
+      "sha256": "bb9d38ab7b6f81337961f6aae470fd60e0ed1d3547996d36335f14f74583da07"
     },
     {
       "index": 12,
@@ -159,8 +175,8 @@
       "endJd": 2444592.5,
       "from": "1970-11-22",
       "to": "1980-12-19",
-      "bytes": 2819404,
-      "sha256": "2062715e4af8214f66c6ef14acef87913d96b16ef6d187e835f84ec38e4e45e1"
+      "bytes": 2921020,
+      "sha256": "e61b626024d176fac52b2b31f97b3ea4f3c24f7e2ec3a5290e9151f569b3d178"
     },
     {
       "index": 13,
@@ -169,8 +185,8 @@
       "endJd": 2448272.5,
       "from": "1980-12-19",
       "to": "1991-01-16",
-      "bytes": 2805100,
-      "sha256": "2a3a76c0d2dfdcd002206ab192a142a7c069648867142f2857930c7796586d2c"
+      "bytes": 2906716,
+      "sha256": "95c9fb48772049f0d569f8b4034f4dbd361f6218011a03ed54eb35ffce1d7709"
     },
     {
       "index": 14,
@@ -179,8 +195,8 @@
       "endJd": 2451952.5,
       "from": "1991-01-16",
       "to": "2001-02-12",
-      "bytes": 2819404,
-      "sha256": "b242b785313e7064b1180272c492ce3052cba96edff5049313863fd4289991f8"
+      "bytes": 2921020,
+      "sha256": "2f19d8aacb6aa6f2a659064da064f234dd8a5137301351f82489e22f25701933"
     },
     {
       "index": 15,
@@ -189,8 +205,8 @@
       "endJd": 2455632.5,
       "from": "2001-02-12",
       "to": "2011-03-12",
-      "bytes": 2809468,
-      "sha256": "aac0044a9c179723950d641a768abb722edca3eb866d80b621043f52fbaffa5b"
+      "bytes": 2911084,
+      "sha256": "57703a5d364361e78724baf5bb5de21055cea19ec5ef2192363c998c96581ed4"
     },
     {
       "index": 16,
@@ -199,8 +215,8 @@
       "endJd": 2459312.5,
       "from": "2011-03-12",
       "to": "2021-04-08",
-      "bytes": 2807260,
-      "sha256": "bf3a251cdbc6e6b32864800b39fcd40d427be0caabc2ec80beaa7320d4b7ae98"
+      "bytes": 2908876,
+      "sha256": "1ad40265e1133a7d83e6798674acdcebf90c39cfa215ebf952e6f6439eb21e03"
     },
     {
       "index": 17,
@@ -209,8 +225,8 @@
       "endJd": 2462992.5,
       "from": "2021-04-08",
       "to": "2031-05-06",
-      "bytes": 2813884,
-      "sha256": "264e917f6a087c48115570ec9acc640903632899c56c753d822f5df844433223"
+      "bytes": 2915500,
+      "sha256": "6b11b43a9a3cbefe27775cdd96d78f30dfde199ade25181883bbc77677f4713b"
     },
     {
       "index": 18,
@@ -219,8 +235,8 @@
       "endJd": 2466672.5,
       "from": "2031-05-06",
       "to": "2041-06-02",
-      "bytes": 2813884,
-      "sha256": "459a5ab1c3f1e077c9e0448f76eb06dbdf0f8949ffe7a98ff614b39ce1af8b53"
+      "bytes": 2915500,
+      "sha256": "e1dac97b2e7a053bcd023d519dcbe3aa216061f65f25fbca790fb1df734fbbf6"
     },
     {
       "index": 19,
@@ -229,8 +245,8 @@
       "endJd": 2470352.5,
       "from": "2041-06-02",
       "to": "2051-06-30",
-      "bytes": 2813884,
-      "sha256": "90a689952b2e62662aa8eca84effebb2b1d55ade62ae2b444c0c059c712e2cd0"
+      "bytes": 2915500,
+      "sha256": "9569ebe204fd6aaa1cceda9b508972e38e6c487c758fb40f8781ad53aac79c53"
     },
     {
       "index": 20,
@@ -239,8 +255,8 @@
       "endJd": 2474032.5,
       "from": "2051-06-30",
       "to": "2061-07-27",
-      "bytes": 2812780,
-      "sha256": "b490590617e5682a7c397ea2b4aaa7ff77f4ea9029416a46f8efe7845ab8c3a7"
+      "bytes": 2914396,
+      "sha256": "1ffc45199253f7c221ad6a23f5aa48c214a15002833b1c34c03d0e6796a8c7ba"
     },
     {
       "index": 21,
@@ -249,8 +265,8 @@
       "endJd": 2477712.5,
       "from": "2061-07-27",
       "to": "2071-08-24",
-      "bytes": 2819404,
-      "sha256": "61dafaa3432243d2b99377ab0bda78eea8becc7462e74fc7f801b202b89c9ce6"
+      "bytes": 2921020,
+      "sha256": "e95e686dfbe87167d3e141831227268a42ff04e3b603d54e820214f6acdd0555"
     },
     {
       "index": 22,
@@ -259,8 +275,8 @@
       "endJd": 2481392.5,
       "from": "2071-08-24",
       "to": "2081-09-20",
-      "bytes": 2819404,
-      "sha256": "b898fc8f847381a970a6ff54c9b2534439979655d225372cb1b2902c427b7b8b"
+      "bytes": 2921020,
+      "sha256": "96119f63d92caec7e80a674c0943e630a3d311f871d542d21242817885706f87"
     },
     {
       "index": 23,
@@ -269,8 +285,8 @@
       "endJd": 2485072.5,
       "from": "2081-09-20",
       "to": "2091-10-18",
-      "bytes": 2817196,
-      "sha256": "bf6cb44454fc31f23ca7e876511335ca17bbdb09ec8bcd60dc5d2f77c344c756"
+      "bytes": 2918812,
+      "sha256": "ea506662f66c1e9e1f900cc052b76b511953126d559adf039af7a3de24a87676"
     },
     {
       "index": 24,
@@ -279,8 +295,8 @@
       "endJd": 2488752.5,
       "from": "2091-10-18",
       "to": "2101-11-15",
-      "bytes": 2142580,
-      "sha256": "8a99757810fda9586cc9ddcd6c8917684a31f06cfabf23bc3cbebde32e9fe876"
+      "bytes": 2244196,
+      "sha256": "2295ba9b5ab03c8da96f3ccc230ec1c544abe16605badc154b35914e7d5aa873"
     }
   ]
 }

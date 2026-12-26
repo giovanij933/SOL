@@ -11,10 +11,12 @@ const MAS_RAD = ARCSEC_RAD / 1000;
 
 /**
  * Theory vs JPL, by moon (km): see TOL.jplMoons.theoryKm. Measured maxima, 168 epochs (152 for
- * Uranus's): Io 487 · Europa 292 · Ganymede 321 · Callisto 707 · Mimas 3760 · Enceladus 1473 ·
- * Tethys 612 · Dione 713 · Rhea 819 · Titan 615 · Hyperion 12 080 · Iapetus 1702 · Ariel 961 ·
- * Umbriel 2336 · Titania 1982 · Oberon 2284 · Miranda 1045. Mars's moons (theory kept; 118
- * epochs of mar097, 1900–2100): Phobos 17.7 · Deimos 25.0.
+ * Uranus's), each moon's own seeded epochs (2026-12-26): Phobos 16.8 · Deimos 16.5 (vs mar099;
+ * 17.7 and 25.0 vs mar097) · Io 510 · Europa 292 · Ganymede 324 · Callisto 708 · Mimas 3747 ·
+ * Enceladus 1473 · Tethys 595 · Dione 663 · Rhea 851 · Titan 630 · Hyperion 12 360 · Iapetus
+ * 1702 · Ariel 961 · Umbriel 2336 · Titania 1863 · Oberon 2151 · Miranda 1076 · Triton 949
+ * (vs nep098: its phase is calibrated on nep097) · Charon 150 (phase calibrated on plu060,
+ * 1900–2000; 588 without).
  */
 const THEORY = {
   io: 520,
@@ -34,8 +36,10 @@ const THEORY = {
   titania: 2_100,
   oberon: 2_400,
   miranda: 1_100,
-  phobos: 20,
-  deimos: 28,
+  phobos: 18,
+  deimos: 18,
+  triton: 1_000,
+  charon: 160,
 } as const;
 
 export const TOL = {
@@ -629,14 +633,14 @@ export const TOL = {
   },
   jplMoons: {
     /**
-     * Chunks vs JPL's own positions (moons/jpl.json, 2786 samples), per axis: the pipeline
-     * fits each interval to 1 km, its float32 rounding included, checked on 4N points (its
-     * worst, 0.999 km, is in the manifest). Measured here 0.80 km (Iapetus); chunks meet
-     * within 0.44 km.
+     * Chunks vs JPL's own positions (moons/jpl.json, 3761 samples of 21 moons, both sets), per
+     * axis: the pipeline fits each interval to 1 km, its float32 rounding included, checked on
+     * 4N points (its worst, 0.999 km, is in the manifest). Measured here 0.83 km (Titan);
+     * chunks meet within 0.52 km.
      */
     fitKm: 1.0,
     /**
-     * Velocity vs the central difference of positions 30 s apart. Measured 1.4e-5 km/s: the
+     * Velocity vs the central difference of positions 30 s apart. Measured 1.7e-5 km/s: the
      * difference's own error (float32 coefficients over 60 s), not the derivative's.
      */
     velocityKmS: 1e-4,
@@ -646,6 +650,14 @@ export const TOL = {
      * original programs (moonPort). Tolerance = measured, rounded up, so a change shows.
      */
     theoryKm: THEORY,
+    /**
+     * Planet centre (system barycentre − Σ μᵢ ρᵢ over the catalogue's moons, with JPL's moons)
+     * vs JPL's centre, 167 epochs. Measured 0.096 km (Neptune) and 0.40 km (Pluto): what is
+     * left is the moons the catalogue lacks (Proteus 0.04 km; Nix, Hydra, Kerberos and Styx
+     * 0.21 km) and the masses' ratios (DE440's system GM against the satellite file's). With
+     * Charon's earlier mass (105.54, against plu060's 106.10) Pluto's was 11.7 km.
+     */
+    centreKm: { neptune: 0.12, pluto: 0.5 },
   },
 } as const;
 

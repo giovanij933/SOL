@@ -14,9 +14,10 @@ gives each upgrade's reason, work and proof; in order:
    Firefox, with a screen reader on each; quality tiers and the first-frame budget from
    what they measure; a runner with a GPU so the rendering suite runs on every push.
 2. ~~**The moons at JPL's precision**~~: done 2026-12-24 (PROGRESS.md, ADR-0018) for the
-   moons of Jupiter, Saturn and Uranus, within 0.8 km of jup365, sat441 and ura111. Left:
-   Mars's moons (their theory is within 25 km of mar097, measured), Triton and Charon (no copy of
-   nep097 or plu060 was reachable), and a smaller format (55 MiB now).
+   moons of Jupiter, Saturn and Uranus, within 0.8 km of jup365, sat441 and ura111, and
+   2026-12-26 for Mars's moons, Triton and Charon (mar099, nep098, plu060 from NAIF).
+   Left: a smaller format, or each system's moons fetched only near it (57 MiB, 2.9 MB a
+   decade, plus 30 MiB for Mars's, fetched only there).
 3. ~~**Asteroids and comets at JPL's precision**~~: done 2026-12-24 (PROGRESS.md,
    ADR-0019): the fifteen named small bodies within 0.42 km of JPL Horizons, 1890–2101
    (Bennu from 1900), refreshed monthly. Left: the belts' 150,000 dots stay two-body
@@ -141,10 +142,11 @@ Exit: P-tier tests within 1 m of DE440: met 2026-12-13 (PROGRESS.md).
   Trojans do not librate, so their swarms' centres drift up to 13.8° from L4 and L5 by 1900. Secular perturbations, or the Trojans moved at Jupiter's mean motion, would help.
 - **Moon theories** (L1.2, TASS 1.7, GUST86, Mars satellites) are proven equal to their
   original code and measured against JPL (tests/accuracy/moons.test.ts): hundreds to
-  thousands of km for the first three, which JPL's chunks replace where held; offline in a
-  decade not yet visited, they stand in.
-- **Charon** is placed by Pluto's rotation model without a calibration against JPL (no
-  Horizons Pluto-centred vectors were available offline).
+  thousands of km for the first three, 17 km for the last. JPL's chunks replace them where
+  held; offline in a decade not yet visited, they stand in.
+- **Triton's and Charon's fallbacks** (their planets' rotation models, used where JPL's
+  chunks are not held) are within 950 and 150 km of nep098 and plu060. Triton's phase is
+  calibrated on nep097, which drifts from nep098 by about 0.1° a century.
 - **Raw-data provenance**: the files fetched before the fetch log was made durable carry
   `url: null`; rerun `scripts/fetch-assets --force` with full network access to record
   their sources (and to replace mirror copies with primary ones).
