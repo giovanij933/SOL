@@ -17,9 +17,12 @@ STEPS: dict[str, Callable[[], None]] = {
 
 
 def main(only: list[str] | None = None, force: bool = False) -> int:
-    del force
     for name, fn in STEPS.items():
         if only and name not in only:
             continue
-        fn()
+        # The belts keep their files while the MPC's standard epoch stands (data/belts.py).
+        if fn is belts.main:
+            belts.main(force=force)
+        else:
+            fn()
     return 0

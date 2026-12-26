@@ -320,7 +320,7 @@ via Stellarium, with epoch and provenance).
   second law. Near-radial paths are drawn as their perihelion hairpin, fading out by five
   perihelion distances, except for the focused body.
 - **Belts** (`belts.ts`; twin `core/belts/propagate.ts`; ADR-0012): 150,000 minor planets
-  from astorb, each a sprite moved on the GPU by its two-body orbit. The vertex shader
+  from the MPC's MPCORB, each a sprite moved on the GPU by its two-body orbit. The vertex shader
   turns the time since the epoch, passed as a multiple of 4,096 days plus the rest, into a
   mean anomaly in [−π, π]. It then solves Kepler's equation from Mikkola's starter with
   two Newton steps, rotates the orbit into the ecliptic, and adds the Sun's camera-relative
@@ -513,8 +513,9 @@ The brightness is V-band S10☉ (stars of V = 10 per square degree, solar type).
 
 Little-endian, struct of arrays laid out as the vertex attributes (the app uploads views of
 the file without copying). Tier 0 holds the 30,000 brightest well-determined orbits by
-absolute magnitude H; tier 1 holds the next 120,000. Elements are astorb's osculating
-elements at one epoch, heliocentric, ecliptic and equinox of J2000.
+absolute magnitude H; tier 1 holds the next 120,000. Elements are the MPC's osculating
+elements at its standard epoch, heliocentric, ecliptic and equinox of J2000. MPCORB's
+header travels beside them (`public/data/belts-mpcorb.txt`), as the MPC asks.
 
 | Offset | Type    | Field                                                                          |
 | ------ | ------- | ------------------------------------------------------------------------------ |
@@ -607,10 +608,12 @@ the schema test catches missing fields. If it needs a texture, add it to
 section), run `orrery-pipeline tables`, and add a Horizons comparison to the K-tier
 accuracy tests if you have one.
 
-**Refresh the belts.** `scripts/fetch-assets --force` fetches astorb.dat; then run
-`orrery-pipeline data` and `orrery-pipeline fixtures`. The belts' accuracy bounds in
-`tests/accuracy/tolerances.ts` are measured from the 2013 epoch: newer elements shift
-them, so re-measure them and write down the new values.
+**Refresh the belts.** `scripts/fetch-assets --force` fetches MPCORB; then run
+`orrery-pipeline fixtures` and `orrery-pipeline data`. The tiers are rebuilt only when the
+MPC's standard epoch has moved (about every 200 days; `--force` rebuilds them anyway, as a
+change to the generator needs). The belts' accuracy bounds in
+`tests/accuracy/tolerances.ts` are measured from the epoch: a new one shifts them, so
+re-measure them (`ACCURACY_REPORT=1`) and write down the new values.
 
 **Add a view parameter.** Add it to `ViewState`, `decodeView` (a bad value is dropped
 with a note, the rest of the link still applies) and `encodeView` in `src/sim/viewState.ts`;

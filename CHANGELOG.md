@@ -5,6 +5,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed — the belts from the Minor Planet Center
+
+- The asteroid and Kuiper belts now come from the Minor Planet Center's orbit database,
+  MPCORB, at its standard epoch of 2026-06-09, in place of Lowell Observatory's astorb
+  snapshot of 2013. Still the brightest 150,000 well-determined orbits, now of 1.6 million
+  known: 4,038 trans-Neptunian objects where there were 940, and 14,700 Jupiter Trojans.
+  Near the present the dots are much closer to where the bodies are: Ceres, Pallas, Juno and
+  Vesta within 0.01° of JPL a year either side of the epoch, where the old elements were up
+  to 1.2° off. The tiers are rebuilt when the MPC moves its epoch, about twice a year.
+- MPCORB's header ships beside the belts, as the MPC asks, and the help panel credits it.
+
 ### Added — the copper Moon
 
 - In a total lunar eclipse the Moon is copper, not black: sunlight bent into Earth's

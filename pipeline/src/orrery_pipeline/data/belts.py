@@ -1,4 +1,4 @@
-"""Minor-planet belts for rendering: Lowell Observatory's astorb → compact little-endian binaries.
+"""Minor-planet belts for rendering: the Minor Planet Center's MPCORB → compact little-endian binaries.
 
 The brightest well-determined orbits of the asteroid belt, the Hildas, the Jupiter Trojans, the
 Centaurs and the trans-Neptunian objects, in two tiers sorted by absolute magnitude H:
@@ -6,20 +6,29 @@ Centaurs and the trans-Neptunian objects, in two tiers sorted by absolute magnit
 * ``public/data/belts-0.bin``: the 30 000 brightest (loaded when the belts are first shown)
 * ``public/data/belts-1.bin``: the next 120 000 (loaded after)
 
-Source: astorb.dat, the 2013-07-27 snapshot pinned in the manifest (Lowell's live file is not
-reachable from the build sandbox). Every record osculates at the same epoch, 2013-07-27.0 TT;
-elements are heliocentric, referred to the ecliptic and equinox of J2000.
+Source: MPCORB.DAT, the Minor Planet Center's orbit database, updated daily (fetched by
+scripts/fetch-assets). Its header, which the MPC asks to travel with anything made from it,
+is shipped beside the tiers as ``public/data/belts-mpcorb.txt``. Elements are heliocentric,
+referred to the ecliptic and equinox of J2000, and osculate at the MPC's standard epoch,
+which it moves about every 200 days: every numbered orbit and nearly every multi-opposition
+one is at it.
 
 Selection, in this order:
 
-* a well-determined orbit: observed over at least 30 days, and none of astorb's
-  orbit-computation flags (integer code 2) for an uncertain linkage (1), an assumed
-  eccentricity (2), an assumed eccentricity and semi-major axis (4) or an unknown H (64);
+* at the standard epoch, the file's commonest (the format holds one);
+* a well-determined orbit with an H: the MPC's uncertainty parameter U at most 5, an
+  expected drift along the orbit under half a degree a decade; so not ``E`` (eccentricity
+  assumed), ``D`` or ``F`` (a double designation) or blank (the one-opposition orbits);
 * bound and not near-parabolic: 0 ≤ e < 0.995 (the app's Kepler solver is verified to there),
   a > 0;
-* not a body the catalogue draws itself (its number from a "(N) Name" designation), so no dot
-  doubles a catalogue body at a slightly different place;
-* sorted by H, brightest first (stable: ties keep astorb's order); a tier is a slice of it.
+* not a body the catalogue draws itself (by its number), so no dot doubles a catalogue body
+  at a slightly different place;
+* sorted by H, brightest first (stable: ties keep the MPC's order); a tier is a slice of it.
+
+The tiers are rebuilt when the standard epoch moves, not for each daily update of the file:
+at an unchanged epoch a rebuild keeps the shipped files (``--force`` rebuilds them), so the
+monthly data refresh does not propose 2.4 MB of new binaries for a few refined orbits. A
+change to this generator needs ``uv run orrery-pipeline data --only belts --force``.
 
 Format (version 1, little-endian, documented in ARCHITECTURE.md). Struct of arrays laid out
 as the app's vertex attributes, so it uploads views of the file without copying:
@@ -58,17 +67,21 @@ import json
 import math
 import re
 import struct
+import textwrap
 from collections import Counter
 from collections.abc import Callable, Container, Iterable, Sequence
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import numpy as np
 
+from .. import stable
 from ..paths import PUBLIC_DATA_DIR, RAW_DIR, SRC_DIR
 
-ASTORB = RAW_DIR / "astorb.dat.gz"
+MPCORB = RAW_DIR / "MPCORB.DAT.gz"
 CATALOGUE_DIR = SRC_DIR / "catalog" / "data"
+SOURCE_NOTE = PUBLIC_DATA_DIR / "belts-mpcorb.txt"
 
 MAGIC = b"ORBL"
 VERSION = 1
@@ -76,9 +89,11 @@ HEADER = struct.Struct("<4sHHIId")
 RECORD_BYTES = 4 + 8 + 4
 TIERS: tuple[int, ...] = (30_000, 120_000)
 
-MIN_ARC_DAYS = 30
-BAD_ORBIT_FLAGS = 1 | 2 | 4 | 64
+#: The MPC's uncertainty parameter U, 0 (best) to 9: kept up to 5.
+WELL_DETERMINED = frozenset("012345")
 MAX_E = 0.995
+#: Base-62 digits, as the MPC packs numbers and dates.
+PACKED_DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 CLASS_NAMES: tuple[str, ...] = (
     "main-belt",
@@ -94,13 +109,12 @@ MAIN_BELT, NEAR_EARTH, HILDA, TROJAN, CENTAUR, TRANS_NEPTUNIAN, OTHER = range(7)
 
 @dataclass(frozen=True, slots=True)
 class Orbit:
-    """One astorb record: the fields the belts use. Angles in degrees, as astorb gives them."""
+    """One MPCORB record: the fields the belts use. Angles in degrees, as the MPC gives them."""
 
     number: int | None
-    name: str
+    designation: str
     h: float
-    code2: int
-    arc_days: int
+    u: str
     epoch: str
     m_deg: float
     peri_deg: float
@@ -108,6 +122,7 @@ class Orbit:
     i_deg: float
     e: float
     a_au: float
+    last_obs: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,49 +139,94 @@ class Decoded:
     cls: int
 
 
-def parse_record(line: str) -> Orbit:
-    """One astorb.dat record, by the columns of the FORTRAN format in astorb.txt."""
-    if len(line.rstrip("\r\n")) < 181:
-        raise ValueError("short astorb record")
-    number = line[0:6].strip()
-    h = line[42:47].strip()
-    return Orbit(
-        number=int(number) if number else None,
-        name=line[7:25].strip(),
-        h=float(h) if h else math.nan,
-        code2=int(line[74:78]),
-        arc_days=int(line[95:100]),
-        epoch=line[106:114],
-        m_deg=float(line[115:125]),
-        peri_deg=float(line[126:136]),
-        node_deg=float(line[137:147]),
-        i_deg=float(line[148:157]),
-        e=float(line[158:168]),
-        a_au=float(line[169:181]),
-    )
+def unpack_number(packed: str) -> int | None:
+    """A minor planet's number from the MPC's packed form, or None for a provisional designation.
+
+    Five characters: digits up to 99 999; a letter and four digits up to 619 999 (A = 10, …,
+    z = 61 ten-thousands); ``~`` and four base-62 digits from 620 000.
+    """
+    s = packed.strip()
+    if len(s) != 5:
+        return None
+    if s.isdigit():
+        return int(s)
+    if s[0] == "~":
+        value = 0
+        for c in s[1:]:
+            value = value * 62 + PACKED_DIGITS.index(c)
+        return 620_000 + value
+    if s[0].isalpha() and s[1:].isdigit():
+        return PACKED_DIGITS.index(s[0]) * 10_000 + int(s[1:])
+    return None
 
 
-def read_astorb(path: Path = ASTORB) -> list[Orbit]:
-    with gzip.open(path, "rt", encoding="latin-1") as fh:
-        return [parse_record(line) for line in fh if line.strip()]
-
-
-def epoch_jd(yyyymmdd: str) -> float:
+def calendar_jd(year: int, month: int, day: int) -> float:
     """Julian date at 0 h of a Gregorian calendar date (Fliegel & Van Flandern 1968)."""
-    y, m, d = int(yyyymmdd[:4]), int(yyyymmdd[4:6]), int(yyyymmdd[6:8])
-    a = (14 - m) // 12
-    yy = y + 4800 - a
-    mm = m + 12 * a - 3
-    jdn = d + (153 * mm + 2) // 5 + 365 * yy + yy // 4 - yy // 100 + yy // 400 - 32045
+    a = (14 - month) // 12
+    yy = year + 4800 - a
+    mm = month + 12 * a - 3
+    jdn = day + (153 * mm + 2) // 5 + 365 * yy + yy // 4 - yy // 100 + yy // 400 - 32045
     return jdn - 0.5
 
 
-def common_epoch(orbits: Iterable[Orbit]) -> float:
-    """The one epoch of osculation (JD, TT) every orbit shares; the format holds only one."""
-    epochs = {o.epoch for o in orbits}
-    if len(epochs) != 1:
-        raise ValueError(f"expected one epoch of osculation, found {sorted(epochs)[:5]}")
-    return epoch_jd(epochs.pop())
+def unpack_epoch(packed: str) -> float:
+    """The Julian date (TT) of an MPC packed epoch such as ``K2669`` (2026-06-09.0)."""
+    if len(packed) != 5 or packed[0] not in "IJK":
+        raise ValueError(f"not a packed epoch: {packed!r}")
+    year = 1800 + 100 * "IJK".index(packed[0]) + int(packed[1:3])
+    month = PACKED_DIGITS.index(packed[3])
+    day = PACKED_DIGITS.index(packed[4])
+    if not (1 <= month <= 12 and 1 <= day <= 31):
+        raise ValueError(f"not a packed epoch: {packed!r}")
+    return calendar_jd(year, month, day)
+
+
+def parse_record(line: str) -> Orbit:
+    """One MPCORB record, by the columns of the MPC's export format (MPOrbitFormat.html)."""
+    line = line.rstrip("\r\n")
+    if len(line) < 106:
+        raise ValueError("short MPCORB record")
+    h = line[8:13].strip()
+    designation = line[166:194].strip()
+    number = unpack_number(line[0:7])
+    return Orbit(
+        number=number,
+        designation=designation or line[0:7].strip(),
+        h=float(h) if h else math.nan,
+        u=line[105],
+        epoch=line[20:25],
+        m_deg=float(line[26:35]),
+        peri_deg=float(line[37:46]),
+        node_deg=float(line[48:57]),
+        i_deg=float(line[59:68]),
+        e=float(line[70:79]),
+        a_au=float(line[92:103]),
+        last_obs=line[194:202].strip(),
+    )
+
+
+def read_mpcorb(path: Path = MPCORB) -> tuple[str, list[Orbit]]:
+    """(the header, every orbit): the header runs to its line of dashes; blank lines part the
+    numbered, the unnumbered and the one-opposition orbits."""
+    header: list[str] = []
+    orbits: list[Orbit] = []
+    with gzip.open(path, "rt", encoding="latin-1") as fh:
+        for line in fh:
+            header.append(line)
+            if line.startswith("-----"):
+                break
+        else:
+            raise ValueError("no end to MPCORB's header")
+        orbits = [parse_record(line) for line in fh if line.strip()]
+    return "".join(header), orbits
+
+
+def standard_epoch(orbits: Iterable[Orbit]) -> str:
+    """The MPC's standard epoch (packed): the commonest in the file."""
+    counts = Counter(o.epoch for o in orbits)
+    if not counts:
+        raise ValueError("no orbits")
+    return counts.most_common(1)[0][0]
 
 
 def classify(a_au: float, e: float, i_deg: float) -> int:
@@ -184,15 +244,16 @@ def classify(a_au: float, e: float, i_deg: float) -> int:
 
 
 def well_determined(o: Orbit) -> bool:
-    return o.arc_days >= MIN_ARC_DAYS and not (o.code2 & BAD_ORBIT_FLAGS) and math.isfinite(o.h)
+    return o.u in WELL_DETERMINED and math.isfinite(o.h)
 
 
-def select(orbits: Iterable[Orbit], exclude: Container[int]) -> list[Orbit]:
+def select(orbits: Iterable[Orbit], exclude: Container[int], epoch: str) -> list[Orbit]:
     """The orbits the belts draw, brightest first (see the module docstring)."""
     chosen = [
         o
         for o in orbits
-        if well_determined(o)
+        if o.epoch == epoch
+        and well_determined(o)
         and 0 <= o.e < MAX_E
         and o.a_au > 0
         and (o.number is None or o.number not in exclude)
@@ -285,17 +346,56 @@ def decode(data: bytes) -> tuple[float, list[Decoded]]:
     return float(epoch), out
 
 
-def main() -> None:
-    orbits = read_astorb()
-    epoch = common_epoch(orbits)
-    chosen = select(orbits, catalogue_numbers())
+def shipped_epoch(path: Path) -> float | None:
+    """The epoch (JD TT) in a shipped tier's header, or None without a readable one."""
+    if not path.is_file():
+        return None
+    with path.open("rb") as fh:
+        head = fh.read(HEADER.size)
+    if len(head) < HEADER.size:
+        return None
+    magic, version, _, _, _, epoch = HEADER.unpack(head)
+    return float(epoch) if magic == MAGIC and version == VERSION else None
+
+
+def source_note(header: str, epoch: float, last_obs: str) -> str:
+    """The text shipped beside the tiers: where they come from, then MPCORB's own header."""
+    y, m, d = _calendar(epoch)
+    seen = f"{last_obs[:4]}-{last_obs[4:6]}-{last_obs[6:8]}" if len(last_obs) == 8 else "?"
+    about = (
+        "The asteroid and Kuiper belts (belts-0.bin, belts-1.bin) are derived from the Minor "
+        "Planet Center's orbit database, MPCORB.DAT: osculating elements at the MPC's standard "
+        f"epoch, {y:04d}-{m:02d}-{d:02d}.0 TT, from the file as published with observations up "
+        f"to {seen}. With thanks to the Minor Planet Center, its orbit computers and the "
+        "observers. MPCORB's header follows, as the MPC asks."
+    )
+    return textwrap.fill(about, width=88) + "\n\n" + header
+
+
+def _calendar(jd: float) -> tuple[int, int, int]:
+    """The Gregorian date of a Julian date at 0 h (day 1 of year 1 is JD 1721425.5)."""
+    d = date.fromordinal(round(jd - 1721424.5))
+    return d.year, d.month, d.day
+
+
+def main(force: bool = False) -> None:
+    header, orbits = read_mpcorb()
+    code = standard_epoch(orbits)
+    epoch = unpack_epoch(code)
+    paths = [PUBLIC_DATA_DIR / f"belts-{tier}.bin" for tier in range(len(TIERS))]
+    if not force and all(shipped_epoch(p) == epoch for p in paths):
+        print(f"belts: kept, at the MPC's standard epoch {code} still (--force rebuilds them)")
+        return
+    chosen = select(orbits, catalogue_numbers(), code)
     PUBLIC_DATA_DIR.mkdir(parents=True, exist_ok=True)
     start = 0
     for tier, size in enumerate(TIERS):
         part = chosen[start : start + size]
         start += size
-        (PUBLIC_DATA_DIR / f"belts-{tier}.bin").write_bytes(encode(part, epoch))
+        paths[tier].write_bytes(encode(part, epoch))
         counts = Counter(classify(o.a_au, o.e, o.i_deg) for o in part)
         mix = ", ".join(f"{CLASS_NAMES[c]} {counts[c]}" for c in sorted(counts))
         print(f"belts-{tier}.bin: {len(part)} orbits, H {part[0].h}–{part[-1].h} ({mix})")
-    print(f"of {len(orbits)} astorb orbits, {len(chosen)} pass the selection")
+    last_obs = max((o.last_obs for o in orbits if o.last_obs.isdigit()), default="")
+    stable.write_text(SOURCE_NOTE, source_note(header, epoch, last_obs))
+    print(f"of {len(orbits)} MPCORB orbits at {code} and others, {len(chosen)} pass the selection")

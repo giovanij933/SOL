@@ -28,7 +28,7 @@ const wrap = (x: number) => Math.abs(wrapPi(x));
 describe('belt reference orbits', () => {
   const { ref, orbits } = referenceOrbits();
 
-  it('decode to astorb’s elements within one quantisation step', () => {
+  it('decode to the MPC’s elements within one quantisation step', () => {
     expect(orbits.count).toBe(ref.ids.length);
     expect(orbits.epoch.jd1 + orbits.epoch.jd2).toBe(ref.epochJdTt);
     ref.elements.forEach((raw, k) => {
@@ -92,7 +92,8 @@ describe('shipped belt tiers', () => {
     ] as const) {
       const b = shippedTier(k);
       expect(b.count).toBe(count);
-      expect(b.epoch.jd1 + b.epoch.jd2).toBe(2456500.5);
+      // The MPC's standard epoch, the reference orbits' too (they come from the same file).
+      expect(b.epoch.jd1 + b.epoch.jd2).toBe(referenceOrbits().ref.epochJdTt);
       let sorted = true;
       for (let j = 0; j < b.count; j++) {
         const el = beltElements(b, j);
@@ -162,13 +163,16 @@ function shaderF32(b: BeltOrbits, k: number, days: number): [number, number, num
 
 describe('the float32 shader against its float64 twin (ADR-0012)', () => {
   /**
-   * Measured once over every shipped orbit at these six dates: 17 024 km at most (main belt,
-   * 1900); at 2026-12, 1 973 km for the main belt, 7 573 km for the trans-Neptunian objects.
-   * Before the mean anomaly was carried in [−π, π]: 206 000 km (Sedna near perihelion).
+   * Measured once over every shipped orbit at these six dates: 48 068 km at most, a detached
+   * object on a 2,660 au orbit with e = 0.986, in 2050; 20 594 km for the main belt (1900).
+   * At 2026-12, half a year from the epoch: 629 km for the main belt, 18 811 km for the
+   * trans-Neptunian objects. Before the mean anomaly was carried in [−π, π]: 206 000 km
+   * (Sedna near perihelion). The test takes every orbit beyond 30 au, where the worst are,
+   * and a sample of the others.
    */
   const DATES = [2415020.5, 2433282.5, 2451544.5, 2461380.5, 2469807.5, 2488068.5];
 
-  it('keeps the dots within 25 000 km of the twin, 1900–2100', () => {
+  it('keeps the dots within 60 000 km of the twin, 1900–2100', () => {
     let worst = 0;
     for (const [tierK, stride] of [
       [0, 3],
@@ -177,13 +181,14 @@ describe('the float32 shader against its float64 twin (ADR-0012)', () => {
       const b = shippedTier(tierK);
       const epoch = b.epoch.jd1 + b.epoch.jd2;
       for (const jd of DATES) {
-        for (let k = 0; k < b.count; k += stride) {
+        for (let k = 0; k < b.count; k++) {
+          if (k % stride !== 0 && !(b.a[k]! > 30)) continue;
           const g = shaderF32(b, k, jd - epoch);
           const t = beltPosition(beltElements(b, k), jd - epoch);
           worst = Math.max(worst, Math.hypot(g[0] - t[0], g[1] - t[1], g[2] - t[2]) * AU_KM);
         }
       }
     }
-    expect(worst).toBeLessThan(25_000);
+    expect(worst).toBeLessThan(60_000);
   });
 });

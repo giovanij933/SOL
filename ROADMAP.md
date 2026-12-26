@@ -19,7 +19,7 @@ gives each upgrade's reason, work and proof; in order:
    nep097 or plu060 was reachable), and a smaller format (55 MiB now).
 3. ~~**Asteroids and comets at JPL's precision**~~: done 2026-12-24 (PROGRESS.md,
    ADR-0019): the fifteen named small bodies within 0.42 km of JPL Horizons, 1890–2101
-   (Bennu from 1900), refreshed monthly. Left: the belts' 623,669 dots stay two-body
+   (Bennu from 1900), refreshed monthly. Left: the belts' 150,000 dots stay two-body
    (Known issues).
 4. ~~**The night sky's missing light**~~: done 2026-12-18 (PROGRESS.md, ADR-0014). Left:
    the zodiacal light away from Earth's orbit, earthlight's colour, and why Pioneer's
@@ -136,11 +136,9 @@ Exit: P-tier tests within 1 m of DE440: met 2026-12-13 (PROGRESS.md).
   a year of their elements' epoch and are off by up to tens of AU over a century
   (tests/accuracy/smallBodies.test.ts). JPL Horizons' chunks (ADR-0019) replace them
   elsewhere.
-- **Belt dots are two-body from 2013 elements** (ADR-0012). A main-belt dot is degrees off
-  a decade or more from 2013. The Trojans do not librate, so their swarms' centres drift up
-  to 12.6° from L4 and L5 by 1900. The catalogue holds the 623,669 orbits known in 2013;
-  about 1.4 million are known now. A fresh astorb or MPCORB, fetched where the network
-  allows, plus secular perturbations would fix both.
+- **Belt dots are two-body** (ADR-0012), from the MPC's elements at its standard epoch
+  (2026-06-09 now). A main-belt dot is degrees off a decade or more from the epoch. The
+  Trojans do not librate, so their swarms' centres drift up to 13.8° from L4 and L5 by 1900. Secular perturbations, or the Trojans moved at Jupiter's mean motion, would help.
 - **Moon theories** (L1.2, TASS 1.7, GUST86, Mars satellites) are proven equal to their
   original code and measured against JPL (tests/accuracy/moons.test.ts): hundreds to
   thousands of km for the first three, which JPL's chunks replace where held; offline in a

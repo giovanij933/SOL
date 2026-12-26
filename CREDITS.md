@@ -102,16 +102,20 @@ licence asks.
 ### Minor-planet belts
 
 `public/data/belts-0.bin` and `belts-1.bin` hold the orbits of 150 000 asteroids, Trojans,
-Hildas, Centaurs and trans-Neptunian objects from **astorb.dat**, the Lowell Observatory
-Asteroid Orbital Elements Database by Dr. Edward Bowell (snapshot of 2013-07-27, via the
-mirror in [asteroid-orbit-3d-webgl](https://github.com/jwshaffstall/asteroid-orbit-3d-webgl)).
-The research and computing needed to generate astorb.dat were funded principally by NASA
-grant NAG5-4741, and in part by the Lowell Observatory endowment; it may be freely used,
-copied and transmitted with this attribution.
+Hildas, Centaurs and trans-Neptunian objects from **MPCORB**, the orbit database of the
+International Astronomical Union's [Minor Planet Center](https://minorplanetcenter.net/)
+(fetched 2026-12-26; new versions are published daily at
+<https://minorplanetcenter.net/iau/MPCORB.html>). This research has made use of data and
+services provided by the IAU's Minor Planet Center. Credit to the orbit computers is
+implicit in the reference and computer name on each orbit record, and to the observers in
+the references to the publication of their observations. MPCORB's header, which the MPC asks
+to accompany its data, is shipped beside the belts as `public/data/belts-mpcorb.txt`.
 
-Changes from the original: the brightest well-determined orbits only, minus the bodies the
-catalogue draws itself, quantised to a compact binary format
-(`pipeline/src/orrery_pipeline/data/belts.py`).
+Changes from the original: the brightest well-determined orbits at the MPC's standard epoch
+only, minus the bodies the catalogue draws itself, quantised to a compact binary format
+(`pipeline/src/orrery_pipeline/data/belts.py`). Until 2026-12-26 the belts came from Lowell
+Observatory's astorb.dat (Dr. Edward Bowell; funded by NASA grant NAG5-4741 and the Lowell
+Observatory endowment).
 
 ### Cities
 

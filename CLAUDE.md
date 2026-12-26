@@ -24,6 +24,7 @@ Read this first, then [PROGRESS.md](PROGRESS.md) (current state) and
 | Pipeline: DE440 chunks        | `cd pipeline && uv run orrery-pipeline de` (needs `.cache/raw/de440s.bsp`)   |
 | Pipeline: JPL moon chunks     | `cd pipeline && uv run orrery-pipeline moons` (fetches ~400 MB of slices)    |
 | Pipeline: small-body chunks   | `cd pipeline && uv run orrery-pipeline smallbodies` (asks JPL Horizons)      |
+| Pipeline: rebuild the belts   | `cd pipeline && uv run orrery-pipeline data --only belts --force`            |
 | Pipeline checks               | `cd pipeline && uv run ruff check && uv run mypy src tests && uv run pytest` |
 
 ## Invariants — never break these

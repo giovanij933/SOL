@@ -1,6 +1,7 @@
 /**
- * The belts' dots against JPL (ADR-0012): astorb's 2013 osculating elements, decoded as the
- * app decodes them and moved by the twin of the GPU's two-body propagation (core/belts).
+ * The belts' dots against JPL (ADR-0012): the MPC's osculating elements at its standard
+ * epoch, decoded as the app decodes them and moved by the twin of the GPU's two-body
+ * propagation (core/belts).
  *
  *  - Main belt and near-Earth: Ceres, Pallas, Juno, Vesta and Bennu vs Horizons.
  *  - Trans-Neptunian: Pluto vs DE440, 1900–2100.
@@ -70,7 +71,9 @@ describe('belt dots vs Horizons small-body integrations', () => {
     }
     fromEarth.report(`${id} belt dot, degrees from the Earth`);
     bands.forEach((b, k) => {
-      stats[k]!.report(`${id} belt dot within ${b.withinYears} y of 2013, degrees from the Sun`);
+      stats[k]!.report(
+        `${id} belt dot within ${b.withinYears} y of the epoch, degrees from the Sun`,
+      );
       expect(stats[k]!.n, `${id} has rows within ${b.withinYears} y`).toBeGreaterThan(0);
       expect(stats[k]!.max, `${id} < ${b.withinYears} y`).toBeLessThan(b.deg);
     });
@@ -92,7 +95,9 @@ describe('belt dots vs DE440', () => {
       if (k >= 0) stats[k]!.add(angleArcsec(sub3(q, sun), sub3(p, sun)), ep.tdb);
     }
     bands.forEach((b, k) => {
-      stats[k]!.report(`Pluto belt dot within ${b.withinYears} y of 2013, arcsec from the Sun`);
+      stats[k]!.report(
+        `Pluto belt dot within ${b.withinYears} y of the epoch, arcsec from the Sun`,
+      );
       expect(stats[k]!.n).toBeGreaterThan(5);
       expect(stats[k]!.max, `< ${b.withinYears} y`).toBeLessThan(b.arcsec);
     });
@@ -101,6 +106,7 @@ describe('belt dots vs DE440', () => {
 
 describe('the Jupiter Trojans of the shipped belts', () => {
   const tier0 = shippedTier(0);
+  const tierEpoch = tier0.epoch.jd1 + tier0.epoch.jd2;
   const trojans: BeltElements[] = [];
   for (let k = 0; k < tier0.count; k++) {
     const el = beltElements(tier0, k);
@@ -114,7 +120,7 @@ describe('the Jupiter Trojans of the shipped belts', () => {
     const lonJ = Math.atan2(j[1], j[0]);
     const sum = { l4: [0, 0, 0], l5: [0, 0, 0] };
     for (const el of trojans) {
-      const p = beltPosition(el, jd - epochJd);
+      const p = beltPosition(el, jd - tierEpoch);
       const d = Math.atan2(p[1], p[0]) - lonJ;
       const s = sum[Math.sin(d) > 0 ? 'l4' : 'l5'];
       s[0]! += Math.cos(d);

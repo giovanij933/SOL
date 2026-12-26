@@ -195,42 +195,48 @@ export const TOL = {
   },
   belts: {
     /**
-     * Belt dots (core/belts, astorb osculating elements of 2013-07-27, heliocentric
-     * two-body) against JPL, as the angle seen from the Sun between the dot and the body:
-     * how far along its orbit the dot is misplaced. The method's error, not a bug: the
-     * twin equals the K tier's propagator to 10⁻¹⁰ (tests/unit/belts.test.ts) and the
-     * elements are exact at the epoch. Bands by |t − 2013-07-27| (exclusive).
+     * Belt dots (core/belts, the MPC's osculating elements at its standard epoch,
+     * 2026-06-09, heliocentric two-body) against JPL, as the angle seen from the Sun
+     * between the dot and the body: how far along its orbit the dot is misplaced. The
+     * method's error, not a bug: the twin equals the K tier's propagator to 10⁻¹⁰
+     * (tests/unit/belts.test.ts) and the elements are exact at the epoch. Bands by
+     * |t − epoch| (exclusive); each needs rows, so when the MPC's epoch moves past 2029 the
+     * Horizons fixture needs rows beyond 2039.
      *
-     * Main belt: Ceres, Pallas, Juno, Vesta vs Horizons, 2020–2039. Measured 1.42° (≤ 13 y,
-     * Juno) and 2.50° (≤ 27 y, Pallas). Nothing measures it before 2020: the error grows
-     * roughly in proportion to |t − 2013| (Pallas 0.1° → 2.5° from 6 to 23 y), so expect
-     * several degrees by 1950 or 2100 and up to about ten by 1900 (extrapolated).
+     * Main belt: Ceres, Pallas, Juno, Vesta vs Horizons, 2020–2039 (6.4 y before the epoch
+     * to 13.4 y after). Measured 0.009° (≤ 1 y), 0.27° (≤ 3 y, Ceres), 0.62° (≤ 7 y, Juno),
+     * 1.50° (≤ 14 y, Ceres). With astorb's 2013 elements, 1.42° and 2.50° over the same
+     * years. Nothing measures it further out: the error grows roughly in proportion to
+     * |t − epoch|, so expect several degrees by 1950 or 2100 and about ten by 1900.
      */
     mainBeltDeg: [
-      { withinYears: 13, deg: 2.1 },
-      { withinYears: 27, deg: 3.8 },
+      { withinYears: 1, deg: 0.015 },
+      { withinYears: 3, deg: 0.4 },
+      { withinYears: 7, deg: 0.9 },
+      { withinYears: 14, deg: 2.2 },
     ],
-    /** Near-Earth: Bennu vs Horizons, 2020–2024. Measured 0.59° (11 y). */
-    nearEarthDeg: [{ withinYears: 12, deg: 0.9 }],
+    /** Near-Earth: Bennu vs Horizons, 2020–2024 (1.5–6.4 y before). Measured 0.074°. */
+    nearEarthDeg: [{ withinYears: 7, deg: 0.11 }],
     /**
-     * Trans-Neptunian: Pluto (astorb's own record, heliocentric like every belt orbit) vs
-     * DE440's Pluto barycentre, 1900–2100. Measured 146″ (≤ 10 y), 333″ (≤ 50 y), 2114″
-     * (≤ 114 y, before 1963).
+     * Trans-Neptunian: Pluto (the MPC's own record, heliocentric like every belt orbit) vs
+     * DE440's Pluto barycentre, 1900–2100. Measured 169″ (≤ 10 y), 345″ (≤ 50 y), 2683″
+     * (≤ 127 y, 1900–1976).
      */
     transNeptunianArcsec: [
-      { withinYears: 10, arcsec: 220 },
+      { withinYears: 10, arcsec: 250 },
       { withinYears: 50, arcsec: 500 },
-      { withinYears: 114, arcsec: 3200 },
+      { withinYears: 127, arcsec: 4000 },
     ],
     /**
-     * The Jupiter Trojans of belts-0.bin (3711): the circular mean of each swarm's
+     * The Jupiter Trojans of belts-0.bin (4651): the circular mean of each swarm's
      * heliocentric ecliptic longitude from Jupiter's, against the Lagrange points ±60°,
-     * 1900–2100. At the epoch the swarms sit at +63.5° and −63.4° (tadpole orbits reach
-     * further from Jupiter than towards it); two-body drift moves L4's to 72.6° by 1900.
-     * Measured 12.6° max. A wrong epoch or frame shows here at once: Jupiter moves 30° a
-     * year.
+     * 1900–2100. At the epoch the swarms sit at +63° and −62° (tadpole orbits reach
+     * further from Jupiter than towards it); two-body drift moves L4's to 73.8° by 1900,
+     * 126 years from the epoch. Measured 13.8° max (12.6° from astorb's 2013 epoch); the
+     * drift grows as the epoch moves on. A wrong epoch or frame still shows at once:
+     * Jupiter moves 30° a year.
      */
-    trojanSwarmDeg: 15,
+    trojanSwarmDeg: 20,
   },
   eclipses: {
     /**

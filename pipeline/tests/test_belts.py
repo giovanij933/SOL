@@ -1,32 +1,31 @@
-"""The belt binaries: astorb parsing, selection, encoding round trip, and the shipped tiers."""
+"""The belt binaries: MPCORB parsing, selection, encoding round trip, and the shipped tiers."""
 
+import gzip
 import math
 import random
 import struct
+from pathlib import Path
 
 import pytest
 
 from orrery_pipeline.data import belts
 from orrery_pipeline.paths import PUBLIC_DATA_DIR
 
-# Ceres's sample record from astorb.txt (four pieces, trailing blanks restored). The
-# FORTRAN format there adds up to 267 columns, as the real records have (its prose says 266).
-CERES_1996 = (
-    "     1 Ceres              E. Bowell        3.34  0.12 0.72 913.0 G?".ljust(70)
-    + "   0   0   0   0   0   0 56959 4750 19960427  80.477333  71.802404  80"
-    + ".659857 10.600303 0.07604100   2.76788714 19960414 2.3E-02  1.4E-04 19"
-    + "960416 2.7E-02 19960530 3.1E-02 20040111 3.1E-02 20040111"
+# Ceres's record in MPCORB.DAT (Minor Planet Center), as fetched on 2026-12-24.
+CERES = (
+    "00001    3.34  0.15 K2669 274.41935   73.29420   80.24863   10.58803  0.0796923  0.21430445"
+    "   2.7655526  0 E2026-SD4  7376 127 1801-2026 0.82 M-v 30k MPCORBFIT  4000      (1) Ceres"
+    "              20260922"
 )
 
 
 def _orbit(**kw: object) -> belts.Orbit:
     base: dict[str, object] = {
         "number": None,
-        "name": "",
+        "designation": "",
         "h": 12.0,
-        "code2": 0,
-        "arc_days": 4000,
-        "epoch": "20130727",
+        "u": "0",
+        "epoch": "K2669",
         "m_deg": 10.0,
         "peri_deg": 20.0,
         "node_deg": 30.0,
@@ -38,31 +37,69 @@ def _orbit(**kw: object) -> belts.Orbit:
     return belts.Orbit(**base)  # type: ignore[arg-type]
 
 
-def test_parses_the_documented_record() -> None:
-    assert len(CERES_1996) == 267
-    o = belts.parse_record(CERES_1996)
-    assert (o.number, o.name, o.h) == (1, "Ceres", 3.34)
-    assert (o.code2, o.arc_days, o.epoch) == (0, 56959, "19960427")
+def test_parses_a_record() -> None:
+    o = belts.parse_record(CERES + "\n")
+    assert (o.number, o.designation, o.h, o.u, o.epoch) == (1, "(1) Ceres", 3.34, "0", "K2669")
     assert (o.m_deg, o.peri_deg, o.node_deg, o.i_deg) == (
-        80.477333,
-        71.802404,
-        80.659857,
-        10.600303,
+        274.41935,
+        73.29420,
+        80.24863,
+        10.58803,
     )
-    assert (o.e, o.a_au) == (0.07604100, 2.76788714)
-    unnumbered = belts.parse_record("      " + CERES_1996[6:])
-    assert unnumbered.number is None
+    assert (o.e, o.a_au, o.last_obs) == (0.0796923, 2.7655526, "20260922")
+    # A provisional designation, without the readable one past column 160.
+    unnumbered = belts.parse_record("K15A00A" + CERES[7:160])
+    assert (unnumbered.number, unnumbered.designation, unnumbered.last_obs) == (None, "K15A00A", "")
+    no_h = belts.parse_record(CERES[:8] + "     " + CERES[13:])
+    assert math.isnan(no_h.h)
     with pytest.raises(ValueError):
-        belts.parse_record(CERES_1996[:150])
+        belts.parse_record(CERES[:100])
 
 
-def test_epoch_dates() -> None:
-    assert belts.epoch_jd("20000101") == 2451544.5
-    assert belts.epoch_jd("20130727") == 2456500.5
-    assert belts.epoch_jd("19960427") == 2450200.5
-    assert belts.common_epoch([_orbit(), _orbit()]) == 2456500.5
+@pytest.mark.parametrize(
+    ("packed", "number"),
+    [
+        ("00001", 1),
+        ("99999", 99_999),
+        ("A0000", 100_000),
+        ("Z9999", 359_999),
+        ("a0001", 360_001),
+        ("z9999", 619_999),
+        ("~0000", 620_000),
+        ("~000z", 620_061),
+        ("~0010", 620_062),
+        ("K15A00A", None),
+        ("  ", None),
+    ],
+)
+def test_packed_numbers(packed: str, number: int | None) -> None:
+    assert belts.unpack_number(packed) == number
+
+
+def test_epochs() -> None:
+    assert belts.unpack_epoch("K2669") == 2461200.5  # 2026-06-09.0
+    assert belts.unpack_epoch("K001A") == 2451553.5  # 2000-01-10.0
+    assert belts.unpack_epoch("J96CV") == 2450448.5  # 1996-12-31.0
+    assert belts.calendar_jd(2000, 1, 1) == 2451544.5
+    for bad in ("K2600", "K26D1", "L2669", "K266"):
+        with pytest.raises(ValueError):
+            belts.unpack_epoch(bad)
+    assert belts.standard_epoch([_orbit(), _orbit(epoch="K25BL"), _orbit()]) == "K2669"
+
+
+def test_reads_the_file(tmp_path: Path) -> None:
+    head = "MINOR PLANET CENTER ORBIT DATABASE (MPCORB)\n\nNotes\n" + "-" * 160 + "\n"
+    body = CERES + "\n\n" + "K15A00A" + CERES[7:160] + "\n"
+    path = tmp_path / "MPCORB.DAT.gz"
+    with gzip.open(path, "wt", encoding="latin-1") as fh:
+        fh.write(head + body)
+    header, orbits = belts.read_mpcorb(path)
+    assert header == head
+    assert [o.number for o in orbits] == [1, None]
+    with gzip.open(path, "wt", encoding="latin-1") as fh:
+        fh.write("no header\n" + CERES + "\n")
     with pytest.raises(ValueError):
-        belts.common_epoch([_orbit(), _orbit(epoch="20131104")])
+        belts.read_mpcorb(path)
 
 
 @pytest.mark.parametrize(
@@ -89,25 +126,27 @@ def test_selection() -> None:
     orbits = [
         _orbit(number=1, h=3.3),  # in the catalogue
         _orbit(number=10, h=5.4),
-        _orbit(h=6.0, arc_days=29),  # arc too short
-        _orbit(h=6.1, code2=2),  # eccentricity assumed
-        _orbit(h=6.2, code2=8),  # a harmless flag (OQP degraded)
+        _orbit(h=6.0, u="6"),  # too uncertain
+        _orbit(h=6.1, u="E"),  # eccentricity assumed
+        _orbit(h=6.15, u=" "),  # a one-opposition orbit
+        _orbit(h=6.2, u="5"),
+        _orbit(h=6.25, epoch="K25BL"),  # not at the standard epoch
         _orbit(h=6.3, e=0.995),  # near-parabolic
         _orbit(h=float("nan")),
-        _orbit(h=4.0, name="bright"),
-        _orbit(h=4.0, name="bright, later in astorb"),
+        _orbit(h=4.0, designation="bright"),
+        _orbit(h=4.0, designation="bright, later in the file"),
     ]
-    chosen = belts.select(orbits, exclude={1})
-    assert [(o.number, o.name, o.h) for o in chosen] == [
+    chosen = belts.select(orbits, exclude={1}, epoch="K2669")
+    assert [(o.number, o.designation, o.h) for o in chosen] == [
         (None, "bright", 4.0),
-        (None, "bright, later in astorb", 4.0),
+        (None, "bright, later in the file", 4.0),
         (10, "", 5.4),
         (None, "", 6.2),
     ]
 
 
 def test_round_trip_within_quantisation() -> None:
-    rng = random.Random(2013)
+    rng = random.Random(2026)
     sample = [
         _orbit(
             a_au=rng.uniform(0.5, 300.0),
@@ -157,17 +196,56 @@ def test_catalogue_numbers() -> None:
 
 def test_shipped_tiers() -> None:
     last_h = -math.inf
+    epochs = set()
     for tier, size in enumerate(belts.TIERS):
         data = (PUBLIC_DATA_DIR / f"belts-{tier}.bin").read_bytes()
         n = struct.unpack_from("<I", data, 8)[0]
         assert n == size
         assert len(data) == belts.HEADER.size + belts.RECORD_BYTES * n
         epoch, rows = belts.decode(data)
-        assert epoch == 2456500.5
+        epochs.add(epoch)
         hs = [r.h for r in rows]
         assert hs == sorted(hs), "brightest first"
         assert hs[0] >= last_h, "tiers continue each other"
         last_h = hs[-1]
-        assert all(0 < r.a_au < 2000 and 0 <= r.e < belts.MAX_E for r in rows)
+        # The widest well-determined orbit is some 2,700 au across: a detached object.
+        assert all(0 < r.a_au < 5000 and 0 <= r.e < belts.MAX_E for r in rows)
         assert all(r.cls < len(belts.CLASS_NAMES) for r in rows)
     assert 15.0 < last_h < 16.0
+    # One standard epoch, at 0 h TT, since 2020.
+    (epoch,) = epochs
+    assert epoch % 1 == 0.5 and 2458849.5 <= epoch < 2488070.0
+    note = " ".join(belts.SOURCE_NOTE.read_text().split())
+    assert "MINOR PLANET CENTER ORBIT DATABASE (MPCORB)" in note
+    y, m, d = belts._calendar(epoch)
+    assert f"standard epoch, {y:04d}-{m:02d}-{d:02d}.0 TT" in note
+
+
+def test_keeps_the_tiers_until_the_epoch_moves(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    orbits = [_orbit(h=10 + k / 10, designation=str(k)) for k in range(5)]
+    monkeypatch.setattr(belts, "read_mpcorb", lambda: ("HEADER\n", orbits))
+    monkeypatch.setattr(belts, "catalogue_numbers", lambda: {})
+    monkeypatch.setattr(belts, "PUBLIC_DATA_DIR", tmp_path)
+    monkeypatch.setattr(belts, "SOURCE_NOTE", tmp_path / "note.txt")
+    monkeypatch.setattr(belts, "TIERS", (2, 3))
+    belts.main()
+    tier0 = tmp_path / "belts-0.bin"
+    assert belts.shipped_epoch(tier0) == 2461200.5
+    assert (tmp_path / "note.txt").read_text().endswith("HEADER\n")
+    # The same epoch with other orbits: kept.
+    orbits[0] = _orbit(h=9.0, designation="new")
+    before = tier0.read_bytes()
+    belts.main()
+    assert tier0.read_bytes() == before
+    # Forced, or at a new epoch: rebuilt.
+    belts.main(force=True)
+    assert tier0.read_bytes() != before
+    orbits[:] = [_orbit(h=10 + k / 10, epoch="K27C1") for k in range(5)]
+    belts.main()
+    assert belts.shipped_epoch(tier0) == belts.unpack_epoch("K27C1")
+    # Anything but a tier reads as no epoch.
+    tier0.write_bytes(b"ORST" + bytes(20))
+    assert belts.shipped_epoch(tier0) is None
+    assert belts.shipped_epoch(tmp_path / "missing.bin") is None

@@ -8,7 +8,7 @@ export interface BeltReference {
   ids: string[];
   numbers: number[];
   classes: string[];
-  /** astorb's unquantised elements (au, degrees). */
+  /** The MPC's unquantised elements (au, degrees). */
   elements: {
     aAu: number;
     e: number;

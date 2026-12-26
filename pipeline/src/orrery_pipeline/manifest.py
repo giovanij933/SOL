@@ -22,7 +22,6 @@ STELLA_JS = "f02ae15b64902f5dd8ec7df7a698a4ebe484f460"
 SPACE_SIM = "7cc4519413d1fb7f5649b3f8ddd65f0a0117347c"
 SOLAR_SYSTEM_YP = "a5141acef580fceb06ac8075d6c5e5ef733987ab"
 SSS_8K = "ba16b3b95a96f769d8dd71832cf4f5fff6d9b568"
-ASTORB_WEBGL = "6f1848b13e6bb269cfef4b7e62d4548a84b9f09a"
 NASA_3D = "11ebb4ee043715aefbba6aeec8a61746fad67fa7"
 HYG = "c7f7f883fe678cc7680169a50ccd7dcc49b060ce"
 D3_CELESTIAL = "7e720a3de062059d4c5400a379146a601d9010e0"
@@ -220,19 +219,10 @@ SOURCES: tuple[Source, ...] = (
         description="Milky Way isophote outlines (5 brightness levels)",
     ),
     Source(
-        name="astorb.dat.gz",
-        urls=(
-            "https://ftp.lowell.edu/pub/elgb/astorb.dat.gz",
-            f"{GH}/jwshaffstall/asteroid-orbit-3d-webgl/{ASTORB_WEBGL}/astorb/astorb.dat.gz",
-        ),
-        license="Lowell Observatory astorb (free use with acknowledgement; NASA-funded)",
-        description="Lowell Observatory Asteroid Orbital Elements Database (Lowell's live file, ~1.4 M orbits; the pinned mirror is the 2013-07-27 snapshot, 623,669 orbits, which the shipped belts use)",
-    ),
-    Source(
-        name="astorb.txt",
-        urls=(f"{GH}/jwshaffstall/asteroid-orbit-3d-webgl/{ASTORB_WEBGL}/astorb/astorb.txt",),
-        license="Lowell Observatory",
-        description="astorb.dat format description",
+        name="MPCORB.DAT.gz",
+        urls=("https://minorplanetcenter.net/iau/MPCORB/MPCORB.DAT.gz",),
+        license="Minor Planet Center (free use with attribution; MPCORB's header travels with the derived belts as public/data/belts-mpcorb.txt)",
+        description="The Minor Planet Center's orbit database MPCORB: osculating elements of every numbered and multi-opposition minor planet, updated daily (about 96 MB)",
     ),
     Source(
         name="stellarium/ssystem_minor.ini",

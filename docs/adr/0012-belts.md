@@ -1,6 +1,6 @@
 # ADR-0012: Minor-planet belts: real orbits moved on the GPU, a bounded float32 exception
 
-- Status: Accepted · Date: 2026-12-06
+- Status: Accepted · Date: 2026-12-06 · Amended 2026-12-26: the orbits come from the MPC
 
 ## Context
 
@@ -21,8 +21,10 @@ What the app needs:
 
 Constraints:
 
-- The build sandbox cannot reach Lowell Observatory or the MPC. The newest astorb it can get
-  is the 2013-07-27 snapshot (623,669 orbits), pinned in a mirror (ADR-0007).
+- Until 2026-12-26 the build sandbox could not reach Lowell Observatory or the MPC, and the
+  belts used astorb's 2013-07-27 snapshot (623,669 orbits) from a pinned mirror (ADR-0007).
+  Since then the MPC is reachable, and the belts come from its own orbit database, MPCORB
+  (1.6 million orbits, updated daily).
 - WebGL 2 and WebGPU offer only float32 on the GPU.
 - GPUs differ in their transcendental functions. The WGSL and Vulkan specifications allow
   sin and cos an absolute error of 2⁻¹¹ (4.9 × 10⁻⁴) on [−π, π]. SwiftShader, which the
@@ -54,11 +56,21 @@ Option 3. The float32 error is bounded, tested, and three orders of magnitude be
 method's own error.
 
 - **Data** (`pipeline/src/orrery_pipeline/data/belts.py`; the format is in ARCHITECTURE.md).
-  - astorb's osculating elements, all at 2013-07-27.0 TT, ecliptic and equinox of J2000.
+  - The MPC's osculating elements at its standard epoch (2026-06-09.0 TT now; it moves
+    about every 200 days), ecliptic and equinox of J2000. Every numbered orbit and nearly
+    every multi-opposition one is at it; the format holds one epoch, so the rest are left
+    out.
   - Only well-determined orbits are kept:
-    - an arc of at least 30 days;
-    - no flag for an uncertain linkage or an assumed e, a or H;
-    - 0 ≤ e < 0.995.
+    - the MPC's uncertainty parameter U at most 5 (an expected drift under half a degree a
+      decade), which leaves out assumed eccentricities and one-opposition orbits;
+    - an H, and 0 ≤ e < 0.995.
+  - Rebuilt when the MPC's standard epoch moves, not for each daily update of the file:
+    the monthly data refresh would otherwise propose 2.4 MB of new binaries for a few
+    refined orbits.
+  - MPCORB's header, which the MPC asks to travel with anything made from it, is shipped
+    beside the tiers (`public/data/belts-mpcorb.txt`).
+  - Until 2026-12-26: astorb's elements at 2013-07-27.0 TT, with an arc of at least 30 days
+    and no flag for an uncertain linkage or an assumed e, a or H.
   - Bodies the catalogue draws are left out, so no dot doubles one.
   - Classes are JPL's small-body orbit classes, merged for display: main belt, near-Earth,
     Hilda, Jupiter Trojan, Centaur, trans-Neptunian, other.
@@ -81,10 +93,13 @@ method's own error.
   - The heliocentric float32 position is added to the Sun's camera-relative position, which
     is float64 rounded once.
 - **The exception to invariant 1, bounded.**
-  - Float32 places a dot within 2,000 km of the twin at 2026 for the main belt, and within
-    7,600 km for the trans-Neptunian objects.
-  - Over 1900–2100 the bound is 17,000 km. It grows because the mean motion's float32
-    error accumulates with time since 2013.
+  - Float32 places a dot within 630 km of the twin at 2026 for the main belt, and within
+    19,000 km for the trans-Neptunian objects, some of them on orbits thousands of au
+    across.
+  - Over 1900–2100 the bound is 48,000 km: a detached object on a 2,660 au orbit with
+    e = 0.986, in 2050; the main belt's is 21,000 km, in 1900. It grows because the mean
+    motion's float32 error accumulates with time since the epoch. (From astorb's 2013
+    epoch: 2,000 km at 2026 and 17,000 km at most.)
   - The method's own error is 10⁶ to 10⁷ km.
   - The floating origin keeps the dots steady, to a pixel, until the camera is within
     about 30,000 km of one.
@@ -104,16 +119,21 @@ method's own error.
 - **Evidence.**
   - Accuracy tests (`tests/accuracy/belts.test.ts`) check the twin, on the elements as
     shipped, against JPL:
-    - Ceres, Pallas, Juno and Vesta against Horizons: within 1.42° up to 13 years from
-      2013, and 2.50° up to 27 years;
-    - Bennu: 0.59°;
-    - Pluto, as a trans-Neptunian dot, against DE440: 146″ within 10 years, 2,114″ in 1900;
-    - the 3,711 Trojans of tier 0 stay in swarms about L4 and L5 from 1900 to 2100.
+    - Ceres, Pallas, Juno and Vesta against Horizons, 2020–2039: within 0.009° up to a year
+      from the epoch, 0.62° up to 7 years and 1.50° up to 14 (from astorb's 2013 epoch,
+      1.42° and 2.50° over the same years);
+    - Bennu: 0.074° (0.59° from 2013);
+    - Pluto, as a trans-Neptunian dot, against DE440: 169″ within 10 years, 2,683″ in 1900;
+    - the 4,651 Trojans of tier 0 stay in swarms about L4 and L5 from 1900 to 2100, their
+      centres within 13.8° of the Lagrange points.
   - Unit tests (`tests/unit/belts.test.ts`, `src/core/belts`):
     - the twin equals the K tier's universal-variable propagator to 10⁻¹⁰;
-    - the files decode to astorb's elements within one step;
+    - the files decode to the MPC's elements within one step;
     - the shader's float32 arithmetic, simulated operation by operation, stays within
-      25,000 km of the twin over 1900–2100 (measured: 17,024 km).
+      60,000 km of the twin over 1900–2100 (measured: 48,068 km; every orbit beyond 30 au
+      is checked, a sample of the rest);
+    - the pipeline reads MPCORB's packed numbers and epochs, and keeps the tiers until the
+      standard epoch moves.
   - End-to-end tests (`tests/e2e/belts.spec.ts`), on WebGL 2 and WebGPU:
     - every isolated dot is drawn within 0.05 px of the twin's projection (mean 0.015 px),
       seen from 9 au and from inside the belt;
@@ -125,13 +145,16 @@ method's own error.
   - Per dot and frame, four vertices of about 300 flops each, including ten polynomial
     sines and cosines. Nothing while the belts are hidden.
 - **Limitations.**
-  - **The method's error.** Two-body motion from 2013 elements, with no planetary
-    perturbations, puts a main-belt dot degrees off a decade or more from 2013. The Trojans
-    do not librate: their swarms' centres drift up to 12.6° from L4 and L5 by 1900. That is
-    fine for a belt, but wrong for an asteroid someone looks up. A body of interest belongs
-    in the catalogue, on the K tier with refreshed elements.
-  - **A 2013 catalogue.** It had 623,669 orbits; about 1.4 million are known now. The 940
-    trans-Neptunian objects are those found by 2013.
+  - **The method's error.** Two-body motion from the epoch's elements, with no planetary
+    perturbations, puts a main-belt dot degrees off a decade or more from the epoch. The
+    Trojans do not librate: their swarms' centres drift up to 13.8° from L4 and L5 by 1900,
+    and further as the epoch moves on. Moving them at Jupiter's mean motion would bound
+    the drift but cost accuracy within a decade of the epoch; not done. That is fine for a
+    belt, but wrong for an asteroid someone looks up. A body of interest belongs in the
+    catalogue, on the K tier with refreshed elements.
+  - **The brightest tenth.** 150,000 of the 1.44 million well-determined orbits, down to
+    H 15.7; the faint majority is left out. The trans-Neptunian objects are the 4,038 with
+    well-determined orbits (940 in 2013's astorb).
   - **Not photometric.** Dots are sized and lit for display; a dot's brightness is not the
     asteroid's apparent brightness.
   - **Assumes IEEE float32 arithmetic** for add, multiply, divide and square root. A GPU

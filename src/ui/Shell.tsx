@@ -264,9 +264,9 @@ function Help() {
             Planets and the Moon: astronomy-engine (Don Cross, MIT), checked against JPL DE440 and
             Horizons. Moons of Mars, Saturn and Uranus: Lainey et al. 2007, TASS 1.7 and GUST86, in
             Johannes Gajdosik’s compilations (MIT). Rotation: IAU WGCCRE 2015. Comets and small
-            bodies: Minor Planet Center and JPL elements. Belts: astorb.dat by Dr. Edward Bowell,
-            Lowell Observatory (funded by NASA grant NAG5-4741 and the Lowell Observatory
-            endowment).
+            bodies: Minor Planet Center and JPL elements. Belts: orbits from the IAU Minor Planet
+            Center’s <a href="https://minorplanetcenter.net/iau/MPCORB.html">MPCORB database</a>,
+            with thanks to its orbit computers and observers.
           </p>
           <p>
             Surface maps:{' '}

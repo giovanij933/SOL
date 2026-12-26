@@ -4,7 +4,7 @@ Living status file. Update it with every meaningful commit so work can resume cl
 Milestones and exit criteria are defined in [PLAN.md](PLAN.md); what comes next, known
 issues and cuts are in [ROADMAP.md](ROADMAP.md).
 
-## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016) · upgrade 5, point the phone at the sky, done 2026-12-24 (below; ADR-0017) · upgrade 2, the moons at JPL's precision, done 2026-12-24 (below; ADR-0018) · upgrade 3, asteroids and comets at JPL's precision, done 2026-12-24 (below; ADR-0019) · the copper Moon in lunar eclipses, done 2026-12-25 (below; ADR-0020)
+## Status: M3 Daily use done 2026-12-13 (events engine, place and time zones, Today panel, sky view with apparent places, constellations, grid, compass points, night metering, Earth's sky with ozone and multiple scattering, the night sky's own light (moonlight, airglow), links to any view, saved views and curated moments; exit tests pass) · M4 Ship quality: exit criteria met 2026-12-13 (installable, works offline, passes Chrome's installability checks, accessibility reviewed; also dynamic resolution, size budgets and a layout for phones), with quality tiers and trials on real devices waiting for devices · M5 Precision tier done 2026-12-13 (JPL's DE440 in the app, 1890–2101, within 1.2 mm of jplephem; a monthly data refresh) · final report 2026-12-13: [docs/final-report.md](docs/final-report.md), with five proposed upgrades (ROADMAP.md) · upgrade 4, the night sky's missing light (zodiacal light, the Milky Way, earthshine), done 2026-12-18 (below; ADR-0014) · astrology as coordinates (the zodiac's signs in the sky view, a chart for any moment and place), added 2026-12-18 at the user's request (below; ADR-0015) · birth chart readings, added 2026-12-20 at the user's request (below; ADR-0016) · upgrade 5, point the phone at the sky, done 2026-12-24 (below; ADR-0017) · upgrade 2, the moons at JPL's precision, done 2026-12-24 (below; ADR-0018) · upgrade 3, asteroids and comets at JPL's precision, done 2026-12-24 (below; ADR-0019) · the copper Moon in lunar eclipses, done 2026-12-25 (below; ADR-0020) · the belts from the Minor Planet Center, done 2026-12-26 (below; ADR-0012)
 
 ### M1 exit criteria
 
@@ -1147,6 +1147,24 @@ tradition; the reading says so too.
   energy, the airless limit, the cutoff, colours, the edge, the table); the accuracy test
   over NASA's totals; the moment's claims; the e2e test of 2025-03-14 (pixels against the
   twin, the point's magnitude).
+
+## The belts from the Minor Planet Center — done 2026-12-26
+
+- **Data**: MPCORB.DAT from the MPC (now reachable; 1,604,103 orbits), in place of astorb's
+  2013 snapshot. Kept: at the standard epoch (2026-06-09), the MPC's uncertainty U ≤ 5, an
+  H, 0 ≤ e < 0.995, not a catalogue body; 1,442,531 pass, and the brightest 150,000 ship in
+  the same two tiers and format (H ≤ 15.66). Tier 0 holds 4,651 Trojans and 4,013
+  trans-Neptunian objects. MPCORB's header ships as `public/data/belts-mpcorb.txt`.
+- **Policy**: the tiers are rebuilt when the MPC moves its standard epoch (about every 200
+  days) or with `--force`, so the monthly refresh does not churn 2.4 MB of binaries.
+- **Measured** (tests/accuracy/tolerances.ts): Ceres, Pallas, Juno, Vesta against Horizons
+  within 0.009° a year from the epoch, 1.50° at 13 years (from 2013's elements: 1.42° and
+  2.50° over the same years); Bennu 0.074°; Pluto 169″ within 10 years; the Trojan swarms'
+  centres within 13.8° of L4 and L5 over 1900–2100 (tolerance widened from 15° to 20°).
+  Float32 against the twin: 48,068 km at most (a 2,660 au orbit, e = 0.986, in 2050),
+  629 km for the main belt now; the bound is 60,000 km (was 25,000).
+- README's two belt images retaken (1600 × 950, 2026-12-26): the Kuiper belt is visibly
+  fuller.
 
 ## Environment notes
 
